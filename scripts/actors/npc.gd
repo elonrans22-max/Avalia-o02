@@ -1,0 +1,393 @@
+class_name NPC
+extends CharacterBody3D
+## NPC humano: morador, bandido, homem da lei, comerciante ou duelista.
+
+signal died(npc: NPC)
+
+var role := "civilian"        # civilian, bandit, lawman, vendor, duelist
+var display_name := "Morador"
+var health := 100.0
+var model: HumanoidModel
+var hostile := false
+var state := "idle"           # idle, wander, flee, combat, dead, duel, scripted
+var home := Vector3.ZERO
+var waypoints: Array[Vector3] = []
+var target_pos := Vector3.ZERO
+var accuracy := 0.5
+var damage := 8.0
+static var combat_count := 0
+var loot_money := 0
+var looted := false
+var interact_text := ""
+var interact_cb: Callable
+var face_yaw := 0.0
+var bounty_kill := 0
+var weapon_kind := 1          # 1 revólver, 2 rifle
+
+var _wait := 0.0
+var _shoot_cd := 2.0
+var _strafe := 1.0
+var _strafe_t := 0.0
+var _flee_from := Vector3.ZERO
+var _flee_t := 0.0
+var _scream_cd := 0.0
+var _think := 0.0
+var _dead_t := 0.0
+var _stuck_t := 0.0
+var _last_pos := Vector3.ZERO
+var _alerted_t := 0.0
+
+
+func setup(r: String, appearance: Dictionary) -> void:
+	role = r
+	model = HumanoidModel.new()
+	for k in appearance:
+		model.set(k, appearance[k])
+	add_child(model)
+
+
+func _ready() -> void:
+	add_to_group("npcs")
+	add_to_group("interactable")
+	collision_layer = 4
+	collision_mask = 1 | 2 | 4 | 16
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.4
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32
+	cap.height = 1.8
+	cs.shape = cap
+	cs.position = Vector3(0, 0.9, 0)
+	cs.name = "Shape"
+	add_child(cs)
+	if model == null:
+		setup(role, {})
+	home = global_position
+	_last_pos = global_position
+	Game.gunshot.connect(_on_gunshot)
+	if role == "bandit":
+		hostile = true
+		accuracy = randf_range(0.28, 0.45)
+		model.set_holding(weapon_kind)
+	if role == "vendor":
+		state = "idle"
+	face_yaw = rotation.y
+	rotation.y = 0.0
+	model.rotation.y = face_yaw
+
+
+func is_headshot(p: Vector3) -> bool:
+	return p.y - global_position.y > 1.5
+
+
+func get_interact_text(_p: Node) -> String:
+	if state == "dead":
+		return "" if looted or role == "civilian" and loot_money == 0 else "Saquear corpo"
+	if interact_text != "" and not hostile:
+		return interact_text
+	return ""
+
+
+func interact(p: Node) -> void:
+	if state == "dead":
+		if looted:
+			return
+		looted = true
+		var money := loot_money if loot_money > 0 else randi_range(1, 8)
+		Game.add_money(money)
+		var ammo := randi_range(2, 6)
+		Game.ammo_reserve["revolver"] += ammo
+		Game.notify.emit("Saqueou $%d e %d balas" % [money, ammo])
+		Sfx.play_2d("cash", -8.0)
+		return
+	if interact_cb.is_valid():
+		interact_cb.call(p, self)
+
+
+func take_damage(amount: float, from: Vector3, hit_pos: Vector3, attacker: Node) -> void:
+	if state == "dead":
+		return
+	health -= amount
+	var by_player := attacker != null and attacker.is_in_group("player")
+	if by_player:
+		if role == "civilian" or role == "vendor" or (role == "lawman" and Game.wanted == 0):
+			Game.add_wanted(25 if role != "lawman" else 60, "Atacou " + display_name)
+			Game.add_honor(-6)
+			for n in get_tree().get_nodes_in_group("npcs"):
+				if n.role == "lawman":
+					n.hostile = true
+					n.state = "combat"
+		if role == "lawman":
+			Game.refresh_wanted_timer()
+		if role != "duelist" and state != "duel":
+			hostile = hostile or role in ["bandit", "lawman"]
+	if health <= 0.0:
+		die(from, by_player)
+		return
+	model.fire_recoil()
+	if role in ["civilian", "vendor"]:
+		_start_flee(from)
+	elif state != "duel" and state != "scripted":
+		_alert()
+
+
+func die(from: Vector3, by_player: bool) -> void:
+	state = "dead"
+	hostile = false
+	health = 0.0
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 1
+	$Shape.disabled = true
+	var dir := (global_position - from).normalized()
+	model.play_death(dir)
+	model.set_holding(0)
+	if randf() < 0.5:
+		Sfx.play_3d("hurt", global_position, -2.0, 0.3)
+	died.emit(self)
+	if by_player:
+		Game.player_killed_npc.emit(self, role)
+		if role == "bandit":
+			Game.add_honor(2)
+			if Game.player:
+				Game.player.set("focus", minf(100.0, float(Game.player.get("focus")) + 8.0))
+		elif role in ["civilian", "vendor"]:
+			Game.add_honor(-12)
+			Game.add_wanted(50, "Assassinato")
+
+
+func _alert() -> void:
+	if state != "combat":
+		_shoot_cd = randf_range(1.2, 2.6)
+	state = "combat"
+	_alerted_t = 30.0
+
+
+func _on_gunshot(pos: Vector3, by_player: bool) -> void:
+	if state == "dead" or state == "duel" or state == "scripted":
+		return
+	var d := pos.distance_to(global_position)
+	if role in ["civilian", "vendor"] and d < 45.0 and by_player:
+		_start_flee(pos)
+	elif role == "bandit" and d < 90.0 and by_player:
+		_alert()
+	elif role == "lawman" and d < 70.0 and Game.wanted > 0:
+		hostile = true
+		_alert()
+
+
+func _start_flee(from: Vector3) -> void:
+	if role == "vendor":
+		# comerciantes se abaixam e protegem a cabeça
+		_flee_t = 6.0
+		state = "flee"
+		_flee_from = from
+		return
+	state = "flee"
+	_flee_from = from
+	_flee_t = randf_range(7.0, 12.0)
+	if _scream_cd <= 0.0 and randf() < 0.6:
+		Sfx.play_3d("scream", global_position + Vector3(0, 1.6, 0), -4.0, 0.25)
+		_scream_cd = 4.0
+
+
+func _physics_process(delta: float) -> void:
+	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 20.0)
+	if state == "dead":
+		_dead_t += delta
+		if not is_on_floor():
+			velocity.y -= g * delta
+			velocity.x = 0
+			velocity.z = 0
+			move_and_slide()
+		if _dead_t > 150.0 and Game.player and global_position.distance_to(Game.player.global_position) > 80.0:
+			queue_free()
+		return
+	if not Game.started:
+		return
+	_scream_cd -= delta
+	_shoot_cd -= delta
+	_think -= delta
+	var p: Node3D = Game.player
+	# cálculo de desempenho: NPCs muito longe ficam parados
+	if p and global_position.distance_to(p.global_position) > 260.0 and state != "combat":
+		return
+	var move := Vector3.ZERO
+	var speed := 0.0
+	var face_target := Vector3.INF
+	match state:
+		"idle":
+			if role == "civilian" and _wait <= 0.0 and not waypoints.is_empty():
+				target_pos = waypoints[randi() % waypoints.size()]
+				state = "wander"
+			_wait -= delta
+			if role == "lawman" and Game.wanted > 0 and p and p.global_position.distance_to(global_position) < 60.0:
+				hostile = true
+				state = "combat"
+			if role == "bandit" and p and _can_see(p, 38.0):
+				_alert()
+		"wander":
+			var to := target_pos - global_position
+			to.y = 0
+			if to.length() < 1.0:
+				state = "idle"
+				_wait = randf_range(3.0, 12.0)
+			else:
+				move = to.normalized()
+				speed = 1.4
+			if role == "lawman" and Game.wanted > 0 and p and p.global_position.distance_to(global_position) < 60.0:
+				hostile = true
+				state = "combat"
+		"flee":
+			_flee_t -= delta
+			if role == "vendor":
+				model.state = "idle"
+				model.thigh_l.rotation.x = 1.2
+				model.thigh_r.rotation.x = 1.2
+				if _flee_t <= 0.0:
+					state = "idle"
+			else:
+				var away := global_position - _flee_from
+				away.y = 0
+				move = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
+				speed = 5.5
+				if _flee_t <= 0.0:
+					state = "idle"
+					_wait = 4.0
+		"combat":
+			if p == null or p.get("dead"):
+				state = "idle"
+			else:
+				if role == "lawman" and Game.wanted == 0:
+					hostile = false
+					state = "idle"
+				else:
+					_combat(delta, p)
+					var to_p := p.global_position - global_position
+					to_p.y = 0
+					var d := to_p.length()
+					face_target = p.global_position
+					var desired_d := 16.0 if weapon_kind == 1 else 28.0
+					_strafe_t -= delta
+					if _strafe_t <= 0.0:
+						_strafe_t = randf_range(1.0, 2.6)
+						_strafe = -_strafe if randf() < 0.6 else _strafe
+					var radial := to_p.normalized() * clampf((d - desired_d) / 6.0, -1.0, 1.0)
+					var side := to_p.normalized().cross(Vector3.UP) * _strafe * 0.7
+					move = (radial + side)
+					if move.length() > 1.0:
+						move = move.normalized()
+					speed = 3.8 if absf(d - desired_d) > 6.0 else 2.2
+					if d > 160.0:
+						_alerted_t -= delta * 3.0
+					_alerted_t -= delta * (0.0 if d < 80.0 else 1.0)
+					if _alerted_t < 0.0:
+						state = "idle"
+		"duel", "scripted":
+			face_target = Vector3.INF
+
+	if is_on_floor():
+		velocity.x = move.x * speed
+		velocity.z = move.z * speed
+	else:
+		velocity.y -= g * delta
+	move_and_slide()
+	# destravar se preso
+	if speed > 0.5:
+		if global_position.distance_to(_last_pos) < speed * delta * 0.2:
+			_stuck_t += delta
+			if _stuck_t > 1.2:
+				_stuck_t = 0.0
+				if state == "wander":
+					state = "idle"
+					_wait = 1.0
+				elif is_on_floor():
+					velocity.y = 5.0
+					_strafe = -_strafe
+		else:
+			_stuck_t = 0.0
+	_last_pos = global_position
+
+	var hv := Vector2(velocity.x, velocity.z)
+	if face_target != Vector3.INF:
+		var dir := face_target - global_position
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-delta * 10.0))
+		model.state = "aim"
+		var flat := Vector2(dir.x, dir.z).length()
+		model.aim_pitch = atan2(dir.y - 0.2, flat)
+	elif hv.length() > 0.3:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-velocity.x, -velocity.z), 1.0 - exp(-delta * 8.0))
+		model.state = "walk"
+	elif state != "duel":
+		model.state = "idle"
+		if role == "vendor":
+			model.rotation.y = lerp_angle(model.rotation.y, face_yaw, 1.0 - exp(-delta * 3.0))
+	model.move_speed = hv.length()
+
+
+func _can_see(p: Node3D, max_d: float) -> bool:
+	var d := global_position.distance_to(p.global_position)
+	if d > max_d:
+		return false
+	if _think > 0.0:
+		return false
+	_think = 0.4
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), p.global_position + Vector3(0, 1.4, 0), 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _combat(_delta: float, p: Node3D) -> void:
+	if _shoot_cd > 0.0:
+		return
+	_shoot_cd = (randf_range(1.3, 2.6) if weapon_kind == 1 else randf_range(2.0, 3.4)) * (1.0 + 0.22 * maxf(0.0, combat_count - 2))
+	var muzzle := global_position + Vector3(0, 1.45, 0) + model.global_transform.basis * Vector3(0.2, 0, -0.6)
+	var aim_at := p.global_position + Vector3(0, 1.2, 0)
+	var q := PhysicsRayQueryParameters3D.create(muzzle, aim_at, 1)
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		_strafe_t = 0.0
+		return
+	var d := muzzle.distance_to(aim_at)
+	var chance := accuracy * clampf(1.2 - d / 70.0, 0.15, 1.0)
+	if p.velocity.length() > 6.0:
+		chance *= 0.55
+	if p.get("mounted"):
+		chance *= 0.7
+	if Engine.time_scale < 0.9:
+		chance *= 0.6
+	var hit := randf() < chance
+	var end := aim_at
+	if not hit:
+		end += Vector3(randf_range(-1.5, 1.5), randf_range(-0.8, 1.2), randf_range(-1.5, 1.5))
+	model.fire_recoil()
+	Fx.muzzle(muzzle, (end - muzzle).normalized())
+	Fx.tracer(muzzle, end)
+	Sfx.play_3d("revolver" if weapon_kind == 1 else "rifle", muzzle, 0.0, 0.1, 500.0)
+	Game.gunshot.emit(global_position, false)
+	if hit:
+		p.call("take_damage", damage * randf_range(0.8, 1.2), global_position, end, self)
+	else:
+		var miss_q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + (end - muzzle) * 1.5, 1)
+		var r := get_world_3d().direct_space_state.intersect_ray(miss_q)
+		if r:
+			Fx.impact(r["position"], r["normal"], false)
+		elif randf() < 0.3:
+			Sfx.play_3d("ricochet", p.global_position + Vector3(randf_range(-2, 2), 1.5, randf_range(-2, 2)), -6.0)
+
+
+## Duelo: o NPC saca e atira após o tempo de reação.
+func duel_draw_and_fire(target: Node3D, hit: bool) -> void:
+	model.state = "aim"
+	model.set_holding(1)
+	var dir := target.global_position - global_position
+	model.rotation.y = atan2(-dir.x, -dir.z)
+	var muzzle := global_position + Vector3(0, 1.45, 0) + dir.normalized() * 0.6
+	var end := target.global_position + Vector3(0, 1.3, 0)
+	if not hit:
+		end += Vector3(0, 1.5, 0)
+	model.fire_recoil()
+	Fx.muzzle(muzzle, (end - muzzle).normalized())
+	Fx.tracer(muzzle, end)
+	Sfx.play_3d("revolver", muzzle, 2.0, 0.05, 500.0)
+	if hit:
+		target.call("take_damage", 200.0, global_position, end, self)

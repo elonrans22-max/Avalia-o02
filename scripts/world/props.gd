@@ -1,0 +1,350 @@
+class_name Props
+extends Node3D
+## Espalha vegetação e rochas pelo deserto usando MultiMesh por blocos
+## (com distância de visibilidade), além de mesas/buttes gigantes, árvores,
+## bolas de feno (tumbleweeds) e partículas de poeira no vento.
+
+const TILE := 100.0
+
+var terrain: Terrain
+var rng := RandomNumberGenerator.new()
+var grass_mat: ShaderMaterial
+var tumbleweeds: Array[RigidBody3D] = []
+var dust: GPUParticles3D
+var wind_dir := Vector3(1.0, 0.0, 0.35).normalized()
+var _wind_time := 0.0
+var grass_tiles: Array[MultiMeshInstance3D] = []
+
+
+func build(t: Terrain) -> void:
+	terrain = t
+	rng.seed = 1999
+	add_to_group("quality_aware")
+	grass_mat = ShaderMaterial.new()
+	grass_mat.shader = load("res://shaders/grass.gdshader")
+	_buttes()
+	_scatter()
+	_trees()
+	_tumbleweeds()
+	_dust()
+
+
+func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> bool:
+	if absf(x) > 770.0 or absf(z) > 770.0:
+		return false
+	var h := terrain.get_height(x, z)
+	if h < Terrain.WATER_LEVEL + 0.3:
+		return false
+	var n := terrain.get_normal(x, z)
+	if 1.0 - n.y > max_slope:
+		return false
+	if avoid_roads and terrain.road_weight(x, z) > 0.05:
+		return false
+	if absf(z - Terrain.RAIL_Z) < 6.0:
+		return false
+	# não dentro da cidade
+	if absf(x) < 130.0 and absf(z) < 60.0:
+		return false
+	return true
+
+
+# ------------------------------------------------------------ mesas/buttes
+func _buttes() -> void:
+	var spots := [
+		Vector3(-260, 0, -560), Vector3(-560, 0, -200), Vector3(560, 0, 120), Vector3(120, 0, -620),
+		Vector3(-620, 0, 520), Vector3(620, 0, -620), Vector3(-90, 0, 600), Vector3(560, 0, 560),
+		Vector3(-420, 0, -40), Vector3(660, 0, -280), Vector3(-660, 0, -640), Vector3(40, 0, 380),
+	]
+	var mat := MF.rock_mat(0)
+	for i in spots.size():
+		var p: Vector3 = spots[i]
+		if terrain.is_keepout(p.x, p.z) > 0.3:
+			continue
+		var r := rng.randf_range(14.0, 34.0)
+		var h := rng.randf_range(30.0, 70.0)
+		p.y = terrain.get_height(p.x, p.z) - 3.0
+		var mesh := MF.butte_mesh(i * 13 + 5, r, h)
+		var mi := MF.add_mesh(self, mesh, p, mat, Vector3(0, rng.randf() * TAU, 0))
+		mi.visibility_range_end = 0.0
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		cs.shape = mesh.create_trimesh_shape()
+		body.add_child(cs)
+		mi.add_child(body)
+		# pedregulhos caídos em volta
+		for k in 10:
+			var a := rng.randf() * TAU
+			var d := r * rng.randf_range(1.6, 2.6)
+			var bp := p + Vector3(cos(a) * d, 0, sin(a) * d)
+			bp.y = terrain.get_height(bp.x, bp.z) - 0.3
+			var s := rng.randf_range(1.0, 3.2)
+			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75), bp, mat, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * s)
+			rm.visibility_range_end = 700.0
+			var sb := StaticBody3D.new()
+			var sc := CollisionShape3D.new()
+			var sph := SphereShape3D.new()
+			sph.radius = 0.75
+			sc.shape = sph
+			sb.add_child(sc)
+			rm.add_child(sb)
+
+
+# ------------------------------------------------------------ dispersão
+func _scatter() -> void:
+	var cactus_meshes: Array[ArrayMesh] = []
+	for v in 4:
+		cactus_meshes.append(MF.cactus_mesh(v))
+	var bush_mat := MF.foliage_mat(Color(0.42, 0.45, 0.33), Color(0.62, 0.62, 0.5), 0.04)
+	var dry_mat := MF.foliage_mat(Color(0.52, 0.42, 0.28), Color(0.7, 0.6, 0.42), 0.03)
+	var bush_meshes := [MF.bush_mesh(0, bush_mat), MF.bush_mesh(1, bush_mat), MF.bush_mesh(2, dry_mat)]
+	var rock_mat := MF.rock_mat(1)
+	var rock_meshes := [MF.rock_mesh(31, 1.0, 0.6, 12), MF.rock_mesh(32, 1.0, 0.8, 12), MF.rock_mesh(33, 1.0, 0.5, 12)]
+	var grass_mesh := MF.grass_clump_mesh()
+	var tiles := int(Terrain.SIZE / TILE)
+	var cactus_body := StaticBody3D.new()
+	add_child(cactus_body)
+	for tz in tiles:
+		for tx in tiles:
+			var ox := Terrain.ORIGIN.x + tx * TILE
+			var oz := Terrain.ORIGIN.y + tz * TILE
+			var center := Vector3(ox + TILE * 0.5, 0, oz + TILE * 0.5)
+			# capim
+			var gx: Array[Transform3D] = []
+			for i in 520:
+				var x := ox + rng.randf() * TILE
+				var z := oz + rng.randf() * TILE
+				var gw := clampf(terrain.n_grass.get_noise_2d(x, z) * 0.9 + 0.45, 0.0, 1.0)
+				if rng.randf() > gw * 0.9 + terrain.wetness(x, z):
+					continue
+				if not _ok_spot(x, z, 0.3):
+					continue
+				var s := rng.randf_range(0.7, 1.5)
+				gx.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s, s * rng.randf_range(0.8, 1.4), s)), Vector3(x, terrain.get_height(x, z) - 0.05, z)))
+			var gmi := _mm(grass_mesh, gx, grass_mat, 120.0, false)
+			if gmi:
+				grass_tiles.append(gmi)
+			# arbustos
+			for v in bush_meshes.size():
+				var bx: Array[Transform3D] = []
+				for i in 26:
+					var x := ox + rng.randf() * TILE
+					var z := oz + rng.randf() * TILE
+					if not _ok_spot(x, z, 0.4):
+						continue
+					var s := rng.randf_range(0.5, 1.3)
+					bx.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3.ONE * s), Vector3(x, terrain.get_height(x, z) - 0.1, z)))
+				_mm(bush_meshes[v], bx, null, 320.0, true)
+			# pedras pequenas
+			for v in rock_meshes.size():
+				var rx: Array[Transform3D] = []
+				for i in 14:
+					var x := ox + rng.randf() * TILE
+					var z := oz + rng.randf() * TILE
+					if not _ok_spot(x, z, 0.8):
+						continue
+					var s := rng.randf_range(0.15, 0.9)
+					var n := terrain.get_normal(x, z)
+					var basis := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))).scaled(Vector3.ONE * s)
+					rx.append(Transform3D(basis, Vector3(x, terrain.get_height(x, z) - s * 0.15, z) + n * 0.0))
+				_mm(rock_meshes[v], rx, rock_mat, 260.0, true)
+			# cactos (com colisão)
+			for v in cactus_meshes.size():
+				var cx: Array[Transform3D] = []
+				for i in 3:
+					var x := ox + rng.randf() * TILE
+					var z := oz + rng.randf() * TILE
+					if not _ok_spot(x, z, 0.25) or terrain.wetness(x, z) > 0.1:
+						continue
+					var s := rng.randf_range(0.8, 1.25)
+					var y := terrain.get_height(x, z) - 0.2
+					cx.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))).scaled(Vector3.ONE * s), Vector3(x, y, z)))
+					MF.add_collision_cyl(cactus_body, 0.3 * s, 5.0 * s, Vector3(x, y + 2.5 * s, z))
+				_mm(cactus_meshes[v], cx, null, 650.0, true)
+			# cactos baixos tipo "palma" (opúncia) — reaproveita arbusto verde achatado
+			var px: Array[Transform3D] = []
+			for i in 8:
+				var x := ox + rng.randf() * TILE
+				var z := oz + rng.randf() * TILE
+				if not _ok_spot(x, z, 0.3):
+					continue
+				var s := rng.randf_range(0.4, 0.8)
+				px.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s * 0.7, s * 1.3, s * 0.7)), Vector3(x, terrain.get_height(x, z) - 0.05, z)))
+			_mm(MF.bush_mesh(9, MF.foliage_mat(Color(0.3, 0.42, 0.22), Color(0.42, 0.5, 0.28), 0.0)), px, null, 220.0, true)
+
+
+func _mm(mesh: Mesh, xforms: Array[Transform3D], material: Material, vis_end: float, shadows: bool) -> MultiMeshInstance3D:
+	if xforms.is_empty():
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	if material:
+		mi.material_override = material
+	mi.visibility_range_end = vis_end
+	mi.visibility_range_end_margin = 15.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+# ------------------------------------------------------------ árvores
+func _trees() -> void:
+	# choupos ao longo do rio
+	var body := StaticBody3D.new()
+	add_child(body)
+	var pts := terrain.river
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var L := a.distance_to(b)
+		for k in int(L / 22.0):
+			var p := a.lerp(b, rng.randf())
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var perp := (b - a).normalized().orthogonal() * side * rng.randf_range(16.0, 30.0)
+			var x := p.x + perp.x
+			var z := p.y + perp.y
+			if absf(x) > 770 or absf(z) > 770:
+				continue
+			var y := terrain.get_height(x, z)
+			if y < Terrain.WATER_LEVEL + 0.5 or 1.0 - terrain.get_normal(x, z).y > 0.35:
+				continue
+			var mi := MF.add_mesh(self, MF.cottonwood_mesh(rng.randi() % 4), Vector3(x, y - 0.2, z), null, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * rng.randf_range(0.8, 1.3))
+			mi.visibility_range_end = 900.0
+			MF.add_collision_cyl(body, 0.45, 6.0, Vector3(x, y + 3.0, z))
+	# árvores mortas espalhadas
+	for i in 140:
+		var x := rng.randf_range(-760, 760)
+		var z := rng.randf_range(-760, 760)
+		if not _ok_spot(x, z, 0.3):
+			continue
+		var y := terrain.get_height(x, z)
+		var mi := MF.add_mesh(self, MF.dead_tree_mesh(rng.randi() % 5), Vector3(x, y - 0.1, z), null, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * rng.randf_range(0.7, 1.3))
+		mi.visibility_range_end = 600.0
+		MF.add_collision_cyl(body, 0.25, 3.0, Vector3(x, y + 1.5, z))
+
+
+# ------------------------------------------------------------ tumbleweeds
+func _tumbleweed_mesh() -> ArrayMesh:
+	var mat := MF.mat(Color(0.55, 0.43, 0.28), 1.0)
+	var parts: Array = []
+	var r := RandomNumberGenerator.new()
+	r.seed = 4242
+	for i in 46:
+		var c := MF.cyl_mesh(0.012, 0.012, r.randf_range(0.4, 0.8), 4)
+		var dir := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)).normalized()
+		var pos := dir * r.randf_range(0.1, 0.35)
+		parts.append([c, MF.xf(pos, Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU)), mat])
+	return MF.merge(parts)
+
+
+func _tumbleweeds() -> void:
+	var mesh := _tumbleweed_mesh()
+	for i in 12:
+		var rb := RigidBody3D.new()
+		rb.mass = 0.4
+		rb.collision_layer = 8
+		rb.collision_mask = 1
+		rb.linear_damp = 0.2
+		rb.angular_damp = 0.1
+		var cs := CollisionShape3D.new()
+		var sh := SphereShape3D.new()
+		sh.radius = 0.4
+		cs.shape = sh
+		rb.add_child(cs)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		rb.add_child(mi)
+		var pm := PhysicsMaterial.new()
+		pm.bounce = 0.4
+		pm.friction = 0.6
+		rb.physics_material_override = pm
+		add_child(rb)
+		tumbleweeds.append(rb)
+		rb.global_position = Vector3(rng.randf_range(-100, 100), 0, rng.randf_range(-100, 100))
+		rb.global_position.y = terrain.get_height(rb.global_position.x, rb.global_position.z) + 1.0
+
+
+func _dust() -> void:
+	dust = GPUParticles3D.new()
+	dust.amount = 300
+	dust.lifetime = 6.0
+	dust.visibility_aabb = AABB(Vector3(-60, -10, -60), Vector3(120, 30, 120))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(40, 6, 40)
+	pm.direction = wind_dir
+	pm.spread = 20.0
+	pm.initial_velocity_min = 2.0
+	pm.initial_velocity_max = 5.0
+	pm.gravity = Vector3(0, -0.05, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.5
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 1.5
+	pm.turbulence_noise_scale = 4.0
+	dust.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.9, 0.78, 0.6, 0.5)
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	gt.gradient = gr
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	m.albedo_texture = gt
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = m
+	dust.draw_pass_1 = q
+	add_child(dust)
+
+
+func apply_quality(q: int) -> void:
+	for g in grass_tiles:
+		g.visibility_range_end = [50.0, 90.0, 130.0, 180.0][q]
+	if dust:
+		dust.amount = [80, 180, 300, 400][q]
+
+
+func _physics_process(delta: float) -> void:
+	_wind_time += delta
+	var gust := 0.6 + 0.4 * sin(_wind_time * 0.23) * sin(_wind_time * 0.61 + 1.0)
+	grass_mat.set_shader_parameter("wind_time", _wind_time)
+	grass_mat.set_shader_parameter("wind_strength", 0.12 + 0.18 * gust)
+	for m in MF.shader_mats:
+		m.set_shader_parameter("wind_time", _wind_time)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var cp := cam.global_position
+	if dust:
+		dust.global_position = cp - wind_dir * 15.0
+	for rb in tumbleweeds:
+		var d := Vector2(rb.global_position.x - cp.x, rb.global_position.z - cp.z)
+		if d.length() > 120.0 or rb.global_position.y < -20.0:
+			# recicla na direção do vento, à frente do jogador
+			var a := rng.randf_range(-1.2, 1.2)
+			var off := (-wind_dir).rotated(Vector3.UP, a) * rng.randf_range(50.0, 90.0)
+			var np := cp + off
+			np.x = clampf(np.x, -760, 760)
+			np.z = clampf(np.z, -760, 760)
+			np.y = terrain.get_height(np.x, np.z) + 1.0
+			rb.global_position = np
+			rb.linear_velocity = Vector3.ZERO
+		rb.apply_central_force(wind_dir * 2.2 * gust + Vector3(0, 0.3, 0) * sin(_wind_time * 3.0 + rb.get_instance_id()))
+	# girar moinhos e piscar fogueiras
+	for s in get_tree().get_nodes_in_group("spinners"):
+		s.rotation.z += delta * float(s.get_meta("spin", 1.0)) * gust
+	for f in get_tree().get_nodes_in_group("flicker"):
+		f.light_energy = 2.6 + sin(_wind_time * 17.0 + f.get_instance_id()) * 0.4 + randf() * 0.4
