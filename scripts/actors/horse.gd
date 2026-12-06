@@ -170,6 +170,7 @@ func _physics_process(delta: float) -> void:
 		_speed *= 0.5
 
 	model.speed = Vector2(velocity.x, velocity.z).length()
+	model.airborne = not is_on_floor() and velocity.y > 0.5
 	# inclinar o modelo conforme o terreno
 	if Game.terrain:
 		var n: Vector3 = Game.terrain.get_normal(global_position.x, global_position.z)

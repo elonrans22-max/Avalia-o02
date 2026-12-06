@@ -125,7 +125,7 @@ func take_damage(amount: float, from: Vector3, hit_pos: Vector3, attacker: Node)
 	if health <= 0.0:
 		die(from, by_player)
 		return
-	model.fire_recoil()
+	model.play_hit((global_position - from).normalized())
 	if role in ["civilian", "vendor"]:
 		_start_flee(from)
 	elif state != "duel" and state != "scripted":
@@ -242,9 +242,6 @@ func _physics_process(delta: float) -> void:
 		"flee":
 			_flee_t -= delta
 			if role == "vendor":
-				model.state = "idle"
-				model.thigh_l.rotation.x = 1.2
-				model.thigh_r.rotation.x = 1.2
 				if _flee_t <= 0.0:
 					state = "idle"
 			else:
@@ -320,10 +317,16 @@ func _physics_process(delta: float) -> void:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-velocity.x, -velocity.z), 1.0 - exp(-delta * 8.0))
 		model.state = "walk"
 	elif state != "duel":
-		model.state = "idle"
+		model.state = "cower" if (state == "flee" and role == "vendor") else "idle"
 		if role == "vendor":
 			model.rotation.y = lerp_angle(model.rotation.y, face_yaw, 1.0 - exp(-delta * 3.0))
 	model.move_speed = hv.length()
+	# olha para o jogador quando ele está perto
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl and not hostile and (model.state == "idle" or model.state == "walk") and pl.global_position.distance_squared_to(global_position) < 64.0:
+		model.look_target = pl.global_position + Vector3(0, 1.6, 0)
+	else:
+		model.look_target = Vector3.INF
 
 
 func _can_see(p: Node3D, max_d: float) -> bool:

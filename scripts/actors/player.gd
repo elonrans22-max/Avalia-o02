@@ -263,6 +263,8 @@ func _walk(delta: float) -> void:
 	model.rotation.x = 0
 	model.position.y = 0.0
 	model.show_rifle = Game.has_rifle
+	model.airborne = not is_on_floor() and absf(velocity.y) > 1.5
+	model.reloading = _reloading
 	# passos
 	if is_on_floor() and hv.length() > 0.5:
 		_step_phase += delta * hv.length() * 0.55
@@ -284,6 +286,8 @@ func _ride(_delta: float) -> void:
 	model.move_speed = 0.0
 	model.lean = clampf(horse.velocity.length() / 16.0, 0.0, 1.0)
 	model.aim_pitch = pitch + 0.08
+	model.airborne = false
+	model.reloading = false
 	model.set_holding((1 if current == "revolver" else 2) if aiming else 0)
 
 
@@ -346,7 +350,7 @@ func _aim_ray() -> Dictionary:
 func muzzle_position() -> Vector3:
 	var hand: Node3D = model.revolver_hand if current == "revolver" else model.rifle_hand
 	if hand and hand.is_visible_in_tree():
-		return hand.global_position + model.global_transform.basis * Vector3(0, 0, -0.35)
+		return model.muzzle_point(current == "rifle")
 	return global_position + Vector3(0, 1.4, 0)
 
 
@@ -467,6 +471,7 @@ func take_damage(amount: float, _from: Vector3, hit_pos: Vector3, _attacker: Nod
 	health -= amount
 	_since_hit = 0.0
 	add_shake(0.5)
+	model.play_hit((global_position - _from).normalized())
 	Sfx.play_3d("hurt", global_position, -4.0, 0.15)
 	Fx.impact(hit_pos, Vector3.UP, true)
 	if Game.hud:

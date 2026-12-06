@@ -1,0 +1,157 @@
+extends Node3D
+## Visualizador de personagens e cavalos (para testar modelos e animações).
+## Uso: godot --path . res://scenes/preview.tscn -- [opções]
+##   --what=human|horse|lineup   --state=idle|walk|aim|ride|cower
+##   --speed=M/S  --holding=0|1|2  --pitch=RAD  --t=SEGUNDOS  --death=1
+##   --cam=yaw,altura,distancia,alvo_y  --out=arquivo.png  --look=npc
+## Sem --out, a janela fica aberta e a câmera gira com o mouse.
+
+var args := {}
+var models: Array[Node3D] = []
+var cam: Camera3D
+var cam_yaw := 0.6
+var cam_h := 1.4
+var cam_d := 3.2
+var cam_ty := 1.0
+var cam_tz := 0.0
+var t_total := 2.0
+var _t := 0.0
+var _shot := false
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var kv := a.substr(2).split("=", true, 1)
+			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.55, 0.6, 0.66)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.62, 0.6, 0.58)
+	e.ambient_light_energy = 0.55
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_white = 6.0
+	e.ssao_enabled = true
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.7, float(args.get("sun", "2.5")), 0)
+	sun.light_energy = 1.6
+	sun.light_color = Color(1.0, 0.92, 0.8)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 20.0
+	add_child(sun)
+	var ground := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(40, 40)
+	ground.mesh = pm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.58, 0.47, 0.34)
+	gm.roughness = 1.0
+	ground.material_override = gm
+	add_child(ground)
+	cam = Camera3D.new()
+	cam.fov = float(args.get("fov", "40"))
+	add_child(cam)
+	if args.has("cam"):
+		var c: PackedStringArray = str(args["cam"]).split(",")
+		cam_yaw = float(c[0])
+		cam_h = float(c[1])
+		cam_d = float(c[2])
+		if c.size() > 3:
+			cam_ty = float(c[3])
+		if c.size() > 4:
+			cam_tz = float(c[4])
+	t_total = float(args.get("t", "2.0"))
+	var what: String = args.get("what", "human")
+	if what == "lineup":
+		var looks := _looks()
+		for i in looks.size():
+			var m := _human(looks[i])
+			m.position = Vector3((float(i) - float(looks.size() - 1) * 0.5) * 0.85, 0, 0)
+	elif what == "horse":
+		var h := HorseModel.new()
+		h.saddle = args.get("saddle", "1") == "1"
+		if args.has("coat"):
+			var cc: PackedStringArray = str(args["coat"]).split(",")
+			h.coat = Color(float(cc[0]), float(cc[1]), float(cc[2]))
+		if args.has("mane"):
+			var mc: PackedStringArray = str(args["mane"]).split(",")
+			h.mane_color = Color(float(mc[0]), float(mc[1]), float(mc[2]))
+		add_child(h)
+		models.append(h)
+		if args.get("rider", "0") == "1":
+			var m := _human(_looks()[0])
+			m.state = "ride"
+			m.set_meta("rider_of", h)
+	else:
+		_human(_looks()[int(args.get("look", "0"))])
+
+
+func _looks() -> Array:
+	return [
+		{"skin": Color(0.78, 0.58, 0.44), "shirt": Color(0.68, 0.64, 0.56), "pants": Color(0.28, 0.25, 0.22), "coat": Color(0.34, 0.25, 0.17), "coat_style": 1, "hat_color": Color(0.22, 0.16, 0.11), "neckerchief": Color(0.45, 0.12, 0.08), "beard": true, "hair": Color(0.2, 0.14, 0.09), "show_rifle": true},
+		{"coat": Color(0.3, 0.24, 0.18), "coat_style": 2, "hat_color": Color(0.55, 0.45, 0.32), "shirt": Color(0.75, 0.72, 0.62), "beard": true, "hair": Color(0.6, 0.58, 0.55), "skin": Color(0.8, 0.6, 0.46)},
+		{"coat_style": 0, "dress": true, "pants": Color(0.35, 0.18, 0.15), "shirt": Color(0.8, 0.75, 0.68), "hat_style": 2, "hair": Color(0.12, 0.08, 0.05), "neckerchief": Color(0, 0, 0, 0)},
+		{"coat_style": 0, "shirt": Color(0.55, 0.3, 0.25), "pants": Color(0.25, 0.28, 0.35), "hat_style": 0, "hat_color": Color(0.4, 0.3, 0.2), "bandana": Color(0.6, 0.1, 0.08), "skin": Color(0.6, 0.42, 0.3)},
+		{"coat_style": 1, "coat": Color(0.1, 0.1, 0.1), "hat_style": 1, "hat_color": Color(0.08, 0.08, 0.08), "shirt": Color(0.9, 0.9, 0.88), "beard": false},
+		{"coat_style": 0, "dress": true, "pants": Color(0.25, 0.3, 0.42), "shirt": Color(0.85, 0.82, 0.76), "hat_style": 4, "hat_color": Color(0.85, 0.82, 0.7), "neckerchief": Color(0, 0, 0, 0)},
+	]
+
+
+func _human(look: Dictionary) -> HumanoidModel:
+	var m := HumanoidModel.new()
+	for k: String in look:
+		m.set(k, look[k])
+	if args.has("style"):
+		m.idle_style = int(args["style"])
+	add_child(m)
+	models.append(m)
+	return m
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	for m in models:
+		if m is HumanoidModel:
+			var h := m as HumanoidModel
+			if h.has_meta("rider_of"):
+				var horse: Node3D = h.get_meta("rider_of")
+				var sp: Transform3D = (horse as HorseModel).saddle_point.global_transform
+				h.global_position = sp.origin - Vector3(0, 0.88, 0)
+				h.state = "ride"
+				h.lean = clampf(float(args.get("speed", "0")) / 16.0, 0.0, 1.0)
+			else:
+				h.state = args.get("state", "idle")
+				h.move_speed = float(args.get("speed", "0"))
+			h.aim_pitch = float(args.get("pitch", "0"))
+			if args.has("holding"):
+				h.set_holding(int(args["holding"]))
+			h.reloading = args.get("reload", "0") == "1"
+			if args.get("look", "") == "cam":
+				h.look_target = cam.global_position
+			if args.has("death") and _t > t_total - 1.6 and not h.dead:
+				h.play_death(Vector3(0, 0, 1) if args["death"] == "1" else Vector3(0, 0, -1))
+		elif m is HorseModel:
+			(m as HorseModel).speed = float(args.get("speed", "0"))
+			if args.has("death") and _t > t_total - 2.0:
+				(m as HorseModel).play_death()
+	var tgt := Vector3(0, cam_ty, cam_tz)
+	if args.has("follow") and models.size() > 0:
+		tgt += models[0].global_position * Vector3(1, 0, 1)
+	cam.position = tgt + Vector3(sin(cam_yaw) * cam_d, cam_h - cam_ty, -cos(cam_yaw) * cam_d)
+	cam.look_at(tgt)
+	if args.has("out") and _t >= t_total and not _shot:
+		_shot = true
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(args["out"])
+		get_tree().quit()
+	if not args.has("out") and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		cam_yaw += delta
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		cam_yaw += (event as InputEventMouseMotion).relative.x * 0.01

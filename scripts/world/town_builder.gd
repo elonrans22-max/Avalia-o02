@@ -358,6 +358,7 @@ func _street_lamp(p: Vector3) -> void:
 func _decor_horse(p: Vector3, rot: float, coat: Color) -> void:
 	var hm := HorseModel.new()
 	hm.coat = coat
+	hm.saddle = rng.randf() < 0.65
 	hm.position = p
 	hm.rotation.y = rot
 	add_child(hm)

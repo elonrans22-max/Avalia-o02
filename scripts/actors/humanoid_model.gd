@@ -1,14 +1,19 @@
 class_name HumanoidModel
 extends Node3D
-## Personagem humano procedural com esqueleto simples de nós e animação
-## procedural (parado, andar, correr, mirar, cavalgar, sacar, morrer).
+## Personagem humano com esqueleto (Skeleton3D), malha com pesos de pele e
+## animações misturadas por uma AnimationTree: parado (4 estilos), andar,
+## trotar, correr, disparar a correr, mirar revólver ou rifle, segurar a arma,
+## recarregar, cavalgar (passo e galope), salto, encolher-se de medo e quedas.
+## Depois da AnimationTree, ajustes por código: inclinação da mira, coice da
+## arma, tremor ao levar tiro, cabeça que acompanha o jogador e a saia do
+## sobretudo, que balança com as pernas e com o vento.
 ## O modelo olha para -Z.
 
 @export var skin := Color(0.82, 0.62, 0.48)
 @export var shirt := Color(0.75, 0.7, 0.6)
 @export var pants := Color(0.3, 0.27, 0.24)
 @export var coat := Color(0.4, 0.3, 0.2)
-@export var coat_style := 1        # 0 nenhum, 1 sobretudo longo, 2 colete
+@export var coat_style := 1        # 0 nenhum (suspensórios), 1 sobretudo longo, 2 colete
 @export var hat_color := Color(0.25, 0.18, 0.12)
 @export var hat_style := 0         # 0 chapéu de vaqueiro, 1 coco, 2 sem chapéu, 3 abas largas, 4 touca
 @export var bandana := Color(0, 0, 0, 0)   # alfa 0 = sem bandana
@@ -19,32 +24,47 @@ extends Node3D
 @export var hair := Color(0.18, 0.12, 0.08)
 @export var body_scale := 1.0
 @export var show_rifle := false
+@export var face := -1             # -1 escolhe pelo visual
+@export var build := -1            # 0 normal, 1 robusto
+@export var idle_style := -1       # 0 braços soltos, 1 polegares no cinto, 2 braços cruzados, 3 mãos juntas
+@export var shirt_pattern := -1    # 0 liso, 1 xadrez, 2 listras
+@export var eye_color := Color(0, 0, 0, 0)
 
-var hips: Node3D
+var skeleton: Skeleton3D
+var tree: AnimationTree
 var torso: Node3D
 var head: Node3D
-var arm_l: Node3D
-var arm_r: Node3D
-var fore_l: Node3D
-var fore_r: Node3D
-var thigh_l: Node3D
-var thigh_r: Node3D
-var shin_l: Node3D
-var shin_r: Node3D
 var revolver_hand: Node3D
 var revolver_holster: Node3D
 var rifle_back: Node3D
 var rifle_hand: Node3D
+var _muzzle_pistol: Node3D
+var _muzzle_rifle: Node3D
 
 var state := "idle"
 var move_speed := 0.0
 var aim_pitch := 0.0
 var holding := 0       # 0 nada, 1 revólver, 2 rifle
-var phase := 0.0
 var recoil := 0.0
-var _t := 0.0
 var dead := false
 var lean := 0.0
+var airborne := false
+var reloading := false
+var look_target := Vector3.INF
+
+var _female := false
+var _w := {}          # pesos atuais das misturas
+var _acc := 0.0
+var _frame := 0
+var _flinch := Vector3.ZERO
+var _look := Vector2.ZERO
+var _death_t := -1.0
+var _skirt := false
+var _skirt_ang: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _skirt_vel: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _last_pos := Vector3.ZERO
+var _vel := Vector3.ZERO
+var _B := {}          # índices dos ossos
 
 
 func _ready() -> void:
@@ -52,183 +72,244 @@ func _ready() -> void:
 	_build()
 
 
-func _bone(parent: Node3D, pos: Vector3, n: String) -> Node3D:
-	var b := Node3D.new()
-	b.name = n
-	b.position = pos
-	parent.add_child(b)
-	return b
-
-
-func _part(bone: Node3D, parts: Array) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = MF.merge(parts)
-	bone.add_child(mi)
-	return mi
+func _rng() -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(skin) + str(shirt) + str(hat_color) + str(coat) + str(pants) + str(beard))
+	return rng
 
 
 func _build() -> void:
-	var m_skin := MF.skin_mat(skin)
-	var m_shirt := MF.cloth_mat(shirt)
-	var m_pants := MF.cloth_mat(pants)
-	var m_coat := MF.cloth_mat(coat)
-	var m_boot := MF.mat(boots, 0.5)
-	var m_hat := MF.cloth_mat(hat_color)
-	var m_band := MF.mat(hat_color.darkened(0.5), 0.6)
-	var m_belt := MF.mat(Color(0.28, 0.17, 0.09), 0.55)
-	var m_buckle := MF.metal_mat(Color(0.75, 0.62, 0.3))
-	var m_hair := MF.mat(hair, 0.8)
-	var m_eye := MF.mat(Color(0.05, 0.04, 0.04), 0.2)
-	var m_gun := MF.metal_mat(Color(0.18, 0.17, 0.17))
-	var m_grip := MF.mat(Color(0.35, 0.22, 0.12), 0.5)
-	var m_wood := MF.mat(Color(0.4, 0.24, 0.12), 0.5)
+	var rng := _rng()
+	_female = dress or hat_style == 4
+	if face < 0:
+		face = 2 if _female else [0, 0, 1, 3][rng.randi() % 4]
+	if build < 0:
+		build = 1 if (not _female and rng.randf() < 0.18) else 0
+	if idle_style < 0:
+		idle_style = 3 if _female else [0, 0, 1, 1, 2][rng.randi() % 5]
+	if shirt_pattern < 0:
+		shirt_pattern = 0 if _female else [0, 0, 0, 1, 1, 2][rng.randi() % 6]
+	var r := HumanRig.rig()
+	for n in r.names:
+		_B[n] = r.b(n)
+	skeleton = r.make_skeleton()
+	add_child(skeleton)
 
-	hips = _bone(self, Vector3(0, 0.95, 0), "Hips")
-	torso = _bone(hips, Vector3(0, 0.05, 0), "Torso")
-	head = _bone(torso, Vector3(0, 0.58, 0), "Head")
+	# ---- malhas
+	var body_opts := {"female": _female, "dress": dress, "coat_style": coat_style, "build": build, "gunbelt": not dress, "neckerchief": neckerchief.a > 0.0 and bandana.a <= 0.0, "spurs": not _female}
+	var head_opts := {"face": face, "female": _female, "beard": beard, "bandana": bandana.a > 0.0, "hair_style": 1 if _female else 0}
+	var mats := _materials(rng)
+	_add_mesh(HumanMesh.build_body(body_opts), mats)
+	var hm := _add_mesh(HumanMesh.build_head(head_opts), mats)
+	hm.name = "Head"
+	if hat_style != 2:
+		_add_mesh(HumanMesh.build_hat(hat_style, _female), mats)
+	_skirt = (coat_style == 1 and not dress) or dress
 
-	# quadril e cinto
-	var hip_parts := [
-		[MF.cyl_mesh(0.17, 0.165, 0.2), MF.xf(Vector3(0, 0, 0), Vector3.ZERO, Vector3(1, 1, 0.72)), m_pants],
-		[MF.cyl_mesh(0.175, 0.175, 0.06), MF.xf(Vector3(0, 0.07, 0), Vector3.ZERO, Vector3(1, 1, 0.74)), m_belt],
-		[MF.box_mesh(Vector3(0.07, 0.05, 0.02)), MF.xf(Vector3(0, 0.07, -0.13)), m_buckle],
-		# coldre
-		[MF.box_mesh(Vector3(0.06, 0.2, 0.09)), MF.xf(Vector3(0.19, -0.05, 0.0), Vector3(0, 0, 0.12)), m_belt],
-	]
-	if dress:
-		hip_parts.append([MF.cyl_mesh(0.18, 0.42, 0.9), MF.xf(Vector3(0, -0.4, 0)), m_pants])
-	elif coat_style == 1:
-		hip_parts.append([MF.cyl_mesh(0.2, 0.3, 0.6), MF.xf(Vector3(0, -0.3, 0.02), Vector3.ZERO, Vector3(1, 1, 0.8)), m_coat])
-	_part(hips, hip_parts)
-	revolver_holster = Node3D.new()
-	revolver_holster.position = Vector3(0.2, 0.0, 0.0)
-	hips.add_child(revolver_holster)
-	_part(revolver_holster, [
-		[MF.box_mesh(Vector3(0.035, 0.11, 0.03)), MF.xf(Vector3(0, 0.08, 0.02), Vector3(-0.3, 0, 0)), m_grip],
-	])
-
-	# tronco
-	var tp := [
-		[MF.cyl_mesh(0.215, 0.17, 0.5), MF.xf(Vector3(0, 0.27, 0), Vector3.ZERO, Vector3(1, 1, 0.62)), m_shirt],
-		[MF.cyl_mesh(0.055, 0.06, 0.1), MF.xf(Vector3(0, 0.55, 0)), m_skin],
-		[MF.sphere_mesh(0.11, 10), MF.xf(Vector3(-0.2, 0.47, 0), Vector3.ZERO, Vector3(1, 0.8, 0.9)), m_coat if coat_style == 1 else m_shirt],
-		[MF.sphere_mesh(0.11, 10), MF.xf(Vector3(0.2, 0.47, 0), Vector3.ZERO, Vector3(1, 0.8, 0.9)), m_coat if coat_style == 1 else m_shirt],
-	]
-	if neckerchief.a > 0.0:
-		tp.append([MF.cyl_mesh(0.075, 0.09, 0.06), MF.xf(Vector3(0, 0.52, 0)), MF.cloth_mat(neckerchief)])
-	if coat_style == 1:
-		tp.append([MF.cyl_mesh(0.235, 0.19, 0.52), MF.xf(Vector3(0, 0.26, 0.012), Vector3.ZERO, Vector3(1, 1, 0.66)), m_coat])
-		tp.append([MF.box_mesh(Vector3(0.36, 0.12, 0.05)), MF.xf(Vector3(0, 0.46, 0.1), Vector3(0.4, 0, 0)), m_coat])
-		# lapelas
-		tp.append([MF.box_mesh(Vector3(0.06, 0.3, 0.02)), MF.xf(Vector3(-0.08, 0.36, -0.135), Vector3(0, 0, -0.25)), m_coat])
-		tp.append([MF.box_mesh(Vector3(0.06, 0.3, 0.02)), MF.xf(Vector3(0.08, 0.36, -0.135), Vector3(0, 0, 0.25)), m_coat])
-	elif coat_style == 2:
-		tp.append([MF.cyl_mesh(0.225, 0.18, 0.44), MF.xf(Vector3(0, 0.25, 0.005), Vector3.ZERO, Vector3(1, 1, 0.64)), m_coat])
-		for i in 3:
-			tp.append([MF.sphere_mesh(0.012, 6), MF.xf(Vector3(0.02, 0.15 + i * 0.08, -0.14)), m_buckle])
-	_part(torso, tp)
-
-	# cabeça
-	var hp := [
-		[MF.sphere_mesh(0.105, 14), MF.xf(Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(0.9, 1.12, 1.0)), m_skin],
-		[MF.box_mesh(Vector3(0.03, 0.05, 0.04)), MF.xf(Vector3(0, 0.09, -0.105), Vector3(-0.2, 0, 0)), m_skin],
-		[MF.sphere_mesh(0.013, 6), MF.xf(Vector3(-0.037, 0.125, -0.092)), m_eye],
-		[MF.sphere_mesh(0.013, 6), MF.xf(Vector3(0.037, 0.125, -0.092)), m_eye],
-		[MF.box_mesh(Vector3(0.05, 0.01, 0.015)), MF.xf(Vector3(-0.038, 0.148, -0.095)), m_hair],
-		[MF.box_mesh(Vector3(0.05, 0.01, 0.015)), MF.xf(Vector3(0.038, 0.148, -0.095)), m_hair],
-		[MF.sphere_mesh(0.025, 6), MF.xf(Vector3(-0.098, 0.1, 0), Vector3.ZERO, Vector3(0.5, 1, 0.8)), m_skin],
-		[MF.sphere_mesh(0.025, 6), MF.xf(Vector3(0.098, 0.1, 0), Vector3.ZERO, Vector3(0.5, 1, 0.8)), m_skin],
-		[MF.sphere_mesh(0.108, 12), MF.xf(Vector3(0, 0.14, 0.02), Vector3.ZERO, Vector3(0.95, 0.9, 1.0)), m_hair],
-	]
-	if beard:
-		hp.append([MF.sphere_mesh(0.085, 10), MF.xf(Vector3(0, 0.03, -0.04), Vector3.ZERO, Vector3(1, 0.85, 0.9)), m_hair])
-		hp.append([MF.box_mesh(Vector3(0.08, 0.018, 0.03)), MF.xf(Vector3(0, 0.06, -0.1)), m_hair])
-	if bandana.a > 0.0:
-		hp.append([MF.cyl_mesh(0.1, 0.12, 0.12), MF.xf(Vector3(0, 0.05, -0.01), Vector3.ZERO, Vector3(1, 1, 1.05)), MF.cloth_mat(bandana)])
-		hp.append([MF.cyl_mesh(0.0, 0.07, 0.1), MF.xf(Vector3(0, -0.03, -0.1), Vector3(PI, 0, 0), Vector3(1, 1, 0.4)), MF.cloth_mat(bandana)])
-	match hat_style:
-		0:
-			hp.append([MF.cyl_mesh(0.29, 0.29, 0.018, 20), MF.xf(Vector3(0, 0.2, 0), Vector3.ZERO, Vector3(1, 1, 1.12)), m_hat])
-			hp.append([MF.cyl_mesh(0.27, 0.29, 0.02, 20), MF.xf(Vector3(0.0, 0.214, 0), Vector3.ZERO, Vector3(1, 1, 1.12)), m_hat])
-			hp.append([MF.cyl_mesh(0.1, 0.125, 0.15, 16), MF.xf(Vector3(0, 0.28, 0), Vector3.ZERO, Vector3(1, 1, 1.15)), m_hat])
-			hp.append([MF.cyl_mesh(0.127, 0.127, 0.03, 16), MF.xf(Vector3(0, 0.225, 0), Vector3.ZERO, Vector3(1, 1, 1.15)), m_band])
-		1:
-			hp.append([MF.cyl_mesh(0.17, 0.17, 0.015, 16), MF.xf(Vector3(0, 0.2, 0)), m_hat])
-			hp.append([MF.sphere_mesh(0.12, 14), MF.xf(Vector3(0, 0.23, 0), Vector3.ZERO, Vector3(1, 0.9, 1.05)), m_hat])
-		3:
-			hp.append([MF.cyl_mesh(0.38, 0.4, 0.02, 24), MF.xf(Vector3(0, 0.2, 0)), m_hat])
-			hp.append([MF.cyl_mesh(0.07, 0.12, 0.2, 16), MF.xf(Vector3(0, 0.3, 0)), m_hat])
-		4:
-			hp.append([MF.sphere_mesh(0.125, 12), MF.xf(Vector3(0, 0.15, 0.02), Vector3(-0.3, 0, 0), Vector3(1, 1, 1.2)), m_hat])
-	_part(head, hp)
-
-	# braços
-	arm_l = _bone(torso, Vector3(-0.22, 0.46, 0), "ArmL")
-	arm_r = _bone(torso, Vector3(0.22, 0.46, 0), "ArmR")
-	var sleeve := m_coat if coat_style == 1 else m_shirt
-	for a in [arm_l, arm_r]:
-		_part(a, [[MF.capsule_mesh(0.055, 0.32), MF.xf(Vector3(0, -0.15, 0)), sleeve]])
-	fore_l = _bone(arm_l, Vector3(0, -0.29, 0), "ForeL")
-	fore_r = _bone(arm_r, Vector3(0, -0.29, 0), "ForeR")
-	for f in [fore_l, fore_r]:
-		_part(f, [
-			[MF.capsule_mesh(0.048, 0.28), MF.xf(Vector3(0, -0.13, 0)), sleeve],
-			[MF.sphere_mesh(0.045, 8), MF.xf(Vector3(0, -0.29, -0.01), Vector3.ZERO, Vector3(0.8, 1.1, 1.0)), m_skin],
-		])
+	# ---- pontos de fixação
+	torso = _attach("chest")
+	head = _attach("head")
+	var hand_r := _attach("hand_r")
 	revolver_hand = Node3D.new()
-	revolver_hand.position = Vector3(0, -0.3, -0.03)
-	fore_r.add_child(revolver_hand)
-	_part(revolver_hand, [
-		[MF.box_mesh(Vector3(0.035, 0.11, 0.035)), MF.xf(Vector3(0, -0.02, 0.0), Vector3(-0.3, 0, 0)), m_grip],
-		[MF.cyl_mesh(0.026, 0.026, 0.05, 8), MF.xf(Vector3(0, -0.075, -0.04), Vector3(PI / 2, 0, 0)), m_gun],
-		[MF.cyl_mesh(0.011, 0.011, 0.2, 6), MF.xf(Vector3(0, -0.085, -0.15), Vector3(PI / 2, 0, 0)), m_gun],
-	])
-	revolver_hand.rotation.x = PI / 2
-	revolver_hand.visible = false
+	revolver_hand.transform = HumanRig.GUN_XF
+	hand_r.add_child(revolver_hand)
+	_gun_mesh(revolver_hand, HumanMesh.revolver_mesh())
+	_muzzle_pistol = Node3D.new()
+	_muzzle_pistol.position = Vector3(0, 0.048, -0.19)
+	revolver_hand.add_child(_muzzle_pistol)
 	rifle_hand = Node3D.new()
-	rifle_hand.position = Vector3(0, -0.3, -0.03)
-	fore_r.add_child(rifle_hand)
-	var rifle_parts := [
-		[MF.box_mesh(Vector3(0.045, 0.1, 0.32)), MF.xf(Vector3(0, -0.02, 0.18)), m_wood],
-		[MF.box_mesh(Vector3(0.05, 0.06, 0.25)), MF.xf(Vector3(0, -0.0, -0.08)), m_gun],
-		[MF.cyl_mesh(0.013, 0.013, 0.65, 6), MF.xf(Vector3(0, 0.015, -0.5), Vector3(PI / 2, 0, 0)), m_gun],
-		[MF.box_mesh(Vector3(0.04, 0.04, 0.4)), MF.xf(Vector3(0, -0.025, -0.4)), m_wood],
-	]
-	_part(rifle_hand, rifle_parts)
-	rifle_hand.rotation.x = PI / 2
-	rifle_hand.visible = false
+	rifle_hand.transform = revolver_hand.transform
+	hand_r.add_child(rifle_hand)
+	_gun_mesh(rifle_hand, HumanMesh.rifle_mesh())
+	_muzzle_rifle = Node3D.new()
+	_muzzle_rifle.position = Vector3(0, 0.05, -0.74)
+	rifle_hand.add_child(_muzzle_rifle)
+	var thigh := _attach("thigh_r")
+	revolver_holster = Node3D.new()
+	revolver_holster.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 - 0.12), Vector3(0.209, 0.985, 0.058) - r.rest[_B["thigh_r"]])
+	thigh.add_child(revolver_holster)
+	_gun_mesh(revolver_holster, HumanMesh.revolver_mesh())
 	rifle_back = Node3D.new()
-	rifle_back.position = Vector3(0.0, 0.3, 0.17)
+	var bdir := Vector3(-0.55, 0.83, 0.0).normalized()
+	var rb := Rig.aim(Vector3(0, 0, -1), Vector3(0, 1, 0), bdir, Vector3(0, 0, 1))
+	rifle_back.transform = Transform3D(rb, Vector3(0.0, 1.26, 0.165) - bdir * 0.1 - r.rest[_B["chest"]])
 	torso.add_child(rifle_back)
-	_part(rifle_back, rifle_parts)
-	# atravessado nas costas, cano para cima à esquerda
-	rifle_back.transform.basis = Basis(Vector3(0, 0, 1), 0.75) * Basis(Vector3(1, 0, 0), PI / 2)
-
-	# pernas
-	thigh_l = _bone(hips, Vector3(-0.095, -0.05, 0), "ThighL")
-	thigh_r = _bone(hips, Vector3(0.095, -0.05, 0), "ThighR")
-	for t in [thigh_l, thigh_r]:
-		_part(t, [[MF.capsule_mesh(0.075, 0.46), MF.xf(Vector3(0, -0.21, 0)), m_pants]])
-	shin_l = _bone(thigh_l, Vector3(0, -0.43, 0), "ShinL")
-	shin_r = _bone(thigh_r, Vector3(0, -0.43, 0), "ShinR")
-	for s in [shin_l, shin_r]:
-		_part(s, [
-			[MF.capsule_mesh(0.062, 0.44), MF.xf(Vector3(0, -0.2, 0)), m_pants],
-			[MF.cyl_mesh(0.068, 0.072, 0.26, 10), MF.xf(Vector3(0, -0.33, 0)), m_boot],
-			[MF.box_mesh(Vector3(0.1, 0.07, 0.25)), MF.xf(Vector3(0, -0.44, -0.05)), m_boot],
-			# espora
-			[MF.cyl_mesh(0.02, 0.02, 0.01, 8), MF.xf(Vector3(0, -0.44, 0.08), Vector3(0, 0, PI / 2)), m_buckle],
-		])
+	_gun_mesh(rifle_back, HumanMesh.rifle_mesh())
+	revolver_holster.visible = not dress
 	set_holding(0)
+	_build_tree()
+	_last_pos = global_position
 
 
+func _attach(bone: String) -> BoneAttachment3D:
+	var a := BoneAttachment3D.new()
+	a.bone_name = bone
+	skeleton.add_child(a)
+	return a
+
+
+func _gun_mesh(parent: Node3D, m: Mesh) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	parent.add_child(mi)
+
+
+func _add_mesh(mesh: ArrayMesh, mats: Dictionary) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	skeleton.add_child(mi)
+	mi.skeleton = NodePath("..")
+	for i in mesh.get_surface_count():
+		var n := mesh.surface_get_name(i)
+		if mats.has(n):
+			mi.set_surface_override_material(i, mats[n])
+	return mi
+
+
+func _shader_mat(path: String, params: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(path)
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	return m
+
+
+func _fabric(c: Color, kind: int, extra := {}) -> ShaderMaterial:
+	var p := {"color": c, "kind": kind}
+	p.merge(extra)
+	return _shader_mat("res://shaders/char/fabric.gdshader", p)
+
+
+func _leather(c: Color, wear := 0.5, tooling := 0.0) -> ShaderMaterial:
+	return _shader_mat("res://shaders/char/leather.gdshader", {"color": c, "wear": wear, "tooling": tooling})
+
+
+func _materials(rng: RandomNumberGenerator) -> Dictionary:
+	var m := {}
+	var older := face == 1
+	m["skin"] = _shader_mat("res://shaders/char/skin.gdshader", {
+		"skin_color": skin, "hair_color": hair, "stubble": 0.0 if _female else (0.3 if beard else rng.randf_range(0.35, 0.75)),
+		"age": 0.6 if older else 0.15, "brows": 0.85 if _female else 1.0})
+	var ec := eye_color
+	if ec.a <= 0.0:
+		ec = [Color(0.3, 0.19, 0.1), Color(0.22, 0.14, 0.08), Color(0.3, 0.42, 0.5), Color(0.33, 0.38, 0.25), Color(0.4, 0.4, 0.42)][rng.randi() % 5]
+	m["eyes"] = _shader_mat("res://shaders/char/eye.gdshader", {"iris_color": ec})
+	m["hair"] = _shader_mat("res://shaders/char/hair.gdshader", {"color": hair, "gray": 0.45 if older else 0.0})
+	var pat_col := shirt.darkened(0.45).lerp(Color(0.45, 0.1, 0.08), 0.4)
+	m["shirt"] = _fabric(shirt, 0, {"pattern": shirt_pattern, "pattern_color": pat_col, "pattern_scale": 18.0 if shirt_pattern == 1 else 30.0, "wear": 0.3})
+	m["buttons"] = MF.mat(Color(0.85, 0.82, 0.74), 0.35)
+	m["pants"] = _fabric(pants, 1, {"wear": 0.45})
+	m["dress"] = _fabric(pants, 0, {"pattern": 2 if rng.randf() < 0.4 else 0, "pattern_color": pants.lightened(0.25), "pattern_scale": 22.0, "dust": 0.6})
+	m["coat"] = _fabric(coat, 2, {"wear": 0.5, "dust": 0.55})
+	m["boots"] = _leather(boots, 0.6)
+	var belt := Color(0.28, 0.17, 0.09)
+	m["leather"] = _leather(belt, 0.55)
+	m["holster"] = _leather(belt.darkened(0.1), 0.5, 1.0)
+	m["gloves"] = _leather(Color(0.45, 0.32, 0.2), 0.4)
+	m["hat"] = _fabric(hat_color, 3, {"wear": 0.4, "dust": 0.3})
+	m["hatband"] = _leather(hat_color.darkened(0.55), 0.3)
+	m["neckerchief"] = _fabric(neckerchief.darkened(0.15), 0, {"wear": 0.2, "dust": 0.15})
+	m["bandana"] = _fabric(bandana, 0, {"pattern": 2, "pattern_color": bandana.lightened(0.5), "pattern_scale": 40.0, "dust": 0.2})
+	m["brass"] = MF.metal_mat(Color(0.72, 0.58, 0.3))
+	return m
+
+
+# ------------------------------------------------------------ AnimationTree
+func _anim(n: String) -> AnimationNodeAnimation:
+	var a := AnimationNodeAnimation.new()
+	a.animation = n
+	return a
+
+
+func _bs(points: Array, discrete := false, sync := false) -> AnimationNodeBlendSpace1D:
+	var bs := AnimationNodeBlendSpace1D.new()
+	var lo := 1e9
+	var hi := -1e9
+	for p: Array in points:
+		lo = minf(lo, p[1])
+		hi = maxf(hi, p[1])
+	bs.min_space = lo
+	bs.max_space = hi
+	for p: Array in points:
+		bs.add_blend_point(_anim(p[0]), p[1])
+	if discrete:
+		bs.blend_mode = AnimationNodeBlendSpace1D.BLEND_MODE_DISCRETE
+	bs.sync = sync
+	return bs
+
+
+func _filtered(bones: Array) -> AnimationNodeBlend2:
+	var b := AnimationNodeBlend2.new()
+	b.filter_enabled = true
+	for n: String in bones:
+		b.set_filter_path(NodePath("Skeleton:" + n), true)
+	return b
+
+
+func _build_tree() -> void:
+	tree = AnimationTree.new()
+	tree.name = "AnimationTree"
+	tree.add_animation_library("", HumanRig.library())
+	var bt := AnimationNodeBlendTree.new()
+	var gs := HumanRig.gait_speeds()
+	bt.add_node("idle", _bs([["idle_0", 0.0], ["idle_1", 1.0], ["idle_2", 2.0], ["idle_3", 3.0]], true))
+	bt.add_node("loco", _bs([["walk", gs[0]], ["jog", gs[1]], ["run", gs[2]], ["sprint", gs[3]]], false, true))
+	bt.add_node("ts", AnimationNodeTimeScale.new())
+	bt.add_node("move", AnimationNodeBlend2.new())
+	bt.add_node("air_a", _anim("air"))
+	bt.add_node("air", AnimationNodeBlend2.new())
+	bt.add_node("ride", _bs([["ride_walk", 0.0], ["ride_gallop", 1.0]]))
+	bt.add_node("riding", AnimationNodeBlend2.new())
+	bt.add_node("cower_a", _anim("cower"))
+	bt.add_node("cower", AnimationNodeBlend2.new())
+	bt.add_node("carry_bs", _bs([["hold_pistol", 1.0], ["carry_rifle", 2.0]], true))
+	bt.add_node("carry", _filtered(HumanRig.ARMS))
+	bt.add_node("aim_bs", _bs([["aim_pistol", 1.0], ["aim_rifle", 2.0]], true))
+	bt.add_node("aim", _filtered(HumanRig.UPPER))
+	bt.add_node("reload_a", _anim("reload"))
+	bt.add_node("reload", _filtered(HumanRig.ARMS + ["chest", "neck", "head"]))
+	bt.add_node("death_bs", _bs([["death_back", 0.0], ["death_front", 1.0]], true))
+	bt.add_node("seek", AnimationNodeTimeSeek.new())
+	bt.add_node("death", AnimationNodeBlend2.new())
+	bt.connect_node("ts", 0, "loco")
+	bt.connect_node("move", 0, "idle")
+	bt.connect_node("move", 1, "ts")
+	bt.connect_node("air", 0, "move")
+	bt.connect_node("air", 1, "air_a")
+	bt.connect_node("riding", 0, "air")
+	bt.connect_node("riding", 1, "ride")
+	bt.connect_node("cower", 0, "riding")
+	bt.connect_node("cower", 1, "cower_a")
+	bt.connect_node("carry", 0, "cower")
+	bt.connect_node("carry", 1, "carry_bs")
+	bt.connect_node("aim", 0, "carry")
+	bt.connect_node("aim", 1, "aim_bs")
+	bt.connect_node("reload", 0, "aim")
+	bt.connect_node("reload", 1, "reload_a")
+	bt.connect_node("seek", 0, "death_bs")
+	bt.connect_node("death", 0, "reload")
+	bt.connect_node("death", 1, "seek")
+	bt.connect_node("output", 0, "death")
+	tree.tree_root = bt
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	add_child(tree)
+	tree.active = true
+	tree.set("parameters/idle/blend_position", float(idle_style))
+	for k: String in ["move", "air", "riding", "cower", "carry", "aim", "reload", "death"]:
+		_w[k] = 0.0
+	# começa já posado
+	_frame = randi() % 8
+	tree.advance(0.0)
+
+
+# ------------------------------------------------------------ interface
 func set_holding(h: int) -> void:
 	holding = h
 	if revolver_hand == null:
 		return
 	revolver_hand.visible = h == 1
 	rifle_hand.visible = h == 2
-	revolver_holster.visible = h != 1
+	revolver_holster.visible = h != 1 and not dress
 	rifle_back.visible = h != 2 and show_rifle
 
 
@@ -236,90 +317,164 @@ func fire_recoil() -> void:
 	recoil = 1.0
 
 
-func _process(delta: float) -> void:
-	if dead or hips == null:
-		return
-	_t += delta
-	recoil = move_toward(recoil, 0.0, delta * 6.0)
-	var spd := move_speed
-	var walk_k := clampf(spd / 2.0, 0.0, 1.0)
-	var run_k := clampf((spd - 2.5) / 3.5, 0.0, 1.0)
-	phase += delta * (spd * 2.3 + 0.0) * (1.0 - run_k * 0.15)
-	var s := sin(phase)
-	var c := cos(phase)
-	var breathe := sin(_t * 1.6) * 0.012
-
-	if state == "ride":
-		hips.position = Vector3(0, 0.95, 0)
-		thigh_l.rotation = Vector3(1.25, 0, -0.42)
-		thigh_r.rotation = Vector3(1.25, 0, 0.42)
-		shin_l.rotation = Vector3(-1.45, 0, 0)
-		shin_r.rotation = Vector3(-1.45, 0, 0)
-		torso.rotation = Vector3(0.1 + lean * 0.3, 0, 0)
-		if holding == 0:
-			arm_l.rotation = Vector3(0.7, 0, 0.1)
-			arm_r.rotation = Vector3(0.7, 0, -0.1)
-			fore_l.rotation = Vector3(0.8, 0, 0)
-			fore_r.rotation = Vector3(0.8, 0, 0)
-		else:
-			_aim_arms(delta)
-		head.rotation = Vector3(-0.1, 0, 0)
-		return
-
-	# pernas
-	var amp := lerpf(0.0, 0.55, walk_k) + run_k * 0.45
-	thigh_l.rotation = Vector3(s * amp, 0, 0)
-	thigh_r.rotation = Vector3(-s * amp, 0, 0)
-	shin_l.rotation = Vector3(-maxf(0.0, -c) * amp * 1.6 - run_k * 0.3, 0, 0)
-	shin_r.rotation = Vector3(-maxf(0.0, c) * amp * 1.6 - run_k * 0.3, 0, 0)
-	hips.position.y = 0.95 - absf(c) * 0.04 * walk_k - run_k * 0.03 + breathe * 0.5
-	torso.rotation = Vector3(run_k * 0.22 + breathe, s * 0.05 * walk_k, 0)
-	head.rotation = Vector3(-run_k * 0.15, 0, 0)
-
-	if state == "aim" or state == "draw":
-		_aim_arms(delta)
-	else:
-		var aamp := amp * 0.8
-		arm_l.rotation = Vector3(-s * aamp, 0, 0.08)
-		arm_r.rotation = Vector3(s * aamp, 0, -0.08)
-		fore_l.rotation = Vector3(0.15 + run_k * 1.0 + maxf(0.0, -s) * 0.3, 0, 0)
-		fore_r.rotation = Vector3(0.15 + run_k * 1.0 + maxf(0.0, s) * 0.3, 0, 0)
-		if holding == 2:
-			# segura o rifle na diagonal
-			arm_r.rotation = Vector3(0.5, 0, 0.1)
-			fore_r.rotation = Vector3(1.2, 0, 0)
-			arm_l.rotation = Vector3(0.7, 0, -0.2)
-			fore_l.rotation = Vector3(1.1, 0, 0)
+func play_hit(from_dir := Vector3.ZERO) -> void:
+	var local := global_transform.basis.inverse() * from_dir
+	_flinch = Vector3(clampf(-local.z, -1.0, 1.0) * 0.25 + 0.1, randf_range(-0.2, 0.2), clampf(local.x, -1.0, 1.0) * 0.2)
 
 
-func _aim_arms(_delta: float) -> void:
-	var p := aim_pitch
-	var kick := recoil * 0.35
-	if holding == 2:
-		arm_r.rotation = Vector3(PI / 2 + p - 0.2 + kick, 0.0, -0.25)
-		fore_r.rotation = Vector3(0.2, 0, 0)
-		arm_l.rotation = Vector3(PI / 2 + p + 0.1 + kick, 0, 0.55)
-		fore_l.rotation = Vector3(0.35, 0, 0)
-		head.rotation = Vector3(-p * 0.6, 0, 0.2)
-	else:
-		arm_r.rotation = Vector3(PI / 2 + p + kick, 0, -0.08)
-		fore_r.rotation = Vector3(kick * 0.5, 0, 0)
-		arm_l.rotation = Vector3(0.15, 0, 0.1)
-		fore_l.rotation = Vector3(0.3, 0, 0)
-		head.rotation = Vector3(-p * 0.6, 0, 0)
+func muzzle_point(rifle := false) -> Vector3:
+	var m := _muzzle_rifle if rifle else _muzzle_pistol
+	if m and m.is_inside_tree():
+		return m.global_position
+	return global_position + Vector3(0, 1.45, 0)
 
 
 func play_death(push_dir: Vector3) -> void:
 	if dead:
 		return
 	dead = true
-	var tw := create_tween()
-	tw.set_parallel(true)
 	var local := global_transform.basis.inverse() * push_dir
-	var fall_back := local.z > 0.0
-	tw.tween_property(self, "rotation:x", rotation.x + (-PI / 2.0 if fall_back else PI / 2.0), 0.7).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "position:y", position.y + 0.12, 0.7)
-	tw.tween_property(arm_l, "rotation", Vector3(2.6, 0, 0.9), 0.5)
-	tw.tween_property(arm_r, "rotation", Vector3(2.4, 0, -1.0), 0.5)
-	tw.tween_property(thigh_l, "rotation", Vector3(0.3, 0, -0.2), 0.5)
-	tw.tween_property(head, "rotation", Vector3(0.0, 0.6, 0.0), 0.6)
+	var back := local.z > 0.0
+	if tree:
+		tree.set("parameters/death_bs/blend_position", 0.0 if back else 1.0)
+		tree.set("parameters/seek/seek_request", 0.0)
+	_death_t = 0.0
+	reloading = false
+
+
+# ------------------------------------------------------------ atualização
+func _process(delta: float) -> void:
+	if tree == null:
+		return
+	if _death_t > 2.5:
+		return
+	_acc += delta
+	_frame += 1
+	var every := 1
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var d := cam.global_position.distance_to(global_position)
+		every = 1 if d < 22.0 else (2 if d < 45.0 else (4 if d < 90.0 else 8))
+	if _frame % every != 0:
+		return
+	var dt := minf(_acc, 0.25)
+	_acc = 0.0
+	if dt <= 0.0:
+		return
+	var gp := global_position
+	_vel = _vel.lerp((gp - _last_pos) / dt, clampf(dt * 8.0, 0.0, 1.0))
+	_last_pos = gp
+	_update_params(dt)
+	tree.advance(dt)
+	_post(dt)
+
+
+func _blend(key: String, target: float, rate: float, dt: float) -> float:
+	var v: float = move_toward(_w[key], target, rate * dt)
+	_w[key] = v
+	tree.set("parameters/%s/blend_amount" % key, v)
+	return v
+
+
+func _update_params(dt: float) -> void:
+	recoil = move_toward(recoil, 0.0, dt * 5.0)
+	_flinch = _flinch.lerp(Vector3.ZERO, clampf(dt * 6.0, 0.0, 1.0))
+	if _death_t >= 0.0:
+		_death_t += dt
+		_blend("death", 1.0, 8.0, dt)
+		return
+	var riding := state == "ride"
+	var aiming := state == "aim" or state == "draw"
+	var spd := move_speed
+	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
+	tree.set("parameters/loco/blend_position", clampf(spd, 1.5, 7.4))
+	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)))
+	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
+	_blend("riding", 1.0 if riding else 0.0, 6.0, dt)
+	tree.set("parameters/ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
+	_blend("cower", 1.0 if state == "cower" else 0.0, 4.0, dt)
+	var hold := maxi(holding, 1)
+	_blend("carry", 1.0 if holding > 0 and not aiming else 0.0, 6.0, dt)
+	tree.set("parameters/carry_bs/blend_position", float(hold))
+	_blend("aim", 1.0 if aiming else 0.0, 9.0, dt)
+	tree.set("parameters/aim_bs/blend_position", float(hold))
+	_blend("reload", 1.0 if reloading and not riding else 0.0, 6.0, dt)
+
+
+func _rot_global(b: int, r: Basis) -> void:
+	var parent := skeleton.get_bone_parent(b)
+	var pb := skeleton.get_bone_global_pose(parent).basis if parent >= 0 else Basis()
+	var lb := Basis(skeleton.get_bone_pose_rotation(b))
+	var nb := pb.inverse() * r * pb * lb
+	skeleton.set_bone_pose_rotation(b, Quaternion(nb.orthonormalized()))
+
+
+func _post(dt: float) -> void:
+	var aw: float = _w["aim"]
+	if _death_t < 0.0:
+		# mira: o tronco acompanha a inclinação da câmera
+		if aw > 0.01:
+			var pitch := clampf(aim_pitch, -1.1, 1.1) * aw
+			_rot_global(_B["spine"], Basis(Vector3.RIGHT, pitch * 0.35))
+			_rot_global(_B["chest"], Basis(Vector3.RIGHT, pitch * 0.45))
+			_rot_global(_B["neck"], Basis(Vector3.RIGHT, pitch * 0.1))
+		if recoil > 0.0:
+			var k := recoil * recoil
+			if holding == 2:
+				_rot_global(_B["chest"], Basis(Vector3.RIGHT, k * 0.07))
+				_rot_global(_B["clav_r"], Basis(Vector3.RIGHT, k * 0.1))
+			else:
+				_rot_global(_B["upperarm_r"], Basis(Vector3.RIGHT, k * 0.25))
+				_rot_global(_B["hand_r"], Basis(Vector3.RIGHT, k * 0.35))
+		if _flinch.length_squared() > 0.0001:
+			_rot_global(_B["spine"], Rig.EB(_flinch.x * 0.5, _flinch.y * 0.5, _flinch.z * 0.5))
+			_rot_global(_B["chest"], Rig.EB(_flinch.x, _flinch.y, _flinch.z))
+		# cabeça acompanha um ponto de interesse
+		var tgt := Vector2.ZERO
+		if look_target != Vector3.INF and aw < 0.1 and state != "ride" and state != "cower":
+			var hp := skeleton.get_bone_global_pose(_B["head"]).origin
+			var to := (skeleton.global_transform.affine_inverse() * look_target) - hp
+			var yaw := atan2(-to.x, -to.z)
+			if absf(yaw) < 1.9:
+				tgt = Vector2(clampf(yaw, -1.0, 1.0), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.4, 0.35))
+		_look = _look.lerp(tgt, clampf(dt * 3.0, 0.0, 1.0))
+		if _look.length_squared() > 0.0001:
+			_rot_global(_B["neck"], Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, -_look.y * 0.4))
+			_rot_global(_B["head"], Basis(Vector3.UP, _look.x * 0.6) * Basis(Vector3.RIGHT, -_look.y * 0.6))
+	if _skirt:
+		_update_skirt(dt)
+
+
+func _update_skirt(dt: float) -> void:
+	var tl := skeleton.get_bone_pose_rotation(_B["thigh_l"]).get_euler()
+	var tr := skeleton.get_bone_pose_rotation(_B["thigh_r"]).get_euler()
+	var hips := skeleton.get_bone_pose_rotation(_B["hips"]).get_euler()
+	var fwd_speed := (-(global_transform.basis.z) * Vector3(1, 0, 1)).normalized().dot(_vel)
+	var drag := -clampf(fwd_speed, -2.0, 9.0) * (0.035 if not dress else 0.02)
+	var t := Time.get_ticks_msec() * 0.001
+	var flutter := sin(t * 7.0 + position.x) * 0.02 * clampf(absf(fwd_speed) / 5.0, 0.0, 1.0)
+	var bones := ["skirt_f_l", "skirt_f_r", "skirt_b_l", "skirt_b_r"]
+	for i in 4:
+		var th: Vector3 = tl if i % 2 == 0 else tr
+		var front := i < 2
+		var x := th.x
+		var target := Vector2.ZERO
+		if front:
+			target.x = maxf(x, -0.3) * (0.82 if not dress else 0.5) + drag * 0.4
+		else:
+			target.x = minf(x, 0.6) * (0.55 if not dress else 0.4) + drag + flutter
+		target.y = th.z * 0.85 + (hips.z * -0.5)
+		if dress:
+			target.x *= 0.7
+		target.x = clampf(target.x, -1.2, 1.5)
+		var a := _skirt_ang[i]
+		var v := _skirt_vel[i]
+		# mola amortecida, em passos pequenos para ficar estável
+		var steps := ceili(dt / 0.012)
+		var h := dt / float(steps)
+		for _s in steps:
+			v += ((target - a) * 70.0 - v * 11.0) * h
+			a += v * h
+		_skirt_ang[i] = a
+		_skirt_vel[i] = v
+		skeleton.set_bone_pose_rotation(_B[bones[i]], Quaternion.from_euler(Vector3(a.x, 0.0, a.y)))

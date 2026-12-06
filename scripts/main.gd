@@ -245,7 +245,7 @@ func _spawn_town_people() -> void:
 	var sheriff_look := {"coat": Color(0.3, 0.24, 0.18), "coat_style": 2, "hat_color": Color(0.55, 0.45, 0.32),
 		"shirt": Color(0.75, 0.72, 0.62), "beard": true, "hair": Color(0.6, 0.58, 0.55), "skin": Color(0.8, 0.6, 0.46)}
 	var s := _vendor("sheriff", "Xerife Rocha", "Falar com o Xerife Rocha", func(pl, np): missions.talk_sheriff(pl, np), sheriff_look)
-	var star := MF.add_mesh(s.model.torso, MF.cyl_mesh(0.035, 0.035, 0.01, 6), Vector3(-0.1, 0.36, -0.135), MF.metal_mat(Color(0.9, 0.75, 0.35)), Vector3(PI / 2, 0, 0))
+	var star := MF.add_mesh(s.model.torso, MF.cyl_mesh(0.03, 0.03, 0.006, 6), Vector3(-0.088, 0.085, -0.152), MF.metal_mat(Color(0.9, 0.75, 0.35)), Vector3(PI / 2, 0, 0))
 	star.name = "Star"
 	_vendor("store", "Seu Joaquim", "Comprar e vender (Armazém)", func(_pl, _np): _open_store(),
 		{"coat_style": 2, "coat": Color(0.25, 0.3, 0.25), "hat_style": 2, "shirt": Color(0.85, 0.82, 0.75), "beard": false, "hair": Color(0.3, 0.2, 0.1)})
