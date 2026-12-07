@@ -318,6 +318,28 @@ func _spawn_town_people() -> void:
 		var n := spawn_npc("lawman", wp2, look, "Ajudante do Xerife")
 		n.waypoints = town.civ_waypoints
 		n.model.set_holding(0)
+	# moradores do vilarejo de Poço Fundo
+	var vw: Array[Vector3] = town.village_waypoints
+	if not vw.is_empty():
+		var vmen := ["Velho Tobias", "Seu Bento", "Aldeão", "Lavrador", "Aldeão"]
+		var vwomen := ["Dona Carmela", "Dona Ester", "Aldeã"]
+		for i in 8:
+			var look := _random_look(true)
+			var fem := i % 3 == 1
+			if fem:
+				look["dress"] = true
+				look["pants"] = dress_cols[rng.randi() % dress_cols.size()]
+				look["hat_style"] = 4
+				look["beard"] = false
+				look["coat_style"] = 0
+			else:
+				look["coat_style"] = [0, 2, 0][rng.randi() % 3]
+				look["hat_style"] = [3, 0, 3, 2][rng.randi() % 4]
+			var nm: String = vwomen[floori(i / 3.0) % vwomen.size()] if fem else vmen[(i - floori(i / 3.0)) % vmen.size()]
+			var vp: Vector3 = vw[rng.randi() % vw.size()]
+			var n := spawn_npc("civilian", vp, look, nm)
+			n.waypoints = vw
+			n._wait = rng.randf_range(0.0, 8.0)
 	# trabalhadores do rancho
 	for i in 3:
 		var rp: Vector3 = points["ranch"] + Vector3(rng.randf_range(-12, 12), 0, rng.randf_range(-6, 20))

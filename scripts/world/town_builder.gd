@@ -1,12 +1,14 @@
 class_name TownBuilder
 extends Node3D
 ## Constrói a cidade de Pedra Seca e os demais locais do mapa
-## (estação, ferrovia, rancho, acampamento, mina, cemitério, mirante).
+## (estação, ferrovia, rancho, acampamento, mina, cemitério, mirante e o
+## vilarejo de Poço Fundo, em village.gd).
 
 var terrain: Terrain
 var H := 0.0                    # altura da cidade
 var points := {}                # pontos de interesse para NPCs e missões
 var civ_waypoints: Array[Vector3] = []
+var village_waypoints: Array[Vector3] = []
 var camp_spawns: Array[Vector3] = []
 var static_bodies: Array = []
 var rng := RandomNumberGenerator.new()
@@ -48,6 +50,8 @@ func build(t: Terrain) -> void:
 	_build_mine()
 	_build_cemetery()
 	_build_lookout()
+	var vil := Village.build(self)
+	village_waypoints = vil.waypoints
 
 
 # ============================================================ utilidades

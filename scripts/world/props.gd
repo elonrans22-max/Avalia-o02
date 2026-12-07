@@ -46,8 +46,11 @@ func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> boo
 		return false
 	if absf(z - Terrain.RAIL_Z) < 6.0:
 		return false
-	# não dentro da cidade
+	# não dentro da cidade nem do vilarejo
 	if absf(x) < 130.0 and absf(z) < 60.0:
+		return false
+	var vc: Vector2 = Terrain.SITES["village"]
+	if Vector2(x, z).distance_to(vc) < 66.0:
 		return false
 	return true
 

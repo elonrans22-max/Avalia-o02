@@ -20,6 +20,7 @@ const SITES := {
 	"station": Vector2(-70, -170),
 	"cemetery": Vector2(-150, 60),
 	"lookout": Vector2(-380, -420),
+	"village": Vector2(-470, 35.5),     # vilarejo de Poço Fundo, na estrada oeste
 }
 
 var heights := PackedFloat32Array()
@@ -172,7 +173,7 @@ func generate() -> void:
 	for x in range(-800, 801, 6):
 		_stamp_keepout(Vector2(x, RAIL_Z), 40.0)
 	for k in SITES:
-		_stamp_keepout(SITES[k], 260.0 if k == "town" else 110.0)
+		_stamp_keepout(SITES[k], 260.0 if k == "town" else (150.0 if k == "village" else 110.0))
 
 	# 1) alturas base
 	heights.resize(N * N)
@@ -196,7 +197,10 @@ func generate() -> void:
 	for k in SITES:
 		if k != "town":
 			var p: Vector2 = SITES[k]
-			_flatten(p, 40.0, 95.0, _avg_height(p, 30.0))
+			if k == "village":
+				_flatten(p, 62.0, 130.0, _avg_height(p, 40.0))
+			else:
+				_flatten(p, 40.0, 95.0, _avg_height(p, 30.0))
 
 	# rua principal larga e batida
 	for x in range(-130, 131, 2):
@@ -225,6 +229,12 @@ func generate() -> void:
 		prof = _smooth_1d(prof, 12)
 		for i in pts.size():
 			_flat_stamp(pts[i], prof[i], 3.6, 10.0, 1.0)
+
+	# praça de terra batida do vilarejo (ao norte da estrada)
+	var vc: Vector2 = SITES["village"]
+	var vh := get_height(vc.x, vc.y)
+	for q in [Vector2(0, 0), Vector2(-6, -9), Vector2(6, -10), Vector2(0, -14)]:
+		_flat_stamp(vc + q, vh, 7.0, 13.0, 0.85)
 
 	# 5) rio (cânion)
 	_walk(river, 2.5, func(p): _river_stamp(p))

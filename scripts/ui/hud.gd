@@ -726,7 +726,7 @@ func _draw_map_markers() -> void:
 		return
 	var pts: Dictionary = Game.world.get("points")
 	var names := {"town": "Pedra Seca", "camp": "Acampamento", "ranch": "Rancho Monteiro", "mine": "Mina Esperança",
-		"station": "Estação", "lookout": "Velho Mirante", "cemetery": "Cemitério"}
+		"station": "Estação", "lookout": "Velho Mirante", "cemetery": "Cemitério", "village": "Poço Fundo"}
 	for k in names:
 		var wp: Vector3
 		if k == "town":
