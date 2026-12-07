@@ -84,12 +84,15 @@ func sdf(p: Vector3) -> float:
 	var mid := Vector3(0.031 * lerpf(1.0, jw, 0.5) * (1.0 - 0.16 * fm), -0.097 + lift, -0.052 - 0.003 * fm)
 	var jr := 1.0 - 0.22 * fm
 	d = _smin(d, _cap(q, gon, mid, 0.0098 * jr), 0.026 + 0.008 * fm)
-	d = _smin(d, _cap(q, mid, Vector3(0.012 * cw, -0.103 + lift, -0.071), 0.0095 * jr), 0.018 + 0.008 * fm)
+	# nos rostos femininos a ponta do osso entra mais para dentro e para cima
+	# do queixo, e o encontro dos dois fica mais suave (sem saliência no canto)
+	var chin_end := Vector3(0.012 * cw * (1.0 - 0.5 * fm), -0.103 + lift + 0.003 * fm, -0.071 - 0.002 * fm)
+	d = _smin(d, _cap(q, mid, chin_end, 0.0095 * jr * (1.0 - 0.1 * fm)), 0.018 + 0.012 * fm)
 	d = _smin(d, _cap(q, gon, gon + Vector3(0.002, 0.042, -0.004), 0.011 * jr), 0.02)
 	# volume sob a mandíbula (assoalho da boca) ligando queixo, ramos e pescoço
 	d = _smin(d, _ell(q - Vector3(0, -0.068 + 0.005 * fm, -0.018), Vector3(0.036 * jw * (1.0 - 0.14 * fm), 0.03 * (1.0 - 0.12 * fm), 0.042)), 0.02 + 0.006 * fm)
 	# queixo
-	d = _smin(d, _ell(q - Vector3(0, -0.097 + lift, -0.074), Vector3(0.021 * cw, 0.0145 * (1.0 - 0.1 * fm), 0.0135)), 0.014 + 0.004 * fm)
+	d = _smin(d, _ell(q - Vector3(0, -0.097 + lift, -0.074), Vector3(0.021 * cw, 0.0145 * (1.0 - 0.1 * fm), 0.0135)), 0.014 + 0.008 * fm)
 	# arcada das sobrancelhas e glabela
 	d = _smin(d, _cap(q, Vector3(0.0, 0.031, -0.084), Vector3(0.043, 0.029, -0.074), 0.0085 * bw), 0.02)
 	# têmpora levemente côncava
