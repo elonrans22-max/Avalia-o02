@@ -647,6 +647,321 @@ static func _dismount_pose(tn: float) -> Rig.Pose:
 	return p
 
 
+# ------------------------------------------------------------ atividades
+## Atividades do dia a dia (moradores trabalhando, comendo, rezando...).
+## Sentado: o assento fica em y = 0.48 no espaço do modelo, mesa em y = 0.8,
+## balcão de loja em y = 1.0 e balcão de bar em y = 1.2.
+enum Act {SIT, EAT, CARDS, DRINK, PRAY, BAR, WIPE, COOK, BARBER, HAMMER, SWEEP, LIE, TALK, LAUGH, PIANO, WRITE, RECLINE, SORT, DESK, STAND}
+const ACT_COUNT := 20
+## Ciclo (s) de cada atividade.
+const ACT_LEN := [8.0, 6.0, 7.0, 7.0, 8.0, 7.0, 3.0, 2.4, 3.0, 1.2, 1.6, 8.0, 5.0, 2.0, 4.0, 4.0, 8.0, 5.0, 5.0, 8.0]
+
+
+## Sentado numa cadeira: pernas dobradas, pés no chão. Devolve [pose, globais].
+static func _seated(t: float, lean := 0.12, look := 0.0, pitch := 0.0, recline := 0.0) -> Array:
+	var r := rig()
+	var p := r.pose()
+	var w := TAU * t
+	var breath := 0.5 + 0.5 * sin(w * 2.0)
+	p.root = Vector3(0, 0.6 + recline * 0.02, 0.1 + recline * 0.08)
+	p.rot[0] = Rig.E(0.12 + recline, 0.0, 0.0)
+	var g := r.fk(p)
+	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+		var s: String = side[0]
+		var x: float = side[1]
+		var ankle := Vector3(x * 0.15, 0.095, -0.36 + (0.03 if x > 0.0 else 0.0) - recline * 0.25)
+		_leg_to(r, p, g, s, ankle, Basis(Vector3.UP, -x * 0.12), Vector3(x * 0.2, 0.4, -1))
+	r.refresh(p, g)
+	p.rot[r.b("spine")] = Rig.E(-0.1 - lean - breath * 0.01 - recline * 0.4, 0, 0)
+	p.rot[r.b("chest")] = Rig.E(-0.04 - lean * 0.5 - breath * 0.015 - recline * 0.2, 0, 0)
+	r.refresh(p, g)
+	_stabilize_head(r, p, g, Rig.EB(pitch, look, 0.0))
+	return [p, g]
+
+
+## Mão segurando um objeto em pé (copo, garfo): polegar para cima.
+static func _grip(fwd: Vector3, x: float) -> Basis:
+	return _hand_basis((fwd + Vector3(-x * 0.4, 0, 0)).normalized(), Vector3(0, 1, 0.15).normalized())
+
+
+## Mão apoiada espalmada (mesa, balcão, coxa).
+static func _flat(x: float, fwd := Vector3(0, -0.15, -1)) -> Basis:
+	return _hand_basis((fwd + Vector3(-x * 0.25, 0, 0)).normalized(), Vector3(-x * 0.6, 0.8, 0).normalized())
+
+
+static func _rest_on_thighs(r: Rig, p: Rig.Pose, g: Array[Transform3D]) -> void:
+	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+		var s: String = side[0]
+		var x: float = side[1]
+		_arm_to(r, p, g, s, Vector3(x * 0.15, 0.66, -0.27), _flat(x, Vector3(0, -0.5, -1)), Vector3(x, -0.3, 0.6))
+		_fingers_side(r, p, s, 0.35, 0.3)
+
+
+static func _mouth(r: Rig, g: Array[Transform3D]) -> Vector3:
+	return g[r.b("head")].origin + g[r.b("head")].basis * Vector3(0, -0.035, -0.13)
+
+
+## Leva a mão de "a" até a boca e volta, com pico em [t0, t1] (0..1 do ciclo).
+static func _to_mouth(t: float, t0: float, t1: float) -> float:
+	return smoothstep(t0, t0 + 0.08, t) * (1.0 - smoothstep(t1, t1 + 0.08, t))
+
+
+static func _act_pose(act: int, t: float) -> Rig.Pose:
+	var r := rig()
+	var w := TAU * t
+	var breath := 0.5 + 0.5 * sin(w * 2.0)
+	var glance := 0.25 * sin(w + 1.0) * smoothstep(0.3, 0.5, 0.5 + 0.5 * sin(w * 0.5))
+	var st: Array
+	var p: Rig.Pose
+	var g: Array[Transform3D]
+	match act:
+		Act.SIT:
+			st = _seated(t, 0.0, glance * 1.6, 0.02)
+			p = st[0]
+			g = st[1]
+			_rest_on_thighs(r, p, g)
+		Act.EAT, Act.DRINK:
+			var k := _to_mouth(t, 0.3, 0.42) if act == Act.EAT else _to_mouth(t, 0.4, 0.58)
+			var k2 := _to_mouth(t, 0.75, 0.84) if act == Act.EAT else 0.0
+			k = maxf(k, k2)
+			st = _seated(t, 0.22 - k * 0.08, glance * (1.0 - k), -0.25 + k * (0.15 if act == Act.EAT else 0.45))
+			p = st[0]
+			g = st[1]
+			_arm_to(r, p, g, "_l", Vector3(-0.17, 0.83, -0.4), _flat(-1.0), Vector3(-1, -0.4, 0.4))
+			_fingers_side(r, p, "_l", 0.3, 0.2)
+			var rest := Vector3(0.14, 0.86, -0.42)
+			var m := _mouth(r, g) + Vector3(0.03, -0.05, -0.06)
+			var hp := rest.lerp(m, k)
+			_arm_to(r, p, g, "_r", hp, _grip(Vector3(0, 0, -1).lerp(Vector3(-0.6, 0.3, -0.4), k), 1.0), Vector3(1, -0.5, 0.2))
+			_fingers_side(r, p, "_r", 1.1, 0.6)
+			if act == Act.EAT:
+				# mastiga
+				var chew := sin(w * 14.0) * 0.03 * smoothstep(0.42, 0.46, t) * (1.0 - smoothstep(0.62, 0.7, t))
+				p.rot[r.b("head")] = p.rot[r.b("head")] * Rig.E(chew)
+		Act.CARDS:
+			var play := _to_mouth(t, 0.55, 0.66)
+			st = _seated(t, 0.2, glance * 0.5 + 0.08 * sin(w * 2.0), -0.3)
+			p = st[0]
+			g = st[1]
+			var c := g[r.b("chest")].origin
+			_arm_to(r, p, g, "_l", c + Vector3(-0.06, -0.2, -0.3), _hand_basis(Vector3(0.3, 0.9, -0.4).normalized(), Vector3(0.6, 0.2, 0.7).normalized()), Vector3(-1, -0.6, 0.2))
+			_fingers_side(r, p, "_l", 0.9, 0.2)
+			var hold := c + Vector3(0.05, -0.22, -0.3)
+			var table := Vector3(0.12, 0.84, -0.55)
+			_arm_to(r, p, g, "_r", hold.lerp(table, play), _flat(1.0, Vector3(-0.4, 0.2, -1).lerp(Vector3(0, -0.4, -1), play)), Vector3(1, -0.6, 0.2))
+			_fingers_side(r, p, "_r", 0.5, 0.4)
+		Act.PRAY:
+			st = _seated(t, 0.25, 0.0, -0.55 - breath * 0.04)
+			p = st[0]
+			g = st[1]
+			var c2 := g[r.b("chest")].origin
+			for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+				var s: String = side[0]
+				var x: float = side[1]
+				_arm_to(r, p, g, s, c2 + Vector3(x * 0.03, -0.12 + breath * 0.01, -0.3), _hand_basis(Vector3(0, 0.85, -0.5).normalized(), Vector3(0, 0.3, 1).normalized()), Vector3(x, -0.8, 0.1))
+				_fingers_side(r, p, s, 0.25, 0.3)
+		Act.BAR:
+			var k3 := _to_mouth(t, 0.45, 0.6)
+			st = _stand(0.0, breath, glance * 0.8, 0.08)
+			p = st[0]
+			g = st[1]
+			p.rot[r.b("spine")] = Rig.E(-0.12, 0.1, 0)
+			r.refresh(p, g)
+			_stabilize_head(r, p, g, Rig.EB(-0.05 + k3 * 0.35, glance, 0))
+			_arm_to(r, p, g, "_l", Vector3(-0.2, 1.22, -0.42), _flat(-1.0), Vector3(-1, -0.6, 0.6))
+			_fingers_side(r, p, "_l", 0.3, 0.2)
+			var bm := _mouth(r, g) + Vector3(0.03, -0.05, -0.06)
+			_arm_to(r, p, g, "_r", Vector3(0.12, 1.24, -0.45).lerp(bm, k3), _grip(Vector3(0, 0, -1).lerp(Vector3(-0.6, 0.4, -0.3), k3), 1.0), Vector3(1, -0.6, 0.3))
+			_fingers_side(r, p, "_r", 1.1, 0.6)
+		Act.WIPE, Act.WRITE:
+			var bar := act == Act.WIPE
+			var top := 1.22 if bar else 1.03
+			st = _stand(0.0, breath, 0.0, 0.0)
+			p = st[0]
+			g = st[1]
+			p.rot[r.b("spine")] = Rig.E(-0.2 if bar else -0.14, 0, 0)
+			p.rot[r.b("chest")] = Rig.E(-0.1, 0, 0)
+			r.refresh(p, g)
+			_stabilize_head(r, p, g, Rig.EB(-0.55 + glance * 0.3 * float(t > 0.6), glance * 0.6, 0))
+			var cx := cos(w * (1.0 if bar else 2.0))
+			var cz := sin(w * (1.0 if bar else 2.0))
+			_arm_to(r, p, g, "_l", Vector3(-0.2, top + 0.01, -0.42), _flat(-1.0), Vector3(-1, -0.6, 0.5))
+			_fingers_side(r, p, "_l", 0.3, 0.2)
+			var hp2 := Vector3(0.1 + cx * (0.16 if bar else 0.03), top + (0.0 if bar else 0.02 + 0.01 * absf(sin(w * 6.0))), -0.47 + cz * (0.1 if bar else 0.02))
+			_arm_to(r, p, g, "_r", hp2, _flat(1.0) if bar else _grip(Vector3(-0.2, -0.5, -0.8).normalized(), 1.0), Vector3(1, -0.5, 0.5))
+			_fingers_side(r, p, "_r", 0.3 if bar else 1.0, 0.3)
+		Act.COOK:
+			st = _stand(0.0, breath, 0.0, 0.05)
+			p = st[0]
+			g = st[1]
+			p.rot[r.b("spine")] = Rig.E(-0.12, 0, 0)
+			r.refresh(p, g)
+			_stabilize_head(r, p, g, Rig.EB(-0.6, 0.05, 0))
+			_arm_to(r, p, g, "_l", Vector3(-0.22, 1.02, -0.42), _grip(Vector3(0.2, 0, -1).normalized(), -1.0), Vector3(-1, -0.5, 0.5))
+			_fingers_side(r, p, "_l", 1.1, 0.6)
+			_arm_to(r, p, g, "_r", Vector3(0.06 + cos(w) * 0.08, 1.08, -0.47 + sin(w) * 0.08), _grip(Vector3(-0.3, -0.7, -0.6).normalized(), 1.0), Vector3(1, -0.4, 0.5))
+			_fingers_side(r, p, "_r", 1.1, 0.6)
+		Act.BARBER:
+			var snip := absf(sin(w * 3.0))
+			st = _stand(0.0, breath, 0.0, 0.05)
+			p = st[0]
+			g = st[1]
+			p.rot[r.b("spine")] = Rig.E(-0.1, 0.05 * sin(w), 0)
+			r.refresh(p, g)
+			_stabilize_head(r, p, g, Rig.EB(-0.4, 0.1 * sin(w), 0))
+			var c3 := Vector3(0.0, 1.3, -0.36)
+			_arm_to(r, p, g, "_l", c3 + Vector3(-0.1, 0.06, 0.02 * sin(w)), _hand_basis(Vector3(0.3, 0.2, -1).normalized(), Vector3(0, 1, 0)), Vector3(-1, -0.5, 0.3))
+			_fingers_side(r, p, "_l", 0.6, 0.3)
+			_arm_to(r, p, g, "_r", c3 + Vector3(0.1 + 0.05 * sin(w), 0.08 + 0.04 * cos(w * 2.0), 0.02), _grip(Vector3(-0.6, 0.3, -0.6).normalized(), 1.0), Vector3(1, -0.4, 0.3))
+			_fingers_side(r, p, "_r", lerpf(0.6, 1.1, snip), lerpf(0.2, 0.7, snip))
+		Act.HAMMER:
+			# ergue e bate (bate em t = 0.55)
+			var up := smoothstep(0.0, 0.4, t) * (1.0 - smoothstep(0.42, 0.55, t))
+			st = _stand(0.0, breath, 0.0, 0.1)
+			p = st[0]
+			g = st[1]
+			p.rot[r.b("spine")] = Rig.E(-0.18 + up * 0.08, -0.08, 0)
+			r.refresh(p, g)
+			_stabilize_head(r, p, g, Rig.EB(-0.6, 0.0, 0))
+			_arm_to(r, p, g, "_l", Vector3(-0.14, 0.98, -0.5), _grip(Vector3(0.4, -0.1, -1).normalized(), -1.0), Vector3(-1, -0.5, 0.5))
+			_fingers_side(r, p, "_l", 1.1, 0.6)
+			var hit := Vector3(0.12, 1.08, -0.45)
+			var top2 := Vector3(0.24, 1.62, -0.18)
+			_arm_to(r, p, g, "_r", hit.lerp(top2, up), _grip(Vector3(0, 1, 0.2).lerp(Vector3(0, -0.2, -1), 1.0 - up).normalized(), 1.0), Vector3(1, -0.3, 0.6))
+			_fingers_side(r, p, "_r", 1.2, 0.7)
+		Act.SWEEP:
+			var sw := sin(w)
+			st = _stand(sw * 0.01, breath, sw * 0.15, 0.12)
+			p = st[0]
+			g = st[1]
+			p.rot[r.b("spine")] = Rig.E(-0.18, sw * 0.12, 0)
+			r.refresh(p, g)
+			_stabilize_head(r, p, g, Rig.EB(-0.45, sw * 0.15, 0))
+			var base := Vector3(sw * 0.18, 0.0, -0.1)
+			_arm_to(r, p, g, "_l", base + Vector3(-0.02, 1.15, -0.2), _grip(Vector3(0.6, 0, -0.6).normalized(), -1.0), Vector3(-1, -0.5, 0.5))
+			_arm_to(r, p, g, "_r", base + Vector3(0.06, 0.88, -0.3), _grip(Vector3(-0.6, 0, -0.6).normalized(), 1.0), Vector3(1, -0.5, 0.5))
+			_fingers_side(r, p, "_l", 1.2, 0.7)
+			_fingers_side(r, p, "_r", 1.2, 0.7)
+		Act.LIE:
+			# deitado de costas (cabeça para +Z), y = 0 é o colchão
+			p = r.pose()
+			p.root = Vector3(0, 0.12, 0.0)
+			p.rot[0] = Rig.E(PI * 0.5 - 0.06, 0.0, 0.0)
+			p.rot[r.b("spine")] = Rig.E(0.02 * breath, 0, 0)
+			p.rot[r.b("chest")] = Rig.E(0.03 * breath, 0, 0)
+			p.rot[r.b("neck")] = Rig.E(-0.25, 0, 0)
+			p.rot[r.b("head")] = Rig.E(-0.1, 0.35, 0)
+			for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+				var s: String = side[0]
+				var x: float = side[1]
+				p.rot[r.b("upperarm" + s)] = Rig.E(0.05, 0, x * 0.16)
+				p.rot[r.b("forearm" + s)] = Rig.E(0.08, 0, 0)
+				p.rot[r.b("thigh" + s)] = Rig.E(0.08, 0, x * 0.05)
+				p.rot[r.b("shin" + s)] = Rig.E(-0.12, 0, 0)
+				p.rot[r.b("foot" + s)] = Rig.E(0.4, 0, x * 0.2)
+			_set_fingers(r, p, 0.5, 0.3)
+		Act.TALK, Act.LAUGH, Act.STAND:
+			var laugh := act == Act.LAUGH
+			var shake := sin(w * 6.0) if laugh else 0.0
+			st = _stand(0.0, breath, glance * (0.0 if act == Act.TALK else 1.0), 0.04)
+			p = st[0]
+			g = st[1]
+			if laugh:
+				p.rot[r.b("spine")] = Rig.E(0.1 + shake * 0.02, 0, 0)
+				p.rot[r.b("chest")] = Rig.E(0.12 + shake * 0.04, 0, 0)
+				r.refresh(p, g)
+				_stabilize_head(r, p, g, Rig.EB(0.3 + shake * 0.06, 0.1, 0))
+				_arm_to(r, p, g, "_l", Vector3(-0.05, 1.02, -0.17), _flat(-1.0, Vector3(1, -0.2, 0)), Vector3(-1, -0.3, 0.5))
+				var slap := maxf(0.0, sin(w * 1.0))
+				_arm_to(r, p, g, "_r", Vector3(0.2, 0.95 + slap * 0.12, -0.12 - slap * 0.12), _flat(1.0), Vector3(1, -0.3, 0.5))
+			elif act == Act.TALK:
+				var ga := maxf(0.0, sin(w * 1.0))
+				var gb := maxf(0.0, sin(w * 1.0 + 2.6))
+				_stabilize_head(r, p, g, Rig.EB(0.03 + 0.05 * sin(w * 4.0), 0.12 * sin(w * 0.5), 0.04 * sin(w * 2.0)))
+				_arm_to(r, p, g, "_r", Vector3(0.18, 0.92, -0.12).lerp(Vector3(0.22, 1.12, -0.38), ga), _hand_basis(Vector3(0.1, -0.3, -1).lerp(Vector3(0.3, 0.1, -1), ga).normalized(), Vector3(-0.6, 0.3, 0).normalized()), Vector3(1, -0.4, 0.6))
+				_arm_to(r, p, g, "_l", Vector3(-0.18, 0.92, -0.1).lerp(Vector3(-0.2, 1.05, -0.33), gb), _hand_basis(Vector3(-0.1, -0.3, -1).lerp(Vector3(-0.3, 0.1, -1), gb).normalized(), Vector3(0.6, 0.3, 0).normalized()), Vector3(-1, -0.4, 0.6))
+				_fingers_side(r, p, "_r", lerpf(0.5, 0.2, ga), 0.3)
+				_fingers_side(r, p, "_l", lerpf(0.5, 0.2, gb), 0.3)
+			# STAND: só a pose parada com olhares
+		Act.PIANO:
+			var bob := 0.03 * sin(w * 4.0)
+			st = _seated(t, 0.26, 0.15 * sin(w * 0.5), -0.3 + bob)
+			p = st[0]
+			g = st[1]
+			for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+				var s: String = side[0]
+				var x: float = side[1]
+				var run := sin(w * 2.0 + x) * 0.12
+				var hop := 0.02 * maxf(0.0, sin(w * (8.0 if x > 0.0 else 4.0) + x))
+				_arm_to(r, p, g, s, Vector3(x * 0.2 + run, 0.84 + hop, -0.34), _flat(x, Vector3(0, -0.6, -1)), Vector3(x, -0.6, 0.4))
+				_fingers_side(r, p, s, 0.6 + 0.3 * sin(w * 12.0 + x * 2.0), 0.3)
+		Act.RECLINE:
+			st = _seated(t, 0.0, 0.05 * sin(w), 0.25, 0.35)
+			p = st[0]
+			g = st[1]
+			for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+				var s: String = side[0]
+				var x: float = side[1]
+				_arm_to(r, p, g, s, Vector3(x * 0.28, 0.72, -0.12), _flat(x), Vector3(x, -0.3, 0.6))
+				_fingers_side(r, p, s, 0.4, 0.3)
+		Act.SORT:
+			# pega cartas da mão e põe nos escaninhos em alturas diferentes
+			var cyc := fmod(t * 3.0, 1.0)
+			var slot_i := floori(t * 3.0)
+			var reach := sin(PI * smoothstep(0.15, 0.85, cyc))
+			var heights := [1.25, 1.6, 1.45]
+			var sx := [0.05, 0.25, -0.12]
+			st = _stand(0.0, breath, 0.0, 0.0)
+			p = st[0]
+			g = st[1]
+			var tgt := Vector3(sx[slot_i % 3], heights[slot_i % 3], -0.45)
+			_stabilize_head(r, p, g, Rig.EB(lerpf(-0.35, (tgt.y - 1.5) * 0.8, reach), lerpf(0.0, -tgt.x * 1.2, reach), 0))
+			_arm_to(r, p, g, "_l", Vector3(-0.12, 1.12, -0.3), _grip(Vector3(0.5, 0.2, -0.8).normalized(), -1.0), Vector3(-1, -0.6, 0.3))
+			_fingers_side(r, p, "_l", 0.9, 0.5)
+			_arm_to(r, p, g, "_r", Vector3(0.0, 1.14, -0.32).lerp(tgt, reach), _hand_basis(Vector3(0, 0.2, -1).normalized(), Vector3(-0.5, 0.8, 0).normalized()), Vector3(1, -0.5, 0.4))
+			_fingers_side(r, p, "_r", 0.4, 0.3)
+		Act.DESK:
+			st = _seated(t, 0.28, glance * 0.4, -0.5)
+			p = st[0]
+			g = st[1]
+			_arm_to(r, p, g, "_l", Vector3(-0.17, 0.82, -0.4), _flat(-1.0), Vector3(-1, -0.4, 0.4))
+			_fingers_side(r, p, "_l", 0.3, 0.2)
+			var wx := 0.03 * sin(w * 6.0) + 0.06 * fmod(t * 2.0, 1.0)
+			_arm_to(r, p, g, "_r", Vector3(0.08 + wx, 0.83 + 0.008 * absf(sin(w * 18.0)), -0.42), _grip(Vector3(-0.2, -0.5, -0.8).normalized(), 1.0), Vector3(1, -0.5, 0.4))
+			_fingers_side(r, p, "_r", 1.0, 0.5)
+	return p
+
+
+static func is_seated(act: int) -> bool:
+	return act in [Act.SIT, Act.EAT, Act.CARDS, Act.DRINK, Act.PRAY, Act.PIANO, Act.RECLINE, Act.DESK]
+
+
+## Objeto na mão direita (e na esquerda) de cada atividade.
+static func act_props(act: int) -> Array:
+	match act:
+		Act.EAT:
+			return ["fork", ""]
+		Act.DRINK, Act.BAR:
+			return ["glass", ""]
+		Act.CARDS:
+			return ["", "cards"]
+		Act.WIPE:
+			return ["rag", ""]
+		Act.COOK:
+			return ["spoon", ""]
+		Act.BARBER:
+			return ["scissors", "comb"]
+		Act.HAMMER:
+			return ["hammer", ""]
+		Act.SWEEP:
+			return ["", "broom"]
+		Act.WRITE, Act.DESK:
+			return ["pen", ""]
+		Act.SORT:
+			return ["", "letters"]
+	return ["", ""]
+
+
 # ------------------------------------------------------------ biblioteca
 static func library() -> AnimationLibrary:
 	if _lib != null:
@@ -669,6 +984,8 @@ static func library() -> AnimationLibrary:
 	lib.add_animation("sit_drive", r.bake_cycle(_sit_pose, 6.0, 48))
 	lib.add_animation("air", r.static_anim(_air_pose()))
 	lib.add_animation("cower", r.bake_cycle(_cower_pose, 1.0, 12))
+	for a in ACT_COUNT:
+		lib.add_animation("act_%d" % a, r.bake_cycle(func(t: float) -> Rig.Pose: return _act_pose(a, t), ACT_LEN[a], 24 if a != Act.HAMMER else 16))
 	lib.add_animation("death_back", r.bake_keys(_death_keys(true)))
 	lib.add_animation("death_front", r.bake_keys(_death_keys(false)))
 	_lib = lib

@@ -7,6 +7,7 @@ extends Node3D
 var terrain: Terrain
 var H := 0.0                    # altura da cidade
 var points := {}                # pontos de interesse para NPCs e missões
+var crop_waypoints: Array[Vector3] = []
 var civ_waypoints: Array[Vector3] = []
 var village_waypoints: Array[Vector3] = []
 var valley_waypoints: Array[Vector3] = []
@@ -112,7 +113,10 @@ func building(pos: Vector3, facing: float, w: float, d: float, h: float, ff: flo
 	var root := _node(pos, facing)
 	var body := _body(root)
 	var floor_y := 0.4
-	var hollow: bool = opts.get("hollow", false)
+	var interior: String = opts.get("interior", "")
+	var hollow: bool = opts.get("hollow", false) or interior != ""
+	var swing: bool = opts.get("hollow", false)
+	var door: Door = null
 	var porch: bool = opts.get("porch", true)
 	var stories: int = opts.get("stories", 1)
 	var door_x: float = opts.get("door_x", 0.0)
@@ -125,23 +129,29 @@ func building(pos: Vector3, facing: float, w: float, d: float, h: float, ff: flo
 		MF.add_box(root, Vector3(w, h, t), Vector3(0, floor_y + h * 0.5, -d + t * 0.5), wall)
 		MF.add_box(root, Vector3(t, h, d), Vector3(-w * 0.5 + t * 0.5, floor_y + h * 0.5, -d * 0.5), wall)
 		MF.add_box(root, Vector3(t, h, d), Vector3(w * 0.5 - t * 0.5, floor_y + h * 0.5, -d * 0.5), wall)
-		var gap := 2.4
-		var lw := (w - gap) * 0.5
+		var gap := 2.4 if swing else 1.4
+		var dh := 3.0 if swing else 2.45
+		var gx := 0.0 if swing else door_x
+		var lw := (w * 0.5 + gx) - gap * 0.5
+		var rw := (w * 0.5 - gx) - gap * 0.5
 		MF.add_box(root, Vector3(lw, h, t), Vector3(-w * 0.5 + lw * 0.5, floor_y + h * 0.5, -t * 0.5), wall)
-		MF.add_box(root, Vector3(lw, h, t), Vector3(w * 0.5 - lw * 0.5, floor_y + h * 0.5, -t * 0.5), wall)
-		MF.add_box(root, Vector3(gap, h - 3.0, t), Vector3(0, floor_y + 3.0 + (h - 3.0) * 0.5, -t * 0.5), wall)
+		MF.add_box(root, Vector3(rw, h, t), Vector3(w * 0.5 - rw * 0.5, floor_y + h * 0.5, -t * 0.5), wall)
+		MF.add_box(root, Vector3(gap, h - dh, t), Vector3(gx, floor_y + dh + (h - dh) * 0.5, -t * 0.5), wall)
 		MF.add_collision_box(body, Vector3(w, h, t), Vector3(0, floor_y + h * 0.5, -d + t * 0.5))
 		MF.add_collision_box(body, Vector3(t, h, d), Vector3(-w * 0.5 + t * 0.5, floor_y + h * 0.5, -d * 0.5))
 		MF.add_collision_box(body, Vector3(t, h, d), Vector3(w * 0.5 - t * 0.5, floor_y + h * 0.5, -d * 0.5))
 		MF.add_collision_box(body, Vector3(lw, h, t), Vector3(-w * 0.5 + lw * 0.5, floor_y + h * 0.5, -t * 0.5))
-		MF.add_collision_box(body, Vector3(lw, h, t), Vector3(w * 0.5 - lw * 0.5, floor_y + h * 0.5, -t * 0.5))
+		MF.add_collision_box(body, Vector3(rw, h, t), Vector3(w * 0.5 - rw * 0.5, floor_y + h * 0.5, -t * 0.5))
+		MF.add_collision_box(body, Vector3(gap, h - dh, t), Vector3(gx, floor_y + dh + (h - dh) * 0.5, -t * 0.5))
 		# piso e teto internos
 		MF.add_box(root, Vector3(w - 0.4, 0.06, d - 0.4), Vector3(0, floor_y + 0.03, -d * 0.5), m_floor)
 		MF.add_box(root, Vector3(w, 0.2, d), Vector3(0, floor_y + h, -d * 0.5), m_dark)
 		MF.add_collision_box(body, Vector3(w, floor_y, d), Vector3(0, floor_y * 0.5, -d * 0.5))
-		# portas vaivém
-		for s in [-1, 1]:
-			MF.add_box(root, Vector3(0.95, 1.2, 0.05), Vector3(s * 0.55, floor_y + 1.3, 0.05), m_dark, Vector3(0, s * 0.35, 0))
+		# portas: vaivém no saloon, porta de verdade nos outros
+		if swing:
+			door = Door.make(root, Vector3(0, floor_y, 0.04), gap, 2.0, m_dark, m_trim, {"swing": true})
+		else:
+			door = Door.make(root, Vector3(gx - 0.65, floor_y, -0.12), 1.3, 2.4, m_dark, m_trim)
 	else:
 		MF.add_box(root, Vector3(w, h, d), Vector3(0, floor_y + h * 0.5, -d * 0.5), wall)
 		MF.add_collision_box(body, Vector3(w, h + floor_y, d), Vector3(0, (h + floor_y) * 0.5, -d * 0.5))
@@ -166,8 +176,13 @@ func building(pos: Vector3, facing: float, w: float, d: float, h: float, ff: flo
 		var wy := floor_y + 1.6 + s * 3.3
 		for x in win_xs:
 			_window(root, Vector3(x, wy, 0.0), opts.get("bars", false) and s == 0)
+			if hollow:
+				MF.add_box(root, Vector3(1.0, 1.5, 0.02), Vector3(x, wy, -0.26), MF.get_window_in_mat())
+				MF.add_box(root, Vector3(1.25, 0.08, 0.18), Vector3(x, wy - 0.78, -0.33), m_trim)
 		if s == 1:
 			_window(root, Vector3(door_x, wy, 0.0))
+			if hollow:
+				MF.add_box(root, Vector3(1.0, 1.5, 0.02), Vector3(door_x, wy, -0.26), MF.get_window_in_mat())
 
 	# telhado em duas águas (cumeeira de frente para trás)
 	var rise := w * 0.22
@@ -236,6 +251,14 @@ func building(pos: Vector3, facing: float, w: float, d: float, h: float, ff: flo
 	else:
 		_lamp(root, Vector3(door_x + 1.3, floor_y + 2.6, 0.3), 1.2, 8.0)
 	static_bodies.append(body)
+	if interior != "":
+		var st := stories if interior in ["hotel", "boarding"] else 1
+		var pl := Interiors.furnish(self, root, body, interior, w, d, h, st, door_x, sign_text)
+		pl.door = door
+		door.place_name = interior
+		var pl_ref := pl
+		door.locked_fn = func() -> bool: return not pl_ref.is_open(Game.time_of_day)
+		door.closed_text = "Fechado (abre às %dh)" % int(pl.open_from)
 	return root
 
 
@@ -378,23 +401,23 @@ func _build_town() -> void:
 	var cream := Color(0.85, 0.79, 0.64)
 	# lado norte (frente para +Z)
 	var north := [
-		[-96.0, 12.0, 14.0, 4.2, 2.4, "BANCO", _paint(Color(0.55, 0.22, 0.16), 0.95), {"stories": 1, "bars": true}],
-		[-76.0, 13.0, 16.0, 6.6, 1.8, "HOTEL ESTRELA", _paint(Color(0.52, 0.6, 0.6)), {"stories": 2}],
-		[-52.0, 17.0, 20.0, 7.0, 2.2, "SALOON  O ESCORPIÃO", _paint(Color(0.82, 0.68, 0.42), 0.7), {"hollow": true, "stories": 2, "sign_size": 120}],
-		[-30.0, 9.0, 11.0, 3.8, 2.0, "BARBEIRO", _paint(cream), {}],
-		[-12.0, 11.0, 12.0, 4.0, 2.2, "XERIFE", m_weathered, {"bars": true, "door_x": -1.5}],
-		[8.0, 14.0, 14.0, 4.4, 2.6, "ARMAZÉM GERAL", _paint(Color(0.45, 0.55, 0.42)), {}],
-		[30.0, 10.0, 12.0, 4.0, 1.8, "ARMAS & MUNIÇÃO", m_dark, {}],
-		[50.0, 12.0, 13.0, 4.0, 2.0, "FERREIRO", m_weathered, {}],
+		[-96.0, 12.0, 14.0, 4.2, 2.4, "BANCO", _paint(Color(0.55, 0.22, 0.16), 0.95), {"stories": 1, "bars": true, "interior": "bank"}],
+		[-76.0, 13.0, 16.0, 6.6, 1.8, "HOTEL ESTRELA", _paint(Color(0.52, 0.6, 0.6)), {"stories": 2, "interior": "hotel"}],
+		[-52.0, 17.0, 20.0, 7.0, 2.2, "SALOON  O ESCORPIÃO", _paint(Color(0.82, 0.68, 0.42), 0.7), {"hollow": true, "stories": 2, "sign_size": 120, "interior": "saloon"}],
+		[-30.0, 9.0, 11.0, 3.8, 2.0, "BARBEIRO", _paint(cream), {"interior": "barber"}],
+		[-12.0, 11.0, 12.0, 4.0, 2.2, "XERIFE", m_weathered, {"bars": true, "door_x": -1.5, "interior": "sheriff"}],
+		[8.0, 14.0, 14.0, 4.4, 2.6, "ARMAZÉM GERAL", _paint(Color(0.45, 0.55, 0.42)), {"interior": "general"}],
+		[30.0, 10.0, 12.0, 4.0, 1.8, "ARMAS & MUNIÇÃO", m_dark, {"interior": "guns"}],
+		[50.0, 12.0, 13.0, 4.0, 2.0, "FERREIRO", m_weathered, {"interior": "smithy"}],
 	]
 	var south := [
-		[-92.0, 12.0, 12.0, 4.0, 2.0, "CORREIO & TELÉGRAFO", _paint(cream), {"sign_size": 90}],
-		[-68.0, 11.0, 12.0, 4.0, 2.0, "DR. AMARAL — MÉDICO", _paint(Color(0.92, 0.9, 0.86), 0.9), {"sign_size": 90}],
-		[-46.0, 12.0, 12.0, 4.0, 2.2, "FUNERÁRIA", m_dark, {}],
-		[-24.0, 12.0, 13.0, 6.6, 1.6, "PENSÃO DONA ROSA", _paint(Color(0.7, 0.45, 0.4)), {"stories": 2, "sign_size": 95}],
-		[0.0, 10.0, 12.0, 4.0, 2.0, "ALFAIATE", _paint(Color(0.6, 0.55, 0.7), 0.8), {}],
-		[20.0, 12.0, 12.0, 4.2, 2.2, "O ECO DO DESERTO", _paint(cream, 0.9), {"sign_size": 90}],
-		[42.0, 12.0, 14.0, 4.0, 1.8, "MERCEARIA", _paint(Color(0.75, 0.6, 0.3)), {}],
+		[-92.0, 12.0, 12.0, 4.0, 2.0, "CORREIO & TELÉGRAFO", _paint(cream), {"sign_size": 90, "interior": "post"}],
+		[-68.0, 11.0, 12.0, 4.0, 2.0, "DR. AMARAL — MÉDICO", _paint(Color(0.92, 0.9, 0.86), 0.9), {"sign_size": 90, "interior": "doctor"}],
+		[-46.0, 12.0, 12.0, 4.0, 2.2, "FUNERÁRIA", m_dark, {"interior": "undertaker"}],
+		[-24.0, 12.0, 13.0, 6.6, 1.6, "PENSÃO DONA ROSA", _paint(Color(0.7, 0.45, 0.4)), {"stories": 2, "sign_size": 95, "interior": "boarding"}],
+		[0.0, 10.0, 12.0, 4.0, 2.0, "ALFAIATE", _paint(Color(0.6, 0.55, 0.7), 0.8), {"interior": "tailor"}],
+		[20.0, 12.0, 12.0, 4.2, 2.2, "O ECO DO DESERTO", _paint(cream, 0.9), {"sign_size": 90, "interior": "newspaper"}],
+		[42.0, 12.0, 14.0, 4.0, 1.8, "MERCEARIA", _paint(Color(0.75, 0.6, 0.3)), {"interior": "grocery"}],
 	]
 	for b in north:
 		var node := building(Vector3(b[0], y, -13.0), 0.0, b[1], b[2], b[3], b[4], b[5], b[6], b[7])
@@ -433,7 +456,8 @@ func _build_town() -> void:
 	for i in houses.size():
 		var hp: Vector3 = houses[i]
 		hp.y = terrain.get_height(hp.x, hp.z)
-		_house(hp, rng.randf() * TAU, i)
+		var _r := rng.randf() * TAU
+		_house(hp, (0.0 if hp.z < 0.0 else PI) + rng.randf_range(-0.25, 0.25), i)
 
 	# postes de luz, cochos, cavalos amarrados e carroças
 	for x in range(-100, 61, 20):
@@ -466,6 +490,162 @@ func _build_town() -> void:
 		civ_waypoints.append(Vector3(x + 4, y + 0.4, 10.8))
 		if x % 24 == 0:
 			civ_waypoints.append(Vector3(x, y, rng.randf_range(-4, 4)))
+	# praça com coreto no fim da rua (moradores passeiam e sentam nos bancos)
+	_plaza(Vector3(83.0, y, 19.0))
+	for a in 6:
+		civ_waypoints.append(Vector3(83.0, y, 19.0) + Vector3(cos(a * TAU / 6.0), 0, sin(a * TAU / 6.0)) * 6.5)
+
+
+## Praça central: calçamento de pedra, coreto octogonal, bancos, canteiros,
+## postes de luz e um bebedouro. Registrada como lugar com bancos para os
+## moradores sentarem e conversarem.
+func _plaza(c: Vector3) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1888
+	var n := _node(c)
+	n.name = "Praca"
+	var b := _body(n)
+	var P: Array = []
+	var stone := MF.mat(Color(0.62, 0.56, 0.48), 0.95)
+	var stone2 := MF.mat(Color(0.52, 0.47, 0.4), 0.95)
+	var white := MF.mat(Color(0.9, 0.88, 0.82), 0.7)
+	var green := MF.mat(Color(0.25, 0.4, 0.2), 0.9)
+	var soil := MF.mat(Color(0.32, 0.22, 0.14), 1.0)
+	var flower := [MF.mat(Color(0.85, 0.2, 0.2), 0.8), MF.mat(Color(0.95, 0.8, 0.2), 0.8), MF.mat(Color(0.7, 0.35, 0.75), 0.8)]
+	# calçamento: anéis de pedra
+	P.append([MF.cyl_mesh(9.0, 9.2, 0.12, 40), MF.xf(Vector3(0, 0.06, 0)), stone])
+	P.append([MF.cyl_mesh(7.2, 7.2, 0.125, 40), MF.xf(Vector3(0, 0.062, 0)), stone2])
+	P.append([MF.cyl_mesh(5.6, 5.6, 0.13, 40), MF.xf(Vector3(0, 0.064, 0)), stone])
+	# coreto: base de alvenaria com degraus, 8 colunas, guarda-corpo e telhado
+	var R := 3.6
+	P.append([MF.cyl_mesh(R + 0.2, R + 0.35, 0.75, 8), MF.xf(Vector3(0, 0.375, 0), Vector3(0, PI / 8, 0)), MF.mat(Color(0.7, 0.62, 0.52), 0.95)])
+	P.append([MF.cyl_mesh(R + 0.1, R + 0.1, 0.08, 8), MF.xf(Vector3(0, 0.79, 0), Vector3(0, PI / 8, 0)), m_dark])
+	MF.add_collision_cyl(b, R + 0.3, 0.8, Vector3(0, 0.4, 0))
+	for i in 3:
+		P.append([MF.box_mesh(Vector3(1.6, 0.25, 0.4)), MF.xf(Vector3(0, 0.125 + i * 0.25, -(R + 0.95 - i * 0.4))), stone2])
+	# rampa invisível dos degraus (para subir andando)
+	var rs := CollisionShape3D.new()
+	var rb := BoxShape3D.new()
+	rb.size = Vector3(1.6, 0.1, 1.6)
+	rs.shape = rb
+	rs.position = Vector3(0, 0.38, -(R + 0.6))
+	rs.rotation.x = -0.45
+	b.add_child(rs)
+	for i in 8:
+		var a := i * TAU / 8.0 + PI / 8.0
+		var pp := Vector3(cos(a), 0, sin(a)) * R
+		P.append([MF.cyl_mesh(0.09, 0.11, 2.8, 8), MF.xf(pp + Vector3(0, 0.8 + 1.4, 0)), white])
+		MF.add_collision_cyl(b, 0.12, 2.8, pp + Vector3(0, 2.2, 0))
+		# guarda-corpo (menos no vão da escada, que fica em -Z, virado para a rua)
+		var a2 := a + TAU / 8.0
+		var mid := (pp + Vector3(cos(a2), 0, sin(a2)) * R) * 0.5
+		if absf(wrapf(a + PI / 8.0 + PI / 2.0, -PI, PI)) < 0.1:
+			continue
+		var seg := 2.0 * R * sin(PI / 8.0)
+		var yaw := -(a + PI / 8.0) + PI / 2.0
+		P.append([MF.box_mesh(Vector3(seg, 0.07, 0.08)), MF.xf(mid + Vector3(0, 1.75, 0), Vector3(0, yaw, 0)), white])
+		P.append([MF.box_mesh(Vector3(seg, 0.05, 0.06)), MF.xf(mid + Vector3(0, 0.95, 0), Vector3(0, yaw, 0)), white])
+		for k in 7:
+			var t := (k + 0.5) / 7.0 - 0.5
+			P.append([MF.box_mesh(Vector3(0.035, 0.8, 0.035)), MF.xf(mid + Basis(Vector3.UP, yaw) * Vector3(t * seg, 1.35, 0)), white])
+		MF.add_collision_box(b, Vector3(seg, 1.0, 0.1), mid + Vector3(0, 1.3, 0))
+		b.get_child(b.get_child_count() - 1).rotation.y = yaw
+		# lambrequim (renda de madeira) sob o beiral
+		P.append([MF.box_mesh(Vector3(seg, 0.2, 0.04)), MF.xf(mid + Vector3(0, 3.42, 0), Vector3(0, yaw, 0)), white])
+	P.append([MF.box_mesh(Vector3(2.0 * R * sin(PI / 8.0), 0.2, 0.04)), MF.xf(Vector3(0, 3.42, -R * cos(PI / 8.0))), white])
+	# telhado octogonal (cone) com beiral, lanternim e catavento
+	P.append([MF.cyl_mesh(R + 0.15, R + 0.15, 0.12, 8), MF.xf(Vector3(0, 3.6, 0), Vector3(0, PI / 8, 0)), white])
+	P.append([MF.cyl_mesh(0.25, R + 0.55, 1.7, 8), MF.xf(Vector3(0, 4.5, 0), Vector3(0, PI / 8, 0)), MF.mat(Color(0.45, 0.18, 0.14), 0.8)])
+	P.append([MF.cyl_mesh(0.35, 0.35, 0.5, 8), MF.xf(Vector3(0, 5.55, 0), Vector3(0, PI / 8, 0)), white])
+	P.append([MF.cyl_mesh(0.0, 0.5, 0.6, 8), MF.xf(Vector3(0, 6.1, 0), Vector3(0, PI / 8, 0)), MF.mat(Color(0.45, 0.18, 0.14), 0.8)])
+	P.append([MF.cyl_mesh(0.015, 0.015, 0.8, 5), MF.xf(Vector3(0, 6.7, 0)), m_iron])
+	P.append([MF.box_mesh(Vector3(0.5, 0.12, 0.02)), MF.xf(Vector3(0.1, 6.95, 0)), m_iron])
+	# luz pendurada no meio do coreto
+	P.append([MF.box_mesh(Vector3(0.25, 0.35, 0.25)), MF.xf(Vector3(0, 3.0, 0)), MF.get_lamp_mat()])
+	var gl := OmniLight3D.new()
+	gl.position = Vector3(0, 2.9, 0)
+	gl.light_color = Color(1.0, 0.62, 0.3)
+	gl.omni_range = 9.0
+	gl.set_meta("base_energy", 2.2)
+	gl.add_to_group("night_lights")
+	n.add_child(gl)
+	# bancos em volta, virados para o coreto
+	var benches: Array[Vector3] = []
+	for i in 8:
+		var a := i * TAU / 8.0 - PI / 2.0 + PI / 8.0
+		var bp := Vector3(cos(a), 0, sin(a)) * 6.6
+		var yaw := atan2(bp.x, bp.z)
+		var bb := Basis(Vector3.UP, yaw)
+		P.append([MF.box_mesh(Vector3(1.8, 0.06, 0.45)), MF.xf(bp + Vector3(0, 0.46, 0), Vector3(0, yaw, 0)), m_dark])
+		P.append([MF.box_mesh(Vector3(1.8, 0.4, 0.05)), MF.xf(bp + bb * Vector3(0, 0.75, 0.22), Vector3(-0.15, yaw, 0)), m_dark])
+		for sx: float in [-0.8, 0.8]:
+			P.append([MF.box_mesh(Vector3(0.06, 0.46, 0.45)), MF.xf(bp + bb * Vector3(sx, 0.23, 0), Vector3(0, yaw, 0)), m_iron])
+		MF.add_collision_box(b, Vector3(1.8, 0.5, 0.5), bp + Vector3(0, 0.25, 0))
+		b.get_child(b.get_child_count() - 1).rotation.y = yaw
+		benches.append(bp)
+	# canteiros floridos e árvores de sombra
+	for i in 4:
+		var a := i * TAU / 4.0 + PI / 4.0
+		var fp := Vector3(cos(a), 0, sin(a)) * 8.2
+		P.append([MF.cyl_mesh(0.9, 0.95, 0.35, 12), MF.xf(fp + Vector3(0, 0.175, 0)), stone2])
+		P.append([MF.cyl_mesh(0.82, 0.82, 0.05, 12), MF.xf(fp + Vector3(0, 0.34, 0)), soil])
+		for k in 9:
+			var q := fp + Vector3(r.randf_range(-0.6, 0.6), 0.42, r.randf_range(-0.6, 0.6))
+			P.append([MF.sphere_mesh(0.12, 6), MF.xf(q), green])
+			P.append([MF.sphere_mesh(0.06, 5), MF.xf(q + Vector3(0, 0.1, 0)), flower[k % 3]])
+		MF.add_collision_cyl(b, 0.95, 0.4, fp + Vector3(0, 0.2, 0))
+	for tp: Vector3 in [Vector3(-10.5, 0, 6.0), Vector3(10.5, 0, 5.0), Vector3(-9.0, 0, -8.5), Vector3(10.0, 0, -8.0)]:
+		P.append([MF.cyl_mesh(0.14, 0.22, 3.2, 8), MF.xf(tp + Vector3(0, 1.6, 0)), m_dark])
+		for k in 5:
+			P.append([MF.sphere_mesh(1.0, 8), MF.xf(tp + Vector3(r.randf_range(-0.8, 0.8), 3.4 + r.randf_range(0, 0.9), r.randf_range(-0.8, 0.8)), Vector3.ZERO, Vector3.ONE * r.randf_range(0.9, 1.4)), MF.mat(Color(0.3, 0.42, 0.2).lerp(Color(0.42, 0.45, 0.22), float(k) / 4.0), 0.9)])
+		MF.add_collision_cyl(b, 0.25, 3.0, tp + Vector3(0, 1.5, 0))
+	# bebedouro de pedra
+	var wpos := Vector3(-7.0, 0, -6.0)
+	P.append([MF.box_mesh(Vector3(0.5, 1.0, 0.5)), MF.xf(wpos + Vector3(0, 0.5, 0)), stone2])
+	P.append([MF.cyl_mesh(0.3, 0.25, 0.15, 10), MF.xf(wpos + Vector3(0, 1.05, 0)), stone])
+	P.append([MF.cyl_mesh(0.02, 0.02, 0.2, 5), MF.xf(wpos + Vector3(0, 1.2, 0.12), Vector3(0.8, 0, 0)), m_iron])
+	MF.add_collision_box(b, Vector3(0.5, 1.1, 0.5), wpos + Vector3(0, 0.55, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = ValleyTown.merge_parts(P)
+	mi.name = "Coreto"
+	n.add_child(mi)
+	var sg := _sign(n, "PRAÇA DA CONCÓRDIA", Vector3(0, 3.42, -R * cos(PI / 8.0) - 0.04), 44)
+	sg.rotation.y = PI
+	for lp: Vector3 in [Vector3(-8.6, 0, 0.0), Vector3(8.6, 0, 0.0)]:
+		_street_lamp(c + lp)
+	# lugar para os moradores: bancos e o coreto
+	var pl := TownLife.Place.new()
+	pl.id = "plaza"
+	pl.title = "Praça"
+	pl.kind = "plaza"
+	pl.root = n
+	pl.w = 1.0
+	pl.d = 1.0
+	pl.h = -5.0          # não conta como "dentro" de um prédio
+	pl.open_from = 6.0
+	pl.open_to = 23.0
+	pl.door_out = c + Vector3(0, 0, -9.5)
+	pl.door_in = c + Vector3(0, 0, -7.6)
+	TownLife.link_street(pl)
+	for bp in benches:
+		var yaw2 := atan2(bp.x, bp.z)
+		for sx: float in [-0.45, 0.45]:
+			var s := TownLife.Slot.new()
+			s.tag = "customer"
+			s.pos = c + bp + Basis(Vector3.UP, yaw2) * Vector3(sx, 0.0, 0.0) + Vector3(0, H - c.y, 0)
+			s.yaw = yaw2
+			s.act = HumanRig.Act.SIT if absi(int(bp.x * 10.0)) % 3 != 0 else HumanRig.Act.TALK
+			# contorna o coreto pelo anel entre ele e os bancos
+			var th := atan2(bp.z, bp.x)
+			var diff := wrapf(th - (-PI / 2.0), -PI, PI)
+			var steps := int(absf(diff) / (PI / 4.0))
+			for k in range(1, steps + 1):
+				var ang := -PI / 2.0 + signf(diff) * k * PI / 4.0
+				s.via.append(c + Vector3(cos(ang), 0, sin(ang)) * 5.1)
+			s.via.append(c + bp * 0.85)
+			s.place = pl
+			pl.slots.append(s)
+	TownLife.add_place(pl)
 
 
 func _saloon_interior(front: Vector3) -> void:
@@ -535,6 +715,17 @@ func _saloon_interior(front: Vector3) -> void:
 	n.add_child(piano)
 	piano.set_meta("loop_name", "music_saloon")
 	piano.add_to_group("ambient_emitters")
+	piano.add_to_group("saloon_piano")
+	# burburinho das mesas (volume segue quantos fregueses há lá dentro)
+	var crowd := AudioStreamPlayer3D.new()
+	crowd.position = Vector3(-1.0, 1.6, -9.0)
+	crowd.unit_size = 5.0
+	crowd.max_distance = 45.0
+	crowd.volume_db = -80.0
+	n.add_child(crowd)
+	crowd.set_meta("loop_name", "saloon_crowd_loop")
+	crowd.add_to_group("ambient_emitters")
+	crowd.add_to_group("saloon_crowd")
 
 
 func _blacksmith_yard(front: Vector3) -> void:
@@ -594,28 +785,65 @@ func _church(p: Vector3) -> void:
 	var w := 10.0
 	var d := 18.0
 	var h := 5.5
-	MF.add_box(n, Vector3(w, 0.5, d), Vector3(0, 0.25, -d * 0.5), m_stone)
-	MF.add_box(n, Vector3(w, h, d), Vector3(0, 0.5 + h * 0.5, -d * 0.5), white)
-	MF.add_collision_box(b, Vector3(w, h + 0.5, d), Vector3(0, (h + 0.5) * 0.5, -d * 0.5))
+	var fy := 0.5
+	var t := 0.25
+	MF.add_box(n, Vector3(w, fy, d), Vector3(0, fy * 0.5, -d * 0.5), m_stone)
+	MF.add_collision_box(b, Vector3(w, fy, d), Vector3(0, fy * 0.5, -d * 0.5))
+	MF.add_box(n, Vector3(w - 0.4, 0.04, d - 0.4), Vector3(0, fy + 0.02, -d * 0.5), m_floor)
+	# paredes ocas com porta dupla na frente
+	var gap := 2.0
+	var dh := 3.0
+	var lw := (w - gap) * 0.5
+	for wall: Array in [[Vector3(w, h, t), Vector3(0, fy + h * 0.5, -d + t * 0.5)], [Vector3(t, h, d), Vector3(-w * 0.5 + t * 0.5, fy + h * 0.5, -d * 0.5)],
+			[Vector3(t, h, d), Vector3(w * 0.5 - t * 0.5, fy + h * 0.5, -d * 0.5)], [Vector3(lw, h, t), Vector3(-w * 0.5 + lw * 0.5, fy + h * 0.5, -t * 0.5)],
+			[Vector3(lw, h, t), Vector3(w * 0.5 - lw * 0.5, fy + h * 0.5, -t * 0.5)], [Vector3(gap, h - dh, t), Vector3(0, fy + dh + (h - dh) * 0.5, -t * 0.5)]]:
+		MF.add_box(n, wall[0], wall[1], white)
+		MF.add_collision_box(b, wall[0], wall[1])
+	MF.add_box(n, Vector3(w, 0.2, d), Vector3(0, fy + h, -d * 0.5), m_dark)
 	var rise := 3.8
 	var ang := atan2(rise, w * 0.5)
 	for s in [-1, 1]:
-		MF.add_box(n, Vector3((w * 0.5 + 0.4) / cos(ang), 0.15, d + 0.6), Vector3(s * (w * 0.25 + 0.15), 0.5 + h + rise * 0.5, -d * 0.5), m_roof, Vector3(0, 0, -s * ang))
-	MF.add_mesh(n, _prism_mesh(w, rise, 0.2), Vector3(0, 0.5 + h, 0.1), white)
-	MF.add_mesh(n, _prism_mesh(w, rise, 0.2), Vector3(0, 0.5 + h, -d + 0.1), white)
+		MF.add_box(n, Vector3((w * 0.5 + 0.4) / cos(ang), 0.15, d + 0.6), Vector3(s * (w * 0.25 + 0.15), fy + h + rise * 0.5, -d * 0.5), m_roof, Vector3(0, 0, -s * ang))
+	MF.add_mesh(n, _prism_mesh(w, rise, 0.2), Vector3(0, fy + h, 0.1), white)
+	MF.add_mesh(n, _prism_mesh(w, rise, 0.2), Vector3(0, fy + h, -d + 0.1), white)
 	# torre do sino
-	MF.add_box(n, Vector3(3.2, 6.0, 3.2), Vector3(0, 0.5 + h + rise + 1.5, -1.6), white)
-	MF.add_box(n, Vector3(3.6, 0.2, 3.6), Vector3(0, 0.5 + h + rise + 4.6, -1.6), m_trim)
-	MF.add_cyl(n, 0.0, 2.4, 4.0, Vector3(0, 0.5 + h + rise + 6.7, -1.6), m_roof, Vector3.ZERO, 4)
-	MF.add_cyl(n, 0.35, 0.55, 0.7, Vector3(0, 0.5 + h + rise + 3.2, -1.6), MF.metal_mat(Color(0.55, 0.42, 0.2)))
-	MF.add_box(n, Vector3(0.12, 1.4, 0.12), Vector3(0, 0.5 + h + rise + 9.3, -1.6), m_dark)
-	MF.add_box(n, Vector3(0.7, 0.12, 0.12), Vector3(0, 0.5 + h + rise + 9.5, -1.6), m_dark)
-	MF.add_box(n, Vector3(2.0, 3.0, 0.1), Vector3(0, 0.5 + 1.5, 0.03), m_dark)
+	MF.add_box(n, Vector3(3.2, 6.0, 3.2), Vector3(0, fy + h + rise + 1.5, -1.6), white)
+	MF.add_box(n, Vector3(3.6, 0.2, 3.6), Vector3(0, fy + h + rise + 4.6, -1.6), m_trim)
+	MF.add_cyl(n, 0.0, 2.4, 4.0, Vector3(0, fy + h + rise + 6.7, -1.6), m_roof, Vector3.ZERO, 4)
+	MF.add_cyl(n, 0.35, 0.55, 0.7, Vector3(0, fy + h + rise + 3.2, -1.6), MF.metal_mat(Color(0.55, 0.42, 0.2)))
+	MF.add_box(n, Vector3(0.12, 1.4, 0.12), Vector3(0, fy + h + rise + 9.3, -1.6), m_dark)
+	MF.add_box(n, Vector3(0.7, 0.12, 0.12), Vector3(0, fy + h + rise + 9.5, -1.6), m_dark)
+	points["church_bell"] = n.to_global(Vector3(0, fy + h + rise + 3.2, -1.6))
+	# portas duplas
+	var dl := Door.make(n, Vector3(-gap * 0.5, fy, -0.12), gap * 0.5, dh - 0.05, m_dark, m_trim)
+	var dr := Door.make(n, Vector3(gap * 0.5, fy, -0.12), gap * 0.5, dh - 0.05, m_dark, m_trim, {"flip": true})
+	MF.add_box(n, Vector3(gap + 0.4, 0.18, 0.16), Vector3(0, fy + dh + 0.05, 0.06), m_trim)
+	for s in [-1, 1]:
+		MF.add_box(n, Vector3(0.18, dh, 0.16), Vector3(s * (gap * 0.5 + 0.1), fy + dh * 0.5, 0.06), m_trim)
+	# degraus
+	for i in 2:
+		MF.add_box(n, Vector3(gap + 1.6 - i * 0.4, 0.25, 0.6 - i * 0.25), Vector3(0, 0.125 + i * 0.25, 0.4 - i * 0.12), m_stone)
+	var ramp := CollisionShape3D.new()
+	var rs := BoxShape3D.new()
+	rs.size = Vector3(gap + 1.6, 0.1, 1.4)
+	ramp.shape = rs
+	ramp.position = Vector3(0, fy * 0.5 - 0.05, 0.6)
+	ramp.rotation.x = atan2(fy, 1.3)
+	b.add_child(ramp)
+	# vitrais (lado de fora)
 	for z in [-5.0, -9.0, -13.0]:
 		for s in [-1, 1]:
-			var wp := Vector3(s * (w * 0.5 + 0.02), 0.5 + 2.6, z)
-			MF.add_box(n, Vector3(0.06, 2.2, 1.0), wp, MF.get_window_mat())
-	_sign(n, "IGREJA DE SÃO JUDAS", Vector3(0, 0.5 + h + 1.2, 0.2), 80)
+			MF.add_box(n, Vector3(0.04, 2.2, 1.0), Vector3(s * (w * 0.5 + 0.01), fy + 2.6, z), MF.get_stained_mat())
+			MF.add_box(n, Vector3(0.1, 0.12, 1.15), Vector3(s * (w * 0.5 + 0.03), fy + 3.75, z), m_trim)
+	_sign(n, "IGREJA DE SÃO JUDAS", Vector3(0, fy + h + 1.2, 0.2), 80)
+	var pl := Interiors.furnish(self, n, b, "church", w, d, h, 1, 0.0, "IGREJA DE SÃO JUDAS", fy)
+	pl.door = dl
+	for dd: Door in [dl, dr]:
+		dd.locked_fn = func() -> bool: return not pl.is_open(Game.time_of_day)
+		dd.closed_text = "Igreja fechada (abre às 6h)"
+	# as duas folhas abrem juntas
+	dl.partner = dr
+	dr.partner = dl
 
 
 func _water_tower(p: Vector3) -> void:
@@ -723,6 +951,23 @@ func _house(p: Vector3, rot: float, variant: int) -> void:
 	_window(n, Vector3(w * 0.3, 1.8, d * 0.5))
 	# chaminé
 	MF.add_box(n, Vector3(0.6, 2.0, 0.6), Vector3(w * 0.35, h + 1.6, -d * 0.2), m_stone)
+	# casa de morador (quem mora aqui entra e some até de manhã)
+	var pl := TownLife.Place.new()
+	pl.id = "house%d" % variant
+	pl.title = "Casa"
+	pl.kind = "house"
+	pl.root = n
+	pl.w = w
+	pl.d = d
+	pl.hide_inside = true
+	pl.door_out = n.to_global(Vector3(0, 0.2, d * 0.5 + 0.9))
+	pl.door_in = pl.door_out
+	pl.open_from = 0.0
+	pl.open_to = 24.0
+	TownLife.link_street(pl)
+	TownLife.add_place(pl)
+	# luz na janela à noite (alguém em casa)
+	_lamp(n, Vector3(0, 2.0, d * 0.5 - 0.6), 0.8, 6.0)
 	# varal ou cerca
 	if variant % 2 == 1:
 		_fence_line(self, p + Vector3(-6, 0, 6).rotated(Vector3.UP, rot), p + Vector3(6, 0, 6).rotated(Vector3.UP, rot), 1.0)
@@ -841,6 +1086,134 @@ func _build_ranch() -> void:
 		hp.y = terrain.get_height(hp.x, hp.z)
 		MF.add_cyl(self, 0.6, 0.6, 1.2, hp + Vector3(0, 0.6, 0), MF.mat(Color(0.82, 0.7, 0.38), 1.0), Vector3(PI / 2, rng.randf() * PI, 0), 12)
 	points["ranch"] = Vector3(c.x - 8, y, c.y - 2)
+	_crops(c)
+
+
+## Plantações do rancho: milharal e trigal em fileiras sobre a terra arada,
+## cercados, com espantalho e um carrinho de mão.
+func _crops(c: Vector2) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7311
+	var soil := MF.mat(Color(0.36, 0.25, 0.16), 1.0)
+	var soil_dark := MF.mat(Color(0.28, 0.19, 0.12), 1.0)
+	var fields := [[Vector2(c.x - 44, c.y - 4), Vector2(14, 30), "corn"], [Vector2(c.x - 26, c.y + 2), Vector2(9, 22), "wheat"]]
+	var corn := _corn_mesh()
+	var wheat := _wheat_mesh()
+	var pts: Array[Vector3] = []
+	for f: Array in fields:
+		var fc: Vector2 = f[0]
+		var sz: Vector2 = f[1]
+		var kind: String = f[2]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = corn if kind == "corn" else wheat
+		var xs: Array[Transform3D] = []
+		var row_gap := 1.1 if kind == "corn" else 0.7
+		var step := 0.55 if kind == "corn" else 0.32
+		var x := fc.x - sz.x * 0.5 + 0.4
+		var P: Array = []
+		while x < fc.x + sz.x * 0.5:
+			# sulco de terra arada
+			var z0 := fc.y - sz.y * 0.5
+			var nseg := 6
+			for k in nseg:
+				var za := z0 + sz.y * k / nseg
+				var zb := z0 + sz.y * (k + 1) / nseg
+				var ya := terrain.get_height(x, (za + zb) * 0.5)
+				P.append([MF.box_mesh(Vector3(0.55, 0.14, zb - za + 0.05)), MF.xf(Vector3(x, ya + 0.02, (za + zb) * 0.5)), soil if k % 2 == 0 else soil_dark])
+			var z := z0 + 0.3
+			while z < fc.y + sz.y * 0.5 - 0.2:
+				var px := x + r.randf_range(-0.08, 0.08)
+				var pz := z + r.randf_range(-0.1, 0.1)
+				var sc := r.randf_range(0.8, 1.15)
+				var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, sc * r.randf_range(0.9, 1.1), sc))
+				b = Basis(Vector3(1, 0, 0), r.randf_range(-0.05, 0.05)) * b
+				xs.append(Transform3D(b, Vector3(px, terrain.get_height(px, pz) + 0.05, pz)))
+				z += step
+			x += row_gap
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, xs[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = "Plantacao_" + kind
+		mmi.visibility_range_end = 260.0
+		add_child(mmi)
+		var gm := MeshInstance3D.new()
+		gm.mesh = ValleyTown.merge_parts(P)
+		gm.visibility_range_end = 300.0
+		add_child(gm)
+		# cerca em volta (com porteira aberta no lado do rancho)
+		var x0 := fc.x - sz.x * 0.5 - 0.6
+		var x1 := fc.x + sz.x * 0.5 + 0.6
+		var z0b := fc.y - sz.y * 0.5 - 0.6
+		var z1b := fc.y + sz.y * 0.5 + 0.6
+		var corners := [Vector3(x0, 0, z0b), Vector3(x1, 0, z0b), Vector3(x1, 0, z1b), Vector3(x0, 0, z1b)]
+		for i in 4:
+			var a: Vector3 = corners[i]
+			var bq: Vector3 = corners[(i + 1) % 4]
+			a.y = terrain.get_height(a.x, a.z)
+			bq.y = terrain.get_height(bq.x, bq.z)
+			if i == 1:
+				# porteira: deixa um vão no meio do lado leste
+				var m1 := a.lerp(bq, 0.42)
+				var m2 := a.lerp(bq, 0.58)
+				m1.y = terrain.get_height(m1.x, m1.z)
+				m2.y = terrain.get_height(m2.x, m2.z)
+				_fence_line(self, a, m1, 1.1)
+				_fence_line(self, m2, bq, 1.1)
+			else:
+				_fence_line(self, a, bq, 1.1)
+		for k in 4:
+			pts.append(Vector3(x1 + 1.5, 0, fc.y - sz.y * 0.3 + k * sz.y * 0.2))
+	points["crop_field"] = Vector3(c.x - 34, terrain.get_height(c.x - 34, c.y), c.y)
+	for q in pts:
+		q.y = terrain.get_height(q.x, q.z)
+		crop_waypoints.append(q)
+	# espantalho no meio do milharal
+	var sp := Vector3(c.x - 44, 0, c.y - 2)
+	sp.y = terrain.get_height(sp.x, sp.z)
+	var sn := _node(sp, 0.4)
+	MF.add_box(sn, Vector3(0.1, 2.4, 0.1), Vector3(0, 1.2, 0), m_weathered)
+	MF.add_box(sn, Vector3(1.6, 0.08, 0.08), Vector3(0, 1.85, 0), m_weathered)
+	MF.add_box(sn, Vector3(0.5, 0.7, 0.28), Vector3(0, 1.75, 0), MF.cloth_mat(Color(0.55, 0.3, 0.2)))
+	for sx: float in [-0.5, 0.5]:
+		MF.add_box(sn, Vector3(0.55, 0.16, 0.16), Vector3(sx, 1.85, 0), MF.cloth_mat(Color(0.55, 0.3, 0.2)))
+		MF.add_box(sn, Vector3(0.12, 0.2, 0.1), Vector3(sx * 1.6, 1.82, 0), MF.mat(Color(0.82, 0.7, 0.38), 1.0))
+	MF.add_sphere(sn, 0.2, Vector3(0, 2.3, 0), MF.cloth_mat(Color(0.8, 0.72, 0.55)))
+	MF.add_cyl(sn, 0.18, 0.32, 0.18, Vector3(0, 2.52, 0), MF.mat(Color(0.75, 0.62, 0.35), 1.0), Vector3.ZERO, 10)
+	MF.add_cyl(sn, 0.42, 0.42, 0.02, Vector3(0, 2.44, 0), MF.mat(Color(0.75, 0.62, 0.35), 1.0), Vector3.ZERO, 14)
+
+
+func _corn_mesh() -> ArrayMesh:
+	var P: Array = []
+	var stalk := MF.mat(Color(0.42, 0.55, 0.22), 0.8)
+	var leaf := MF.mat(Color(0.38, 0.52, 0.2), 0.75)
+	var dry := MF.mat(Color(0.7, 0.62, 0.35), 0.9)
+	var cob := MF.mat(Color(0.85, 0.72, 0.3), 0.8)
+	P.append([MF.cyl_mesh(0.018, 0.028, 1.9, 5), MF.xf(Vector3(0, 0.95, 0)), stalk])
+	for i in 6:
+		var a := i * 2.3
+		var y := 0.35 + i * 0.26
+		P.append([MF.box_mesh(Vector3(0.07, 0.01, 0.62)), MF.xf(Vector3(cos(a) * 0.2, y, sin(a) * 0.2), Vector3(-0.55, -a + PI * 0.5, 0)), leaf if i < 4 else dry])
+	P.append([MF.cyl_mesh(0.025, 0.035, 0.2, 6), MF.xf(Vector3(0.05, 1.15, 0), Vector3(0, 0, -0.35)), cob])
+	for k in 4:
+		P.append([MF.box_mesh(Vector3(0.012, 0.22, 0.012)), MF.xf(Vector3(0, 2.0, 0), Vector3(0.35 * cos(k * 1.6), 0, 0.35 * sin(k * 1.6))), dry])
+	return ValleyTown.merge_parts(P)
+
+
+func _wheat_mesh() -> ArrayMesh:
+	var P: Array = []
+	var gold := MF.mat(Color(0.84, 0.7, 0.36), 0.9)
+	var head := MF.mat(Color(0.78, 0.6, 0.28), 0.9)
+	for k in 9:
+		var a := k * 2.4
+		var lean := 0.08 + 0.04 * (k % 3)
+		var bx := Basis(Vector3(cos(a), 0, sin(a)).cross(Vector3.UP).normalized(), lean)
+		var top := bx * Vector3(0, 0.85, 0) + Vector3(cos(a), 0, sin(a)) * 0.05
+		P.append([MF.box_mesh(Vector3(0.01, 0.85, 0.01)), Transform3D(bx, top * 0.5), gold])
+		P.append([MF.box_mesh(Vector3(0.025, 0.12, 0.025)), Transform3D(bx, top + bx * Vector3(0, 0.05, 0)), head])
+	return ValleyTown.merge_parts(P)
 
 
 # ============================================================ acampamento de bandidos

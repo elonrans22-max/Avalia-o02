@@ -7,10 +7,13 @@ const SOUNDS := [
 	"train_whistle", "cock", "gate", "casing", "whiz", "wind_gust", "train_bell",
 	"station_bell", "steam_hiss", "brake_squeal", "conductor",
 	"talk_m0", "talk_m1", "talk_m2", "talk_f0", "talk_f1", "talk_f2",
+	"church_bell", "door_open", "door_close", "door_swing", "door_locked",
+	"laugh_m", "laugh_f", "laugh_m2", "laugh_f2", "glass_clink", "thunder",
 ]
 const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
 	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop",
-	"music_theme", "music_saloon", "music_duel", "wagon_loop"]
+	"music_theme", "music_saloon", "music_duel", "wagon_loop",
+	"saloon_crowd_loop", "rain_loop", "rain_roof_loop"]
 
 var streams := {}
 var pool3d: Array[AudioStreamPlayer3D] = []
@@ -22,6 +25,8 @@ var howl: AudioStreamPlayer
 var _gust_cd := 6.0
 var music_target_db := -8.0
 var _music_name := ""
+var _reverb: AudioEffectReverb
+var indoor := 0.0            # 0 na rua, 1 dentro de um prédio (reverberação)
 
 
 func _ready() -> void:
@@ -53,6 +58,32 @@ func _ready() -> void:
 	howl = AudioStreamPlayer.new()
 	howl.volume_db = -80.0
 	add_child(howl)
+	# reverberação de sala, ligada quando o jogador entra num prédio
+	_reverb = AudioEffectReverb.new()
+	_reverb.room_size = 0.45
+	_reverb.damping = 0.6
+	_reverb.dry = 1.0
+	_reverb.wet = 0.0
+	_reverb.spread = 0.8
+	AudioServer.add_bus_effect(0, _reverb)
+
+
+## Som em laço preso a um nó (piano, burburinho do saloon, chuva no telhado).
+func loop_at(parent: Node3D, n: String, pos: Vector3, vol_db := 0.0, unit := 6.0, max_dist := 60.0) -> AudioStreamPlayer3D:
+	if not streams.has(n):
+		return null
+	var p := AudioStreamPlayer3D.new()
+	p.stream = streams[n]
+	p.unit_size = unit
+	p.max_distance = max_dist
+	p.volume_db = vol_db
+	p.attenuation_filter_cutoff_hz = 5000.0
+	parent.add_child(p)
+	p.position = pos
+	p.autoplay = true
+	if p.is_inside_tree():
+		p.play()
+	return p
 
 
 func _load(n: String, loop: bool) -> void:
@@ -180,3 +211,13 @@ func _process(delta: float) -> void:
 			var side := Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)).normalized() * 25.0
 			play_3d("wind_gust", (Game.player as Node3D).global_position + side, -8.0 + g * 6.0, 0.15, 120.0)
 	music.pitch_scale = clampf(Engine.time_scale * 0.5 + 0.5, 0.5, 1.0)
+	# dentro de casa: eco da sala e o vento lá fora fica abafado
+	var inside := 0.0
+	if Game.player and TownLife.inst and TownLife.place_at((Game.player as Node3D).global_position) != null:
+		inside = 1.0
+	indoor = move_toward(indoor, inside, rd * 2.0)
+	_reverb.wet = 0.16 * indoor
+	if wind.playing:
+		wind.volume_db -= 10.0 * indoor
+	if howl.playing:
+		howl.volume_db -= 12.0 * indoor

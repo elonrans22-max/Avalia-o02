@@ -214,7 +214,8 @@ func _blocked(dir: Vector3) -> float:
 			limit = 0.0 if d < 4.5 else WALK
 			if d < 4.5 and _say_cd <= 0.0 and human and Dialogues.inst:
 				_say_cd = 22.0
-				Dialogues.inst.say(human, display_name, Dialogues.RIDER_TO_PLAYER[randi() % Dialogues.RIDER_TO_PLAYER.size()], human.dress or human.hat_style == 4)
+				var ri := randi() % Dialogues.RIDER_TO_PLAYER.size()
+				Dialogues.inst.voiced(human, display_name, "rider_%d" % (ri % 4), Dialogues.RIDER_TO_PLAYER[ri], human.dress or human.hat_style == 4)
 	for n in get_tree().get_nodes_in_group("npcs"):
 		var nn := n as Node3D
 		var to := nn.global_position - me

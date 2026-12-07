@@ -33,6 +33,13 @@ func build(t: Terrain) -> void:
 	_dust()
 
 
+## Área das plantações do rancho: nada de pedra, cacto ou capim lá dentro.
+## (filtrado depois de sortear, para não mudar o resto do cenário)
+static func _keep_out(x: float, z: float) -> bool:
+	var c: Vector2 = Terrain.SITES["ranch"]
+	return x > c.x - 53.0 and x < c.x - 19.5 and z > c.y - 21.0 and z < c.y + 14.5
+
+
 func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> bool:
 	if absf(x) > 770.0 or absf(z) > 770.0:
 		return false
@@ -168,7 +175,8 @@ func _scatter() -> void:
 					var s := rng.randf_range(0.8, 1.25)
 					var y := terrain.get_height(x, z) - 0.2
 					cx.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))).scaled(Vector3.ONE * s), Vector3(x, y, z)))
-					MF.add_collision_cyl(cactus_body, 0.3 * s, 5.0 * s, Vector3(x, y + 2.5 * s, z))
+					if not _keep_out(x, z):
+						MF.add_collision_cyl(cactus_body, 0.3 * s, 5.0 * s, Vector3(x, y + 2.5 * s, z))
 				_mm(cactus_meshes[v], cx, null, 650.0, true)
 			# cactos baixos tipo "palma" (opúncia) — reaproveita arbusto verde achatado
 			var px: Array[Transform3D] = []
@@ -182,7 +190,11 @@ func _scatter() -> void:
 			_mm(MF.bush_mesh(9, MF.foliage_mat(Color(0.3, 0.42, 0.22), Color(0.42, 0.5, 0.28), 0.0)), px, null, 220.0, true)
 
 
-func _mm(mesh: Mesh, xforms: Array[Transform3D], material: Material, vis_end: float, shadows: bool) -> MultiMeshInstance3D:
+func _mm(mesh: Mesh, xforms_in: Array[Transform3D], material: Material, vis_end: float, shadows: bool) -> MultiMeshInstance3D:
+	var xforms: Array[Transform3D] = []
+	for t in xforms_in:
+		if not _keep_out(t.origin.x, t.origin.z):
+			xforms.append(t)
 	if xforms.is_empty():
 		return null
 	var mm := MultiMesh.new()
@@ -236,6 +248,9 @@ func _trees() -> void:
 		var y := terrain.get_height(x, z)
 		var mi := MF.add_mesh(self, MF.dead_tree_mesh(rng.randi() % 5), Vector3(x, y - 0.1, z), null, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * rng.randf_range(0.7, 1.3))
 		mi.visibility_range_end = 600.0
+		if _keep_out(x, z):
+			mi.queue_free()
+			continue
 		MF.add_collision_cyl(body, 0.25, 3.0, Vector3(x, y + 1.5, z))
 
 
@@ -378,7 +393,7 @@ func _physics_process(delta: float) -> void:
 	# vento de fundo que muda devagar, mais rajadas curtas de vez em quando
 	var gust := 0.55 + 0.3 * sin(_wind_time * 0.23) * sin(_wind_time * 0.61 + 1.0)
 	gust += 0.3 * maxf(0.0, sin(_wind_time * 1.3) * sin(_wind_time * 0.29 + 2.0) - 0.2)
-	gust = clampf(gust, 0.15, 1.0)
+	gust = clampf(gust + Game.weather_wind, 0.15, 1.0)
 	Game.wind_gust = gust
 	Game.wind_dir = wind_dir
 	grass_mat.set_shader_parameter("wind_time", _wind_time)

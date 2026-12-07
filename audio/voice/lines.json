@@ -1,0 +1,474 @@
+{
+ "greet_0": {
+  "en": "Howdy.",
+  "pt": "Olá."
+ },
+ "greet_1": {
+  "en": "Afternoon, stranger.",
+  "pt": "Boa tarde, forasteiro."
+ },
+ "greet_2": {
+  "en": "How are you doing today?",
+  "pt": "Como vai hoje?"
+ },
+ "greet_3": {
+  "en": "Hot enough for you?",
+  "pt": "Calor suficiente pra você?"
+ },
+ "greet_4": {
+  "en": "Mind the dust, friend.",
+  "pt": "Cuidado com a poeira, amigo."
+ },
+ "greet_5": {
+  "en": "Nice day, isn't it?",
+  "pt": "Belo dia, não é?"
+ },
+ "greet_6": {
+  "en": "Can I help you with something?",
+  "pt": "Posso ajudar em alguma coisa?"
+ },
+ "greet_7": {
+  "en": "You new in town?",
+  "pt": "Você é novo na cidade?"
+ },
+ "morning_0": {
+  "en": "Good morning!",
+  "pt": "Bom dia!"
+ },
+ "morning_1": {
+  "en": "Morning. Coffee's still hot at the boarding house.",
+  "pt": "Bom dia. O café ainda está quente na pensão."
+ },
+ "morning_2": {
+  "en": "Early riser, huh? Good for you.",
+  "pt": "Madrugou, hein? Bom pra você."
+ },
+ "evening_0": {
+  "en": "Good evening.",
+  "pt": "Boa noite."
+ },
+ "evening_1": {
+  "en": "Getting late. Watch yourself out there.",
+  "pt": "Está ficando tarde. Cuide-se lá fora."
+ },
+ "evening_2": {
+  "en": "Evening. Saloon's lively tonight.",
+  "pt": "Boa noite. O saloon está animado hoje."
+ },
+ "reply_0": {
+  "en": "Good day to you too!",
+  "pt": "Bom dia pra você também!"
+ },
+ "reply_1": {
+  "en": "Can't complain.",
+  "pt": "Não posso reclamar."
+ },
+ "reply_2": {
+  "en": "Doing just fine, thank you.",
+  "pt": "Tudo bem, obrigado."
+ },
+ "reply_3": {
+  "en": "Hot as a stove, that's for sure.",
+  "pt": "Quente como um fogão, com certeza."
+ },
+ "reply_4": {
+  "en": "See you around.",
+  "pt": "Até mais."
+ },
+ "bartender_0": {
+  "en": "What'll it be, partner?",
+  "pt": "O que vai ser, parceiro?"
+ },
+ "bartender_1": {
+  "en": "Whiskey's two bits. Water's free, but nobody drinks it.",
+  "pt": "Uísque custa duas moedas. Água é de graça, mas ninguém bebe."
+ },
+ "bartender_2": {
+  "en": "You break it, you pay for it.",
+  "pt": "Quebrou, pagou."
+ },
+ "waiter_0": {
+  "en": "Sit anywhere you like, honey. I'll be right with you.",
+  "pt": "Sente onde quiser, querido. Já te atendo."
+ },
+ "waiter_1": {
+  "en": "Today's special is beef stew and cornbread.",
+  "pt": "O prato do dia é ensopado de carne com pão de milho."
+ },
+ "waiter_2": {
+  "en": "More coffee?",
+  "pt": "Mais café?"
+ },
+ "cook_0": {
+  "en": "Out of my kitchen unless you're hungry!",
+  "pt": "Fora da minha cozinha, a não ser que esteja com fome!"
+ },
+ "cook_1": {
+  "en": "Beans are almost ready.",
+  "pt": "O feijão está quase pronto."
+ },
+ "piano_0": {
+  "en": "Got a request? I know three songs, and I play 'em all the same.",
+  "pt": "Tem algum pedido? Sei três músicas e toco todas igual."
+ },
+ "piano_1": {
+  "en": "Tips go in the jar, friend.",
+  "pt": "Gorjeta vai no pote, amigo."
+ },
+ "barber_0": {
+  "en": "Haircut or a shave? Take a seat.",
+  "pt": "Corte ou barba? Sente-se."
+ },
+ "barber_1": {
+  "en": "Hold still now. This razor's sharp.",
+  "pt": "Fique quieto agora. Esta navalha é afiada."
+ },
+ "barber_2": {
+  "en": "You look like you've been riding through a dust storm.",
+  "pt": "Parece que você atravessou uma tempestade de poeira."
+ },
+ "hotel_0": {
+  "en": "Welcome to the Star Hotel. Need a room for the night?",
+  "pt": "Bem-vindo ao Hotel Estrela. Precisa de um quarto?"
+ },
+ "hotel_1": {
+  "en": "Rooms are upstairs. Breakfast at seven.",
+  "pt": "Os quartos ficam lá em cima. Café às sete."
+ },
+ "maid_0": {
+  "en": "Excuse me, I'm just tidying up.",
+  "pt": "Com licença, só estou arrumando."
+ },
+ "maid_1": {
+  "en": "Mind your boots on my clean floor!",
+  "pt": "Cuidado com as botas no meu chão limpo!"
+ },
+ "post_0": {
+  "en": "Letters, parcels, telegrams. What can I do for you?",
+  "pt": "Cartas, pacotes, telegramas. Em que posso ajudar?"
+ },
+ "post_1": {
+  "en": "No mail for you today, I'm afraid.",
+  "pt": "Receio que não haja correspondência pra você hoje."
+ },
+ "post_2": {
+  "en": "The telegraph line's been down since the storm.",
+  "pt": "A linha do telégrafo caiu desde a tempestade."
+ },
+ "priest_0": {
+  "en": "Peace be with you, my son.",
+  "pt": "A paz esteja com você, meu filho."
+ },
+ "priest_1": {
+  "en": "Service is on Sunday morning. You're always welcome.",
+  "pt": "A missa é domingo de manhã. Você é sempre bem-vindo."
+ },
+ "priest_2": {
+  "en": "Even a gunslinger can find his way home.",
+  "pt": "Até um pistoleiro pode encontrar o caminho de casa."
+ },
+ "bank_0": {
+  "en": "Deposits and withdrawals at the window, please.",
+  "pt": "Depósitos e saques no guichê, por favor."
+ },
+ "bank_1": {
+  "en": "Our safe is the strongest in the territory.",
+  "pt": "Nosso cofre é o mais forte do território."
+ },
+ "smith_0": {
+  "en": "Need a horse shod? Give me an hour.",
+  "pt": "Precisa ferrar o cavalo? Me dê uma hora."
+ },
+ "smith_1": {
+  "en": "Careful, that iron's still hot.",
+  "pt": "Cuidado, esse ferro ainda está quente."
+ },
+ "store_0": {
+  "en": "Take a look around. Best prices in the county.",
+  "pt": "Dê uma olhada. Melhores preços do condado."
+ },
+ "store_1": {
+  "en": "Fresh flour came in on the morning train.",
+  "pt": "Farinha fresca chegou no trem da manhã."
+ },
+ "store_2": {
+  "en": "Anything else I can get for you?",
+  "pt": "Mais alguma coisa?"
+ },
+ "rosa_0": {
+  "en": "Supper's on the table at six. Don't be late.",
+  "pt": "O jantar é às seis. Não se atrase."
+ },
+ "rosa_1": {
+  "en": "You look hungry. Sit down and eat something.",
+  "pt": "Você parece faminto. Sente-se e coma alguma coisa."
+ },
+ "deputy_0": {
+  "en": "Keep your iron holstered in town, mister.",
+  "pt": "Mantenha a arma no coldre na cidade, moço."
+ },
+ "deputy_1": {
+  "en": "Quiet night so far. Let's keep it that way.",
+  "pt": "Noite tranquila até agora. Vamos manter assim."
+ },
+ "deputy_2": {
+  "en": "Move along.",
+  "pt": "Circulando."
+ },
+ "prisoner_0": {
+  "en": "Hey! Got a key on you? I'll make it worth your while.",
+  "pt": "Ei! Tem uma chave aí? Eu faço valer a pena."
+ },
+ "prisoner_1": {
+  "en": "I'm innocent, I tell you!",
+  "pt": "Eu sou inocente, estou dizendo!"
+ },
+ "undertaker_0": {
+  "en": "Business is always good in a town like this.",
+  "pt": "Os negócios sempre vão bem numa cidade como esta."
+ },
+ "undertaker_1": {
+  "en": "Let me guess your size... no, never mind.",
+  "pt": "Deixa eu adivinhar seu tamanho... não, deixa pra lá."
+ },
+ "nurse_0": {
+  "en": "The doctor will see you shortly.",
+  "pt": "O doutor já vai atendê-lo."
+ },
+ "nurse_1": {
+  "en": "Try not to get shot this week, will you?",
+  "pt": "Tente não levar tiro esta semana, sim?"
+ },
+ "rider_0": {
+  "en": "Excuse me, stranger.",
+  "pt": "Com licença, forasteiro."
+ },
+ "rider_1": {
+  "en": "Make way, friend!",
+  "pt": "Abre caminho, amigo!"
+ },
+ "rider_2": {
+  "en": "Road's clear to the east?",
+  "pt": "A estrada está livre para o leste?"
+ },
+ "rider_3": {
+  "en": "Watch the north road. Strange folks up there.",
+  "pt": "Cuidado na estrada norte. Tem gente estranha por lá."
+ },
+ "conv_00_0": {
+  "en": "Seen the sky today? Not a cloud in three weeks.",
+  "pt": "Viu o céu hoje? Nem uma nuvem há três semanas."
+ },
+ "conv_00_1": {
+  "en": "The ranch pond's showing its bottom. If it doesn't rain soon, I'm selling the cattle.",
+  "pt": "O açude do rancho já mostra o fundo. Se não chover logo, vendo o gado."
+ },
+ "conv_00_2": {
+  "en": "Selling to who? Nobody's got money in this dust.",
+  "pt": "Vender pra quem? Ninguém tem dinheiro nessa poeira."
+ },
+ "conv_01_0": {
+  "en": "The two o'clock train was late again.",
+  "pt": "O trem das duas chegou atrasado de novo."
+ },
+ "conv_01_1": {
+  "en": "They say a cow was lying on the tracks by the bridge.",
+  "pt": "Dizem que tinha uma vaca deitada no trilho perto da ponte."
+ },
+ "conv_01_2": {
+  "en": "A cow, or a bandit pretending to be a cow?",
+  "pt": "Uma vaca, ou um bandido fingindo de vaca?"
+ },
+ "conv_02_0": {
+  "en": "Heard gunshots last night, out by the canyon.",
+  "pt": "Ouvi tiros ontem à noite, lá pros lados do cânion."
+ },
+ "conv_02_1": {
+  "en": "So did I. The sheriff says it's coyote hunters.",
+  "pt": "Eu também. O xerife diz que são caçadores de coiote."
+ },
+ "conv_02_2": {
+  "en": "Coyote hunters don't fire six times in a row.",
+  "pt": "Caçador de coiote não atira seis vezes seguidas."
+ },
+ "conv_03_0": {
+  "en": "That windmill by the road creaks like a church door.",
+  "pt": "Aquele catavento da estrada range que nem porta de igreja."
+ },
+ "conv_03_1": {
+  "en": "Needs grease. The blacksmith promised to climb up next week.",
+  "pt": "Falta graxa. O ferreiro prometeu subir lá semana que vem."
+ },
+ "conv_03_2": {
+  "en": "He promised that last week, too.",
+  "pt": "Ele prometeu isso semana passada também."
+ },
+ "conv_04_0": {
+  "en": "Going to the dance on Saturday?",
+  "pt": "Vai ao baile de sábado?"
+ },
+ "conv_04_1": {
+  "en": "If the piano player's sober, I will.",
+  "pt": "Se o pianista estiver sóbrio, eu vou."
+ },
+ "conv_04_2": {
+  "en": "Then you'd better stay home.",
+  "pt": "Então é melhor ficar em casa."
+ },
+ "conv_05_0": {
+  "en": "How much is the store asking for a sack of flour?",
+  "pt": "Quanto o armazém está pedindo no saco de farinha?"
+ },
+ "conv_05_1": {
+  "en": "Two dollars. Robbery with clean hands.",
+  "pt": "Dois dólares. Um roubo de mãos limpas."
+ },
+ "conv_05_2": {
+  "en": "Cheaper than the robbery on the north road.",
+  "pt": "Mais barato que o roubo na estrada norte."
+ },
+ "conv_06_0": {
+  "en": "Got a letter from my sister on the mail train.",
+  "pt": "Chegou carta da minha irmã no trem do correio."
+ },
+ "conv_06_1": {
+  "en": "Good news?",
+  "pt": "Boas notícias?"
+ },
+ "conv_06_2": {
+  "en": "She married a tonic salesman. Says his medicine cures everything.",
+  "pt": "Casou com um vendedor de tônico. Diz que o remédio cura tudo."
+ },
+ "conv_07_0": {
+  "en": "This wind never stops.",
+  "pt": "Esse vento não para nunca."
+ },
+ "conv_07_1": {
+  "en": "Dry wind is good for laundry and bad for the mind.",
+  "pt": "Vento seco é bom pra roupa e ruim pro juízo."
+ },
+ "conv_07_2": {
+  "en": "A dust devil took my hat all the way to the cemetery fence.",
+  "pt": "Um redemoinho levou meu chapéu até a cerca do cemitério."
+ },
+ "conv_08_0": {
+  "en": "There's a new stranger in town.",
+  "pt": "Tem um forasteiro novo na cidade."
+ },
+ "conv_08_1": {
+  "en": "The one with the hat? Wears his gun even to the well.",
+  "pt": "Aquele de chapéu? Anda armado até pra ir ao poço."
+ },
+ "conv_08_2": {
+  "en": "Everybody does. The trick is knowing when not to draw.",
+  "pt": "Todo mundo anda. O segredo é saber quando não sacar."
+ },
+ "conv_09_0": {
+  "en": "Cattle prices dropped again at the station.",
+  "pt": "O preço do gado caiu de novo na estação."
+ },
+ "conv_09_1": {
+  "en": "Blame the railroad. They bring cheaper beef from the south.",
+  "pt": "Culpa da ferrovia. Trazem carne mais barata do sul."
+ },
+ "conv_09_2": {
+  "en": "We used to drive the herd on horseback. Honest work.",
+  "pt": "A gente tocava a boiada a cavalo. Trabalho honesto."
+ },
+ "conv_10_0": {
+  "en": "My horse threw a shoe on the hill.",
+  "pt": "Meu cavalo perdeu uma ferradura na subida."
+ },
+ "conv_10_1": {
+  "en": "Take him to the smithy before he goes lame.",
+  "pt": "Leve ao ferreiro antes que ele manque."
+ },
+ "conv_10_2": {
+  "en": "I will, but he charges like the shoes are silver.",
+  "pt": "Levo, mas ele cobra como se a ferradura fosse de prata."
+ },
+ "conv_11_0": {
+  "en": "They say somebody found gold in the dry creek.",
+  "pt": "Dizem que alguém achou ouro no riacho seco."
+ },
+ "conv_11_1": {
+  "en": "Every year somebody finds gold in the dry creek.",
+  "pt": "Todo ano alguém acha ouro no riacho seco."
+ },
+ "conv_11_2": {
+  "en": "And every year they come back with sand in their boots.",
+  "pt": "E todo ano voltam só com areia nas botas."
+ },
+ "conv_12_0": {
+  "en": "The church roof's leaking again.",
+  "pt": "O telhado da igreja está pingando de novo."
+ },
+ "conv_12_1": {
+  "en": "I'll bring some boards from the old barn.",
+  "pt": "Eu levo umas tábuas do celeiro velho."
+ },
+ "conv_12_2": {
+  "en": "I'll bring the nails. And a prayer, in case it rains.",
+  "pt": "Eu levo os pregos. E uma reza, caso chova."
+ },
+ "conv_13_0": {
+  "en": "Morning! Had your coffee yet?",
+  "pt": "Bom dia! Já tomou café?"
+ },
+ "conv_13_1": {
+  "en": "Saloon coffee? That's just mud with sugar.",
+  "pt": "Café do saloon? Aquilo é lama com açúcar."
+ },
+ "conv_13_2": {
+  "en": "At least it's hot mud.",
+  "pt": "Pelo menos é lama quente."
+ },
+ "conv_14_0": {
+  "en": "Did you hear Walter shaved the mayor's mustache off by mistake?",
+  "pt": "Soube que o Walter raspou o bigode do prefeito sem querer?"
+ },
+ "conv_14_1": {
+  "en": "By mistake? Walter never makes mistakes with that razor.",
+  "pt": "Sem querer? O Walter nunca erra com aquela navalha."
+ },
+ "conv_14_2": {
+  "en": "That's what worries me.",
+  "pt": "É isso que me preocupa."
+ },
+ "conv_15_0": {
+  "en": "Dona Rosa's pie is the best thing in this whole territory.",
+  "pt": "A torta da Dona Rosa é a melhor coisa deste território."
+ },
+ "conv_15_1": {
+  "en": "Don't let the saloon cook hear you say that.",
+  "pt": "Não deixe o cozinheiro do saloon ouvir isso."
+ },
+ "conv_15_2": {
+  "en": "He knows. That's why he's always so grumpy.",
+  "pt": "Ele sabe. Por isso vive emburrado."
+ },
+ "table_0": {
+  "en": "Raise you five.",
+  "pt": "Aumento cinco."
+ },
+ "table_1": {
+  "en": "I fold. These cards hate me.",
+  "pt": "Desisto. Essas cartas me odeiam."
+ },
+ "table_2": {
+  "en": "Another round over here!",
+  "pt": "Mais uma rodada aqui!"
+ },
+ "table_3": {
+  "en": "Full house! Read 'em and weep, boys.",
+  "pt": "Full house! Chorem, rapazes."
+ },
+ "table_4": {
+  "en": "This stew's better than yesterday.",
+  "pt": "Esse ensopado está melhor que ontem."
+ },
+ "table_5": {
+  "en": "To your health!",
+  "pt": "À sua saúde!"
+ }
+}

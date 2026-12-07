@@ -65,6 +65,9 @@ func _ready() -> void:
 	add_child(train)
 	train.build(terrain)
 	train.station_bell = points.get("station_bell", Vector3(-61, 0, -174))
+	weather = Weather.new()
+	weather.name = "Weather"
+	add_child(weather)
 	birds = Birds.new()
 	add_child(birds)
 	birds.build()
@@ -82,6 +85,10 @@ func _ready() -> void:
 	_spawn_riders()
 	_spawn_wagons()
 	_spawn_interactables()
+	# espera a física registrar o chão e põe cada morador no lugar da hora
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	life.settle()
 	for i in 26:
 		_spawn_random_animal(true)
 
@@ -118,6 +125,7 @@ func _debug_args() -> void:
 	for a in args:
 		if a.begins_with("--time="):
 			Game.time_of_day = float(a.substr(7))
+			life.settle()
 		elif a == "--autostart":
 			start_game("--intro" in args)
 		elif a.begins_with("--stage="):
@@ -131,6 +139,18 @@ func _debug_args() -> void:
 				player.yaw = deg_to_rad(float(v[2]))
 			if v.size() > 3:
 				player.pitch = deg_to_rad(float(v[3]))
+		elif a.begins_with("--in="):
+			# --in=lugar,dx,dz,yaw,pitch: dentro de um prédio (coordenadas locais)
+			var v2 := a.substr(5).split(",")
+			var pl: TownLife.Place = TownLife.places.get(v2[0])
+			if pl:
+				var lp := Vector3(float(v2[1]) if v2.size() > 1 else 0.0, 0.6, float(v2[2]) if v2.size() > 2 else -2.0)
+				player.teleport(pl.root.to_global(lp))
+				player.yaw = pl.root.global_rotation.y + (deg_to_rad(float(v2[3])) if v2.size() > 3 else 0.0)
+				if v2.size() > 4:
+					player.pitch = deg_to_rad(float(v2[4]))
+		elif a.begins_with("--weather="):
+			weather.force(a.substr(10))
 		elif a == "--mount":
 			horse.global_position = player.global_position + Vector3(1, 0, 0)
 			player.mount(horse)
@@ -200,6 +220,15 @@ func _debug_args() -> void:
 				rs.append("(%.0f,%.0f v=%.1f)" % [r.global_position.x, r.global_position.z, r.speed])
 				if "--report-riders" in args:
 					print("  cavaleiro ", r.global_position, " cavalo ", r.horse.global_position, r.horse.is_visible_in_tree(), " homem ", r.human.global_position if r.human else Vector3.ZERO, " jogador ", player.global_position)
+			if life:
+				var lines: Array[String] = []
+				for r in life.residents:
+					var d := -1.0
+					if r.slot:
+						d = r.npc.global_position.distance_to(r.slot.pos)
+					lines.append("%s[%s|%s%s d=%.1f]" % [r.name.split(" ")[0], r.target, r.npc.state, "|oculto" if r.hidden else "", d])
+				print("RELATORIO moradores: ", ", ".join(lines))
+			print("RELATORIO clima=%s chuva=%.2f areia=%.2f fps=%d" % [Game.weather, Game.rain, Game.dust_storm, Engine.get_frames_per_second()])
 			print("RELATORIO cavaleiros=%s conversas=%d trem: fase=%d x=%.1f v=%.1f redemoinhos=%d" % [rs, (get_node("Dialogues") as Dialogues)._talks.size(), train.phase, train.x, train.speed, props.devils.size()])
 		if shot != "":
 			var img := get_viewport().get_texture().get_image()
@@ -291,6 +320,34 @@ func _vendor(key: String, name_: String, text: String, cb: Callable, look: Dicti
 	return n
 
 
+var life: TownLife
+var weather: Weather
+var _vendors := {}
+
+
+func _resident_vendor(nm: String, job: String, voice: String, home: String, sched: Array) -> void:
+	var n: NPC = _vendors.get(nm)
+	if n:
+		n.waypoints = town.civ_waypoints
+		life.add_resident(n, nm, job, voice, home, sched, true)
+
+
+## Um ponto qualquer da rua de Pedra Seca (a agenda leva cada um ao seu lugar).
+func _town_spot() -> Vector3:
+	return town.civ_waypoints[rng.randi() % town.civ_waypoints.size()]
+
+
+func _look_for(fem: bool, dress_cols: Array) -> Dictionary:
+	var look := _random_look()
+	if fem:
+		look["dress"] = true
+		look["pants"] = dress_cols[rng.randi() % dress_cols.size()]
+		look["hat_style"] = 4 if rng.randf() < 0.6 else 2
+		look["beard"] = false
+		look["coat_style"] = 0
+	return look
+
+
 func _spawn_town_people() -> void:
 	# o modelo olha para -Z; yaw PI = olhando para +Z (a rua, lado norte)
 	var sheriff_look := {"coat": Color(0.3, 0.24, 0.18), "coat_style": 2, "hat_color": Color(0.55, 0.45, 0.32),
@@ -298,43 +355,103 @@ func _spawn_town_people() -> void:
 	var s := _vendor("sheriff", "Xerife Rocha", "Falar com o Xerife Rocha", func(pl, np): missions.talk_sheriff(pl, np), sheriff_look)
 	var star := MF.add_mesh(s.model.torso, MF.cyl_mesh(0.03, 0.03, 0.006, 6), Vector3(-0.088, 0.085, -0.152), MF.metal_mat(Color(0.9, 0.75, 0.35)), Vector3(PI / 2, 0, 0))
 	star.name = "Star"
-	_vendor("store", "Seu Joaquim", "Comprar e vender (Armazém)", func(_pl, _np): _open_store(),
+	_vendors["Seu Joaquim"] = _vendor("store", "Seu Joaquim", "Comprar e vender (Armazém)", func(_pl, _np): _open_store(),
 		{"coat_style": 2, "coat": Color(0.25, 0.3, 0.25), "hat_style": 2, "shirt": Color(0.85, 0.82, 0.75), "beard": false, "hair": Color(0.3, 0.2, 0.1)})
-	_vendor("gunsmith", "Dona Inês", "Loja de armas", func(_pl, _np): _open_gunsmith(),
+	_vendors["Dona Inês"] = _vendor("gunsmith", "Dona Inês", "Loja de armas", func(_pl, _np): _open_gunsmith(),
 		{"coat_style": 0, "dress": true, "pants": Color(0.35, 0.18, 0.15), "shirt": Color(0.8, 0.75, 0.68), "hat_style": 2, "hair": Color(0.12, 0.08, 0.05), "neckerchief": Color(0, 0, 0, 0)})
-	_vendor("doctor", "Dr. Amaral", "Consultar o Dr. Amaral", func(_pl, _np): _open_doctor(),
+	_vendors["Dr. Amaral"] = _vendor("doctor", "Dr. Amaral", "Consultar o Dr. Amaral", func(_pl, _np): _open_doctor(),
 		{"coat_style": 1, "coat": Color(0.1, 0.1, 0.1), "hat_style": 1, "hat_color": Color(0.08, 0.08, 0.08), "shirt": Color(0.9, 0.9, 0.88), "beard": true}, 0.0)
-	_vendor("saloon_bar", "Lola", "Pedir uma bebida", func(_pl, _np): _open_bar(),
+	_vendors["Lola"] = _vendor("saloon_bar", "Lola", "Pedir uma bebida", func(_pl, _np): _open_bar(),
 		{"dress": true, "pants": Color(0.55, 0.1, 0.12), "shirt": Color(0.7, 0.15, 0.18), "coat_style": 0, "hat_style": 2, "hair": Color(0.45, 0.15, 0.08), "neckerchief": Color(0.1, 0.1, 0.1)}, PI)
-	# frequentadores do saloon
-	var ins: Vector3 = points["saloon_inside"]
-	for i in 3:
-		var look := _random_look()
-		var n := spawn_npc("civilian", ins + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-3, 3)), look, "Freguês")
-		n.waypoints = [ins + Vector3(-4, 0, 1), ins + Vector3(3, 0, -2), ins + Vector3(0, 0, -5)]
-	# moradores andando pela cidade
 	var dress_cols := [Color(0.45, 0.3, 0.45), Color(0.3, 0.4, 0.5), Color(0.55, 0.5, 0.35), Color(0.6, 0.3, 0.25)]
-	for i in 16:
-		var look := _random_look()
-		if i % 4 == 0:
-			look["dress"] = true
-			look["pants"] = dress_cols[rng.randi() % dress_cols.size()]
-			look["hat_style"] = 4
-			look["beard"] = false
-			look["coat_style"] = 0
-		var wp: Vector3 = town.civ_waypoints[rng.randi() % town.civ_waypoints.size()]
-		var n := spawn_npc("civilian", wp, look, "Morador")
+	# vida da cidade: cada morador de Pedra Seca tem nome, profissão, casa,
+	# voz e agenda (ver TownLife)
+	life = TownLife.new()
+	life.name = "TownLife"
+	life.bell_pos = points.get("church_bell", Vector3(0, 12, 40))
+	add_child(life)
+	# os comerciantes que já existiam também seguem uma rotina de trabalho
+	life.add_resident(s, "Xerife Rocha", "xerife", "m1", "sheriff",
+		[[0.0, "sheriff:desk"], [12.5, "boarding:eat"], [13.5, "sheriff:desk"]], true)
+	_resident_vendor("Seu Joaquim", "comerciante", "m2", "house0", [[6.5, "general:clerk"], [20.0, "saloon:drink"], [21.5, "home"]])
+	_resident_vendor("Dona Inês", "armeira", "f2", "house1", [[7.5, "guns:clerk"], [12.0, "boarding:eat"], [13.0, "guns:clerk"], [19.0, "church:visit"], [20.0, "home"]])
+	_resident_vendor("Dr. Amaral", "médico", "m0", "house2", [[7.0, "doctor:nurse"], [20.0, "saloon:cards"], [22.5, "home"]])
+	_resident_vendor("Lola", "barman", "f1", "hotel", [[3.5, "home"], [10.0, "saloon:bartender"]])
+	# trabalhadores (nomes em inglês: a cidade cresceu com a ferrovia)
+	var crew := [
+		["Big Sam Porter", "cozinheiro", "m1", "house3", [[8.5, "saloon:cook"], [23.0, "home"]], false],
+		["Jeremiah Cole", "pianista", "m0", "house2", [[2.5, "home"], [12.0, "boarding:eat"], [13.0, "saloon:pianist"]], false],
+		["Daisy Moore", "garçonete", "f0", "boarding", [[2.0, "home"], [10.0, "saloon:waiter"]], true],
+		["Walter Briggs", "barbeiro", "m2", "house4", [[7.0, "boarding:eat"], [8.0, "barber:barber"], [19.0, "saloon:drink"], [21.0, "home"]], false],
+		["Eleanor Wright", "recepcionista", "f1", "house5", [[6.0, "hotel:desk"], [22.0, "home"]], true],
+		["Molly Flynn", "arrumadeira", "f0", "house3", [[7.0, "hotel:maid"], [16.0, "street"], [19.0, "home"]], true],
+		["Henry Lowell", "agente do correio", "m0", "house4", [[7.5, "post:clerk"], [18.0, "saloon:cards"], [22.0, "home"]], false],
+		["Thomas Reed", "telegrafista", "m2", "house3", [[8.0, "post:telegraph"], [18.0, "street"], [20.0, "home"]], false],
+		["Billy Kerr", "carteiro", "m0", "boarding", [[7.0, "boarding:eat"], [8.0, "post:mailman"], [12.0, "street"], [14.0, "post:mailman"], [18.0, "saloon:bar"], [22.0, "home"]], false],
+		["Father Michael", "padre", "m1", "house5", [[6.0, "church:priest_pray"], [9.0, "church:priest"], [12.0, "boarding:eat"], [13.0, "church:priest_pray"], [17.0, "street"], [21.0, "home"]], false],
+		["Charles Whitmore", "gerente do banco", "m2", "house6", [[8.5, "bank:manager"], [17.0, "saloon:cards"], [22.0, "home"]], false],
+		["Ada Pierce", "caixa do banco", "f1", "boarding", [[7.5, "boarding:eat"], [8.5, "bank:teller"], [17.0, "street"], [19.0, "boarding:eat"], [20.5, "home"]], true],
+		["Frank Dawson", "vigia", "m1", "house7", [[8.5, "bank:guard"], [17.0, "saloon:bar"], [23.0, "home"]], false],
+		["Gus Hammond", "ferreiro", "m1", "house6", [[6.5, "smithy:smith"], [12.0, "saloon:eat"], [13.0, "smithy:smith"], [18.0, "saloon:bar"], [22.0, "home"]], false],
+		["Otto Brandt", "armeiro", "m2", "house7", [[8.0, "guns:smith"], [19.0, "home"]], false],
+		["Rosa Lima", "dona da pensão", "f2", "boarding", [[5.0, "boarding:cook"], [21.0, "home"]], true],
+		["Clara Bell", "costureira", "f0", "house0", [[8.0, "tailor:tailor"], [18.0, "street"], [19.5, "home"]], true],
+		["Edgar Finch", "editor", "m0", "house1", [[8.0, "newspaper:editor"], [19.0, "saloon:drink"], [21.0, "home"]], false],
+		["Ned Finch", "tipógrafo", "m2", "house1", [[8.0, "newspaper:printer"], [18.0, "street"], [20.0, "home"]], false],
+		["Mabel Grant", "comerciante", "f1", "house6", [[6.5, "grocery:clerk"], [19.0, "home"]], true],
+		["Silas Crane", "agente funerário", "m2", "house7", [[8.0, "undertaker:smith"], [18.0, "church:visit"], [19.0, "home"]], false],
+		["Rusty Malone", "preso", "m0", "sheriff", [[7.0, "sheriff:prisoner"], [22.0, "sheriff:prisoner_bed"]], false],
+	]
+	for c: Array in crew:
+		var fem: bool = c[5]
+		var lk := _look_for(fem, dress_cols)
+		if c[1] == "preso":
+			lk["hat_style"] = 0
+			lk["coat_style"] = 0
+			lk["shirt"] = Color(0.55, 0.5, 0.42)
+		elif c[1] == "padre":
+			lk["coat_style"] = 1
+			lk["coat"] = Color(0.06, 0.06, 0.07)
+			lk["hat_style"] = 1
+			lk["hat_color"] = Color(0.05, 0.05, 0.05)
+			lk["beard"] = false
+		var n := spawn_npc("civilian", _town_spot(), lk, c[0])
+		n.waypoints = town.civ_waypoints
+		life.add_resident(n, c[0], c[1], c[2], c[3], c[4])
+	# moradores: compras, igreja, almoço na pensão, rua à tarde e saloon à noite
+	var folk := [
+		["Martha Collins", "f0", "house1", [[7.0, "street"], [9.0, "shop"], [11.0, "church:visit"], [12.0, "boarding:eat"], [13.5, "street"], [16.0, "shop"], [18.0, "home"]]],
+		["John Avery", "m0", "house1", [[6.5, "street"], [8.0, "smithy:customer"], [10.0, "street"], [12.0, "saloon:eat"], [14.0, "shop"], [17.0, "street"], [19.0, "saloon:cards"], [23.0, "home"]]],
+		["Ruth Baker", "f1", "house2", [[8.0, "shop"], [10.0, "tailor:customer"], [12.0, "street"], [15.0, "shop"], [17.0, "church:pew"], [18.5, "home"]]],
+		["Amos Tate", "m2", "house3", [[7.0, "boarding:eat"], [9.0, "street"], [11.0, "barber:chair"], [12.5, "street"], [16.0, "saloon:drink"], [20.0, "home"]]],
+		["Hattie Simms", "f2", "house4", [[7.0, "church:pew"], [8.5, "shop"], [11.0, "street"], [13.0, "shop"], [16.0, "street"], [18.0, "home"]]],
+		["Luke Barlow", "m1", "boarding", [[1.0, "home"], [8.0, "boarding:eat"], [9.0, "street"], [11.0, "shop"], [13.0, "saloon:eat"], [15.0, "street"], [18.0, "saloon:bar"]]],
+		["Jake Morrow", "m0", "hotel", [[3.0, "home"], [11.0, "street"], [13.0, "saloon:cards"]]],
+		["Pete Hollis", "m2", "house5", [[6.0, "street"], [8.0, "post:customer"], [9.0, "street"], [12.0, "boarding:eat"], [13.0, "shop"], [16.0, "barber:customer"], [17.0, "saloon:drink"], [22.0, "home"]]],
+		["Nora Quinn", "f0", "house6", [[8.0, "street"], [9.5, "shop"], [12.0, "street"], [14.0, "hotel:customer"], [15.5, "shop"], [18.0, "home"]]],
+		["Will Carver", "m1", "house7", [[0.0, "home"], [7.0, "street"], [9.0, "bank:customer"], [10.0, "street"], [12.0, "saloon:eat"], [13.5, "shop"], [17.0, "street"], [20.0, "saloon:cards"]]],
+		["Abigail Shaw", "f1", "house0", [[8.0, "shop"], [10.0, "street"], [12.0, "boarding:eat"], [13.0, "doctor:patient"], [14.0, "street"], [16.0, "shop"], [19.0, "home"]]],
+		["Caleb Rhodes", "m0", "hotel", [[8.0, "hotel:customer"], [9.0, "street"], [12.0, "saloon:eat"], [13.0, "shop"], [15.0, "street"], [18.0, "saloon:customer"], [22.0, "home"]]],
+		["Emma Doyle", "f2", "house5", [[7.5, "church:pew"], [9.0, "shop"], [11.0, "street"], [14.0, "shop"], [17.0, "street"], [18.5, "home"]]],
+		["Tom Pruitt", "m1", "house4", [[6.0, "street"], [10.0, "grocery:customer"], [11.0, "street"], [12.0, "saloon:eat"], [14.0, "street"], [18.0, "saloon:drink"], [23.5, "home"]]],
+	]
+	for f: Array in folk:
+		var fem2: bool = str(f[1]).begins_with("f")
+		var n := spawn_npc("civilian", _town_spot(), _look_for(fem2, dress_cols), f[0])
 		n.waypoints = town.civ_waypoints
 		n._wait = rng.randf_range(0.0, 6.0)
-	# ajudantes do xerife
-	for i in 3:
+		life.add_resident(n, f[0], "", f[1], f[2], f[3])
+	# ajudantes do xerife (de dia na rua; o da noite anda com lampião)
+	var deputies := [["Ajudante Cody Ward", [[0.0, "patrol"]]], ["Ajudante Jesse Hart", [[6.0, "patrol"], [22.0, "sheriff:customer"]]],
+		["Vigia Abe Turner", [[0.0, "patrol"], [7.0, "home"], [19.0, "patrol"]]]]
+	for i in deputies.size():
 		var look := _random_look()
 		look["coat_style"] = 2
 		look["hat_style"] = 0
-		var wp2: Vector3 = town.civ_waypoints[rng.randi() % town.civ_waypoints.size()]
-		var n := spawn_npc("lawman", wp2, look, "Ajudante do Xerife")
+		var n := spawn_npc("lawman", _town_spot(), look, deputies[i][0])
 		n.waypoints = town.civ_waypoints
 		n.model.set_holding(0)
+		life.add_resident(n, deputies[i][0], "ajudante do xerife", ["m0", "m1", "m2"][i], "house%d" % (i + 2), deputies[i][1])
 	# moradores do vilarejo de Poço Fundo
 	var vw: Array[Vector3] = town.village_waypoints
 	if not vw.is_empty():
@@ -386,6 +503,8 @@ func _spawn_town_people() -> void:
 			var q: Vector3 = points["ranch"] + Vector3(rng.randf_range(-15, 25), 0, rng.randf_range(-10, 40))
 			q.y = terrain.get_height(q.x, q.z)
 			wps.append(q)
+		# e também cuidam das plantações
+		wps.append_array(town.crop_waypoints)
 		n.waypoints = wps
 
 
@@ -423,6 +542,90 @@ func _spawn_random_animal(initial := false) -> void:
 			add_child(an)
 			an.global_position = Vector3(x + rng.randf_range(-4, 4), h + 0.5, z + rng.randf_range(-4, 4))
 		return
+
+
+# ------------------------------------------------------------ serviços dos moradores
+var _prayed_day := -1
+
+
+## Menu de serviço conforme a profissão de quem o jogador chamou.
+func job_menu(n: NPC, job: String) -> void:
+	match job:
+		"barbeiro":
+			hud.open_menu("Barbearia — " + n.display_name, [
+				["Corte de cabelo — $2", func(): _buy(2, func(): Game.add_honor(1), "Corte de cabelo")],
+				["Barba feita na navalha — $1", func(): _buy(1, func(): player.focus = 100.0, "Barba (Foco cheio)")],
+			])
+		"recepcionista":
+			hud.open_menu("Hotel Estrela — " + n.display_name, [
+				["Quarto e uma noite de sono — $4 (acorda às 7h, saúde cheia)", func(): _buy(4, func(): _sleep_until(7.0), "Quarto de hotel")],
+				["Banho quente — $1", func(): _buy(1, func(): player.health = minf(player.max_health, player.health + 25.0), "Banho")],
+			])
+		"dona da pensão", "garçonete", "cozinheiro":
+			hud.open_menu("Refeição — " + n.display_name, [
+				["Ensopado com pão de milho — $3 (recupera a saúde)", func(): _buy(3, func(): player.health = player.max_health, "Refeição")],
+				["Café preto — $1 (enche o Foco)", func(): _buy(1, func(): player.focus = 100.0, "Café")],
+				["Dormir na pensão — $2 (acorda às 6h)", func(): _buy(2, func(): _sleep_until(6.0), "Cama na pensão")],
+			])
+		"padre":
+			hud.open_menu("Igreja — " + n.display_name, [
+				["Rezar", func():
+					if _prayed_day == Game.day:
+						Game.notify.emit("Você já rezou hoje.")
+					else:
+						_prayed_day = Game.day
+						Game.add_honor(2)
+						Game.notify.emit("Você reza em silêncio. (+2 de honra)")
+					hud.close_menu()],
+				["Doar $5 para a igreja", func(): _buy(5, func(): Game.add_honor(3), "Doação")],
+			])
+		"agente do correio", "telegrafista", "carteiro":
+			var news := ["O telégrafo de Fort Rocha diz: diligência assaltada perto do Cânion Vermelho.",
+				"Telegrama da companhia: o pagamento da mina chega no trem de quinta.",
+				"Chegou aviso do condado: recompensa dobrada pelos irmãos Calhoun.",
+				"Carta sem remetente para 'o forasteiro de chapéu'. Diz só: 'cuidado com a estrada norte'."]
+			hud.open_menu("Correio & Telégrafo", [
+				["Ler os telegramas do dia — $1", func(): _buy(1, func(): Game.subtitle.emit("Telégrafo", news[rng.randi() % news.size()], 6.0), "Telegramas")],
+			])
+		"editor", "tipógrafo":
+			var heads := ["O ECO DO DESERTO: 'Seca castiga os ranchos do vale'.", "O ECO DO DESERTO: 'Ferrovia promete nova estação em Águas Claras'.",
+				"O ECO DO DESERTO: 'Xerife Rocha pede ajuda contra bandidos da estrada norte'."]
+			hud.open_menu("O Eco do Deserto", [
+				["Comprar o jornal — $1", func(): _buy(1, func(): Game.subtitle.emit("Jornal", heads[rng.randi() % heads.size()], 6.0), "Jornal")],
+			])
+		"ferreiro":
+			hud.open_menu("Ferraria — " + n.display_name, [
+				["Ferrar o cavalo — $3 (cavalo descansado)", func(): _buy(3, func():
+					if horse and horse.get("stamina") != null:
+						horse.set("stamina", 100.0), "Ferraduras novas")],
+			])
+		"caixa do banco", "gerente do banco":
+			hud.open_menu("Banco de Pedra Seca", [
+				["Ver o saldo", func():
+					Game.notify.emit("Você carrega $%d. O banco agradece a preferência." % Game.money)
+					hud.close_menu()],
+			])
+		"costureira":
+			hud.open_menu("Alfaiataria — " + n.display_name, [
+				["Escovar e remendar as roupas — $2", func(): _buy(2, func(): Game.add_honor(1), "Roupas remendadas")],
+			])
+		"comerciante":
+			if n.display_name == "Mabel Grant":
+				hud.open_menu("Mercearia — Mabel Grant", [
+					["Carne seca e biscoitos — $2 (+30 de saúde)", func(): _buy(2, func(): player.health = minf(player.max_health, player.health + 30.0), "Carne seca")],
+					["Café em pó — $1 (enche o Foco)", func(): _buy(1, func(): player.focus = 100.0, "Café")],
+				])
+
+
+## Dorme até a hora pedida: o relógio avança e a cidade se reorganiza.
+func _sleep_until(hr: float) -> void:
+	if Game.time_of_day > hr:
+		Game.day += 1
+	Game.time_of_day = hr
+	player.health = player.max_health
+	if life:
+		life.settle()
+	Game.notify.emit("Você dormiu bem. Agora são %s." % Game.clock_text())
 
 
 # ------------------------------------------------------------ lojas

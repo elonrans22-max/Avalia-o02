@@ -142,6 +142,32 @@ func _ready() -> void:
 			var m := _human(_looks()[0])
 			m.state = "ride"
 			m.set_meta("rider_of", h)
+	elif what == "acts":
+		# todas as atividades lado a lado, com cadeira, mesa ou balcão
+		var only := int(args.get("only", "-1"))
+		var wood := MF.mat(Color(0.35, 0.24, 0.15), 0.8)
+		for a in HumanRig.ACT_COUNT:
+			if only >= 0 and a != only:
+				continue
+			var m := _human(_looks()[a % 6])
+			m.state = "act"
+			m.activity = a
+			m.set_meta("act", a)
+			var col := a % 5
+			var row := floori(a / 5.0)
+			m.position = Vector3((col - 2) * 1.6, 0, row * 1.8) if only < 0 else Vector3.ZERO
+			var seated := a in [HumanRig.Act.SIT, HumanRig.Act.EAT, HumanRig.Act.CARDS, HumanRig.Act.DRINK, HumanRig.Act.PRAY, HumanRig.Act.PIANO, HumanRig.Act.RECLINE, HumanRig.Act.DESK]
+			if seated:
+				MF.add_box(self, Vector3(0.44, 0.05, 0.44), m.position + Vector3(0, 0.455, 0.08), wood)
+			if a in [HumanRig.Act.EAT, HumanRig.Act.CARDS, HumanRig.Act.DRINK, HumanRig.Act.PIANO, HumanRig.Act.DESK]:
+				MF.add_box(self, Vector3(0.9, 0.05, 0.5), m.position + Vector3(0, 0.79, -0.62), wood)
+			elif a in [HumanRig.Act.BAR, HumanRig.Act.WIPE]:
+				MF.add_box(self, Vector3(0.9, 1.2, 0.5), m.position + Vector3(0, 0.6, -0.72), wood)
+			elif a in [HumanRig.Act.WRITE, HumanRig.Act.COOK, HumanRig.Act.HAMMER]:
+				MF.add_box(self, Vector3(0.9, 1.0 if a == HumanRig.Act.WRITE else 0.9, 0.5), m.position + Vector3(0, 0.5 if a == HumanRig.Act.WRITE else 0.45, -0.72), wood)
+			elif a == HumanRig.Act.LIE:
+				m.position.y = 0.5
+				MF.add_box(self, Vector3(0.9, 0.5, 2.0), m.position + Vector3(0, -0.25, 0.3), wood)
 	else:
 		_human(_looks()[int(args.get("look", "0"))])
 
@@ -226,9 +252,15 @@ func _process(delta: float) -> void:
 					continue
 				h.state = "ride"
 				h.lean = clampf(float(args.get("speed", "0")) / 16.0, 0.0, 1.0)
+			elif h.has_meta("act"):
+				h.state = "act"
+				h.activity = int(h.get_meta("act"))
 			else:
 				h.state = args.get("state", "idle")
 				h.move_speed = float(args.get("speed", "0"))
+				if args.has("act"):
+					h.state = "act"
+					h.activity = int(args["act"])
 			h.aim_pitch = float(args.get("pitch", "0"))
 			if args.has("holding"):
 				h.set_holding(int(args["holding"]))

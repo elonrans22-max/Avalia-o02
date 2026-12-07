@@ -41,12 +41,10 @@ func _ready() -> void:
 	inst = self
 
 
-## Fala avulsa (cumprimento, cavaleiro): balão, murmúrio e legenda.
-func say(who: Node3D, speaker_name: String, text: String, female := false, dur := 0.0) -> void:
+## Balão de fala sobre a cabeça de quem fala (sem som nem legenda).
+func bubble(who: Node3D, text: String, dur: float) -> void:
 	if who == null or not is_instance_valid(who):
 		return
-	if dur <= 0.0:
-		dur = clampf(1.2 + text.length() * 0.055, 1.8, 5.0)
 	var lbl: Label3D = _bubbles.get(who)
 	if lbl == null or not is_instance_valid(lbl):
 		lbl = Label3D.new()
@@ -68,11 +66,40 @@ func say(who: Node3D, speaker_name: String, text: String, female := false, dur :
 	lbl.text = text
 	lbl.visible = true
 	lbl.set_meta("t", dur)
+
+
+## Fala avulsa sem gravação: balão, murmúrio e legenda.
+func say(who: Node3D, speaker_name: String, text: String, female := false, dur := 0.0) -> void:
+	if who == null or not is_instance_valid(who):
+		return
+	if dur <= 0.0:
+		dur = clampf(1.2 + text.length() * 0.055, 1.8, 5.0)
+	bubble(who, text, dur)
 	var voice := "talk_%s%d" % ["f" if female else "m", randi() % 3]
 	Sfx.play_3d(voice, who.global_position + Vector3(0, 1.6, 0), -6.0, 0.12, 30.0)
 	var p: Node3D = Game.player
 	if p and not quiet and p.global_position.distance_to(who.global_position) < 13.0:
 		Game.subtitle.emit(speaker_name, text, dur)
+
+
+## Voz (m0..m2 / f0..f2) de um morador: a da ficha dele, ou uma fixa pelo nome.
+static func voice_of(n: Node) -> String:
+	var life: Variant = n.get("life")
+	if life != null and life is Object and str((life as Object).get("voice")) != "":
+		return str((life as Object).get("voice"))
+	var fem := false
+	var m: Variant = n if n is HumanoidModel else n.get("model")
+	if m is HumanoidModel:
+		fem = (m as HumanoidModel).dress or (m as HumanoidModel).hat_style == 4
+	return ("f" if fem else "m") + str(absi(hash(str(n.name))) % 3)
+
+
+## Fala gravada se existir (inglês com tradução na legenda); senão o texto.
+func voiced(who: Node3D, speaker_name: String, id: String, fallback: String, female := false) -> float:
+	if Voices.has(id):
+		return Voices.speak(who, speaker_name, id, voice_of(who), Voices._pitch_of(who))
+	say(who, speaker_name, fallback, female)
+	return clampf(1.2 + fallback.length() * 0.055, 1.8, 5.0)
 
 
 func _process(delta: float) -> void:
@@ -122,7 +149,11 @@ func _try_start() -> void:
 
 
 func _start(a: NPC, b: NPC) -> void:
-	var lines: Array = CONVERSATIONS[randi() % CONVERSATIONS.size()]
+	var k := randi() % 16
+	var lines: Array = []
+	for j in 3:
+		var id := "conv_%02d_%d" % [k, j]
+		lines.append(id if Voices.has(id) else str(CONVERSATIONS[k % CONVERSATIONS.size()][j]))
 	for n: NPC in [a, b]:
 		n.state = "talk"
 		n.talk_partner = b if n == a else a
@@ -162,19 +193,40 @@ func _run_talks(delta: float) -> void:
 			continue
 		var spk: NPC = a if idx % 2 == 0 else b
 		var text: String = lines[idx]
-		var dur := clampf(1.4 + text.length() * 0.06, 2.0, 5.5)
-		say(spk, spk.display_name, text, _female(spk), dur)
+		var dur := 0.0
+		if text.begins_with("conv_"):
+			dur = Voices.speak(spk, spk.display_name, text, voice_of(spk), Voices._pitch_of(spk))
+		else:
+			dur = clampf(1.4 + text.length() * 0.06, 2.0, 5.5)
+			say(spk, spk.display_name, text, _female(spk), dur)
+		# quem ouve às vezes ri da última fala
+		if idx == lines.size() - 1:
+			var other: NPC = b if spk == a else a
+			if randf() < 0.55:
+				get_tree().create_timer(dur * 0.85).timeout.connect(func() -> void:
+					if is_instance_valid(other) and other.state == "talk":
+						laugh(other))
 		t[3] = idx + 1
 		t[4] = dur + 0.35
+
+
+## Risada (masculina ou feminina) de um morador.
+func laugh(n: Node3D) -> void:
+	var fem := voice_of(n).begins_with("f")
+	Sfx.play_3d("laugh_f" if fem else "laugh_m", n.global_position + Vector3(0, 1.6, 0), -4.0, 0.12, 35.0)
+	var m: Variant = n.get("model")
+	if m is HumanoidModel:
+		(m as HumanoidModel).talking = 1.4
 
 
 ## Cavaleiro passando por um pedestre: cumprimento e resposta.
 func greet(rider: Node3D, rider_name: String, ped: NPC) -> void:
 	if not _is_free(ped):
 		return
-	say(rider, rider_name, GREETINGS[randi() % GREETINGS.size()])
-	var reply: String = REPLIES[randi() % REPLIES.size()]
+	var gi := randi() % GREETINGS.size()
+	var d := voiced(rider, rider_name, "greet_%d" % gi, GREETINGS[gi])
+	var ri := randi() % REPLIES.size()
 	var fem := _female(ped)
-	get_tree().create_timer(1.8).timeout.connect(func() -> void:
+	get_tree().create_timer(d + 0.2).timeout.connect(func() -> void:
 		if is_instance_valid(ped) and ped.state != "dead":
-			say(ped, ped.display_name, reply, fem))
+			voiced(ped, ped.display_name, "reply_%d" % ri, REPLIES[ri], fem))

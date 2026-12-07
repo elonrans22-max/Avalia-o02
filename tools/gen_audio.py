@@ -671,7 +671,207 @@ def wagon_loop(dur=4.0):
     return x
 
 
+# ---------------------------------------------------------------- cidade viva
+# (cada som tem sua própria semente: gerar só estes não muda os anteriores)
+def church_bell():
+    """Sino grande de bronze: parciais inarmônicos (hum, prima, terça menor,
+    quinta, nominal...) com batimento lento e uma cauda longa."""
+    r = np.random.default_rng(501)
+    dur = 7.0
+    t = t_axis(dur)
+    f0 = 196.0
+    x = np.zeros(len(t))
+    for ratio, a, k in ((0.5, 0.55, 0.35), (1.0, 0.8, 0.55), (1.183, 0.6, 0.8), (1.506, 0.35, 1.1),
+                        (2.0, 0.7, 1.0), (2.51, 0.3, 1.6), (2.66, 0.25, 1.9), (3.01, 0.2, 2.4), (4.07, 0.12, 3.5)):
+        beat = 1 + 0.25 * np.sin(2 * np.pi * r.uniform(0.6, 1.6) * t + r.uniform(0, 6))
+        x += a * np.sin(2 * np.pi * f0 * ratio * t + r.uniform(0, 6)) * env_exp(t, k) * beat
+    # batida do badalo
+    x += bandpass_fast(r.standard_normal(len(t)), 600, 5000) * env_exp(t, 160) * 0.8
+    return reverb(x, 1.2, 2.5)[: len(t)]
+
+
+def _creak(r, dur, f_lo, f_hi, rough=0.35):
+    tt = t_axis(dur)
+    f = r.uniform(f_lo, f_hi) + (f_hi - f_lo) * 0.4 * np.sin(np.pi * tt / dur) + 12 * np.sin(2 * np.pi * 9 * tt)
+    stick = np.sign(np.sin(np.cumsum(2 * np.pi * f / SR))) * (0.5 + 0.5 * (r.random(len(tt)) > rough))
+    return bandpass_fast(stick, 200, 2600) * np.sin(np.pi * tt / dur) ** 1.5
+
+
+def door_open():
+    """Trinco que solta e a dobradiça rangendo."""
+    r = np.random.default_rng(511)
+    x = np.zeros(int(1.3 * SR))
+    place_at(x, metal_click(1500, 0.05, 160, 0.4) * 0.7, 0.0)
+    place_at(x, metal_click(900, 0.06, 120, 0.3) * 0.5, 0.06)
+    place_at(x, _creak(r, 0.85, 260, 520) * 0.6, 0.15)
+    return reverb(x, 0.15, 0.4)[: len(x)]
+
+
+def door_close():
+    """Folha de madeira batendo no batente e o trinco entrando."""
+    r = np.random.default_rng(512)
+    x = np.zeros(int(0.9 * SR))
+    tt = t_axis(0.5)
+    thud = np.sin(2 * np.pi * 85 * tt) * env_exp(tt, 14) + lowpass_fast(r.standard_normal(len(tt)), 700) * env_exp(tt, 30) * 0.8
+    place_at(x, _creak(r, 0.25, 300, 420) * 0.25, 0.0)
+    place_at(x, thud, 0.2)
+    place_at(x, metal_click(1300, 0.05, 140, 0.5) * 0.5, 0.23)
+    return reverb(x, 0.2, 0.5)[: len(x)]
+
+
+def door_swing():
+    """Portas vaivém do saloon: bate-volta das folhas e um rangido curto."""
+    r = np.random.default_rng(513)
+    x = np.zeros(int(1.4 * SR))
+    for i, (t0, a) in enumerate(((0.0, 0.8), (0.35, 0.45), (0.62, 0.25), (0.82, 0.12))):
+        tt = t_axis(0.2)
+        flap = lowpass_fast(r.standard_normal(len(tt)), 1200) * env_exp(tt, 40) + np.sin(2 * np.pi * (140 + 20 * i) * tt) * env_exp(tt, 30) * 0.6
+        place_at(x, flap * a, t0)
+    place_at(x, _creak(r, 0.4, 420, 700) * 0.3, 0.05)
+    return x
+
+
+def door_locked():
+    """Maçaneta sacudida numa porta trancada."""
+    r = np.random.default_rng(514)
+    x = np.zeros(int(0.7 * SR))
+    for i in range(4):
+        place_at(x, metal_click(r.uniform(700, 1100), 0.06, 110, 0.5) * r.uniform(0.5, 0.9), i * 0.13 + r.uniform(0, 0.02))
+        tt = t_axis(0.1)
+        place_at(x, lowpass_fast(r.standard_normal(len(tt)), 500) * env_exp(tt, 50) * 0.5, i * 0.13 + 0.01)
+    return x
+
+
+def laugh(female=False, seed=0):
+    """Risada: "ha-ha-ha" com ataques aspirados, altura que sobe e desce."""
+    r = np.random.default_rng(seed)
+    n_s = r.integers(4, 7)
+    dur = 0.25 + n_s * 0.2 + 0.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f0b = (240 if female else 125) * r.uniform(0.95, 1.08)
+    amp = np.zeros(n)
+    asp = np.zeros(n)
+    pitch = np.full(n, f0b)
+    pos = 0.05
+    for i in range(n_s):
+        L = r.uniform(0.11, 0.16)
+        a = int(pos * SR)
+        b = min(n, int((pos + L) * SR))
+        k = np.arange(b - a) / max(1, b - a)
+        amp[a:b] = np.clip(k / 0.15, 0, 1) * np.clip((1 - k) / 0.5, 0, 1) * (1.0 - 0.1 * i)
+        ha = min(n, a + int(0.04 * SR))
+        asp[a:ha] = 1.0
+        pitch[a:b] = f0b * (1.35 - 0.06 * i) * (1 - 0.15 * k)
+        pos += L + r.uniform(0.05, 0.09)
+    for arr in (amp, pitch, asp):
+        arr[:] = np.convolve(arr, np.ones(120) / 120, mode="same")
+    ph = np.cumsum(2 * np.pi * pitch * (1 + r.normal(0, 0.01, n)) / SR)
+    src = lowpass_fast(2 * ((ph / (2 * np.pi)) % 1.0) - 1, 2500)
+    sc = 1.17 if female else 1.0
+    v = biquad_bp(src, np.full(n, 760.0 * sc), 5.0) + 0.6 * biquad_bp(src, np.full(n, 1250.0 * sc), 7.0) + 0.3 * biquad_bp(src, np.full(n, 2600.0 * sc), 9.0)
+    breath = bandpass_fast(r.standard_normal(n), 600, 4000)
+    x = v * amp + breath * (asp * 0.6 + amp * 0.08)
+    return reverb(x, 0.1, 0.3)[:n]
+
+
+def glass_clink():
+    r = np.random.default_rng(520)
+    t = t_axis(0.8)
+    x = np.zeros(len(t))
+    for f, a in ((2650, 1.0), (4210, 0.5), (6100, 0.3), (3330, 0.35)):
+        x += a * np.sin(2 * np.pi * f * r.uniform(0.98, 1.02) * t) * env_exp(t, 7 + f / 900)
+    return x * np.clip(t / 0.001, 0, 1)
+
+
+def saloon_crowd_loop(dur=10.0):
+    """Burburinho do saloon: várias conversas sobrepostas, risadas, copos."""
+    r = np.random.default_rng(530)
+    n = int(dur * SR)
+    x = np.zeros(n)
+    for i in range(9):
+        fem = i % 3 == 0
+        pos = r.uniform(-1.0, 1.0)
+        while pos < dur:
+            L = r.uniform(1.4, 3.2)
+            b = babble(fem, L, False, 600 + i * 31 + int(pos * 10))
+            place_at(x, b * r.uniform(0.25, 0.55), max(0.0, pos))
+            pos += L + r.uniform(0.2, 1.5)
+    for k in range(4):
+        place_at(x, laugh(k % 2 == 1, 640 + k) * r.uniform(0.3, 0.5), r.uniform(0, dur - 2.0))
+    for k in range(10):
+        place_at(x, glass_clink() * r.uniform(0.05, 0.15), r.uniform(0, dur - 0.8))
+    x = x[:n]
+    # emenda do laço: mistura o fim com o começo
+    m = int(0.5 * SR)
+    fade = np.linspace(0, 1, m)
+    x[:m] = x[:m] * fade + x[-m:] * (1 - fade)
+    return reverb(x, 0.35, 0.8)[:n]
+
+
+def rain_loop(dur=8.0):
+    """Chuva: chiado largo, gotas grossas no telhado e na terra."""
+    r = np.random.default_rng(540)
+    n = int(dur * SR)
+    x = bandpass_fast(r.standard_normal(n), 400, 9000) * 0.35
+    x += lowpass_fast(r.standard_normal(n), 300) * 0.25
+    for _ in range(int(dur * 70)):
+        L = 220
+        drop = bandpass_fast(r.standard_normal(L), 1500, 7000) * np.exp(-np.arange(L) / 30)
+        place_at(x, drop * r.uniform(0.1, 0.5), r.uniform(0, dur - 0.02))
+    m = int(0.4 * SR)
+    fade = np.linspace(0, 1, m)
+    x[:m] = x[:m] * fade + x[-m:] * (1 - fade)
+    return x
+
+
+def thunder():
+    """Trovão: estalo do raio e o ronco longo que rola pelos morros."""
+    r = np.random.default_rng(550)
+    dur = 6.0
+    t = t_axis(dur)
+    rum = lowpass_fast(r.standard_normal(len(t)), 120) * 2.0
+    env = np.clip(t / 0.3, 0, 1) * env_exp(t, 0.7)
+    for _ in range(6):
+        c = r.uniform(0.3, 4.0)
+        env += np.exp(-((t - c) / r.uniform(0.15, 0.5)) ** 2) * r.uniform(0.3, 0.8)
+    x = rum * env
+    crack = bandpass_fast(r.standard_normal(len(t)), 200, 5000) * env_exp(t, 9) * 0.9
+    return reverb(x + crack, 0.8, 1.5)[: len(t)]
+
+
+def rain_roof_loop(dur=6.0):
+    """Chuva no telhado ouvida de dentro: abafada e cheia de batidinhas."""
+    r = np.random.default_rng(560)
+    n = int(dur * SR)
+    x = lowpass_fast(r.standard_normal(n), 900) * 0.5
+    for _ in range(int(dur * 110)):
+        L = 300
+        tap = lowpass_fast(r.standard_normal(L), 2500) * np.exp(-np.arange(L) / 45)
+        place_at(x, tap * r.uniform(0.1, 0.4), r.uniform(0, dur - 0.02))
+    m = int(0.4 * SR)
+    fade = np.linspace(0, 1, m)
+    x[:m] = x[:m] * fade + x[-m:] * (1 - fade)
+    return x
+
+
+NEW_SOUNDS = {
+    "church_bell": church_bell, "door_open": door_open, "door_close": door_close,
+    "door_swing": door_swing, "door_locked": door_locked,
+    "laugh_m": lambda: laugh(False, 571), "laugh_f": lambda: laugh(True, 572),
+    "laugh_m2": lambda: laugh(False, 573), "laugh_f2": lambda: laugh(True, 574),
+    "glass_clink": glass_clink, "saloon_crowd_loop": saloon_crowd_loop,
+    "rain_loop": rain_loop, "rain_roof_loop": rain_roof_loop, "thunder": thunder,
+}
+
+
 def main():
+    import sys
+    if "--new" in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        for k, f in NEW_SOUNDS.items():
+            write(k, f())
+        return
     os.makedirs(OUT, exist_ok=True)
     write("revolver", gunshot(False))
     write("rifle", gunshot(True))
@@ -717,6 +917,8 @@ def main():
         write("talk_f%d" % i, babble(True, 1.9 + 0.3 * i, False, 20 + i))
     write("conductor", babble(False, 1.8, True, 31))
     write("wagon_loop", wagon_loop())
+    for k, f in NEW_SOUNDS.items():
+        write(k, f())
 
 
 if __name__ == "__main__":

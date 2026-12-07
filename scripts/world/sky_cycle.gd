@@ -11,6 +11,7 @@ var sky_mat: ShaderMaterial
 var _update_timer := 0.0
 var _cloud := 0.0
 var night_factor := 0.0
+var _flick_t := 0.0
 
 
 func _ready() -> void:
@@ -104,8 +105,17 @@ func apply_quality(q: int) -> void:
 
 
 func _process(delta: float) -> void:
+	# chamas tremulando (forja, velas)
+	_flick_t += delta
+	if _flick_t > 0.06:
+		_flick_t = 0.0
+		for l in get_tree().get_nodes_in_group("interior_lights"):
+			var il := l as Light3D
+			if il.visible and il.has_meta("flicker"):
+				il.light_energy = float(il.get_meta("night_energy", 1.0)) * randf_range(0.75, 1.1)
+	sky_mat.set_shader_parameter("flash", Game.lightning * 0.06)
 	_update_timer -= delta
-	_cloud += delta * 0.0015
+	_cloud += delta * (0.0015 + 0.004 * Game.overcast)
 	if _update_timer <= 0.0:
 		_update_timer = 0.25
 		_update(false)
@@ -142,15 +152,27 @@ func _update(_force: bool) -> void:
 	sky_mat.set_shader_parameter("sun_dir", sd)
 	sky_mat.set_shader_parameter("moon_dir", md)
 	sky_mat.set_shader_parameter("cloud_offset", _cloud)
+	# clima: nuvens carregadas escurecem o sol; a areia fecha o horizonte
+	var oc: float = Game.overcast
+	var ds: float = Game.dust_storm
+	sky_mat.set_shader_parameter("cloud_cover", 0.45 + 0.55 * oc)
+	sky_mat.set_shader_parameter("storm", oc)
+	sky_mat.set_shader_parameter("dust", ds)
+	sun.light_energy *= 1.0 - 0.72 * oc - 0.4 * ds
+	sun.shadow_opacity = 1.0 - 0.6 * oc
 
 	var fog_day := Color(0.78, 0.76, 0.72)
 	var fog_set := Color(0.95, 0.6, 0.38)
 	var fog_night := Color(0.05, 0.07, 0.11)
 	var fog_col := fog_day.lerp(fog_set, low_k * day_k)
 	fog_col = fog_col.lerp(fog_night, night_factor)
+	fog_col = fog_col.lerp(Color(0.5, 0.53, 0.56).lerp(fog_night, night_factor), oc * 0.7)
+	fog_col = fog_col.lerp(Color(0.74, 0.56, 0.38).lerp(Color(0.12, 0.09, 0.07), night_factor), ds)
 	env.fog_light_color = fog_col
 	env.fog_light_energy = lerpf(1.0, 0.4, night_factor)
-	env.ambient_light_energy = lerpf(0.42, 0.3, night_factor)
+	env.fog_density = 0.00045 + 0.0016 * oc * Game.rain + 0.011 * ds
+	env.fog_sky_affect = 0.15 + 0.35 * oc * Game.rain + 0.8 * ds
+	env.ambient_light_energy = lerpf(0.42, 0.3, night_factor) * (1.0 - 0.25 * oc)
 	env.volumetric_fog_albedo = Color(0.95, 0.8, 0.62).lerp(Color(0.3, 0.35, 0.5), night_factor)
 	env.tonemap_exposure = lerpf(0.85, 1.5, night_factor)
 
@@ -158,6 +180,20 @@ func _update(_force: bool) -> void:
 	var lamp_k := smoothstep(0.35, 0.05, el)
 	MF.get_window_mat().emission_energy_multiplier = lamp_k * 2.2
 	MF.get_lamp_mat().emission_energy_multiplier = 0.3 + lamp_k * 4.0
+	var dk := smoothstep(-0.02, 0.25, el)
+	MF.get_window_in_mat().emission_energy_multiplier = dk * 1.4 + 0.02
+	MF.get_window_in_mat().emission = Color(0.95, 0.9, 0.8).lerp(Color(1.0, 0.7, 0.45), low_k * day_k)
+	MF.get_stained_mat().set_shader_parameter("light", dk * 0.9 + 0.05)
+	# luz dos interiores: de dia só a claridade das janelas, à noite os lampiões
+	var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
+	for l in get_tree().get_nodes_in_group("interior_lights"):
+		var il := l as Light3D
+		var near := il.global_position.distance_squared_to(pp) < 140.0 * 140.0
+		il.visible = near
+		if near:
+			var e := lerpf(float(il.get_meta("night_energy", 1.4)), float(il.get_meta("day_energy", 0.5)), dk)
+			il.light_energy = e
+			il.light_color = Color(1.0, 0.68, 0.4).lerp(Color(1.0, 0.92, 0.82), dk) if not il.has_meta("flicker") else il.light_color
 	for l in get_tree().get_nodes_in_group("night_lights"):
 		var light := l as Light3D
 		light.visible = lamp_k > 0.02

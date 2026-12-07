@@ -9,7 +9,7 @@ var display_name := "Morador"
 var health := 100.0
 var model: HumanoidModel
 var hostile := false
-var state := "idle"           # idle, wander, talk, flee, combat, dead, duel, scripted
+var state := "idle"           # idle, wander, talk, flee, combat, dead, duel, scripted, route, act
 var talk_partner: Node3D = null
 var home := Vector3.ZERO
 var waypoints: Array[Vector3] = []
@@ -37,6 +37,19 @@ var _dead_t := 0.0
 var _stuck_t := 0.0
 var _last_pos := Vector3.ZERO
 var _alerted_t := 0.0
+
+# vida na cidade (TownLife)
+var life: RefCounted = null
+var route: Array[Vector3] = []
+var _route_i := 0
+var _route_cb: Callable
+var _act_pos := Vector3.ZERO
+var _act_yaw := 0.0
+var _gy := 0.0
+var _ray_t := 0.0
+var _step_t := 0.0
+var _lantern_t := 0.0
+var hidden := false
 
 
 func setup(r: String, appearance: Dictionary) -> void:
@@ -76,6 +89,107 @@ func _ready() -> void:
 	face_yaw = rotation.y
 	rotation.y = 0.0
 	model.rotation.y = face_yaw
+
+
+# ------------------------------------------------------------ rotina
+## Anda pelos pontos (sem física: segue o chão por raio) e chama cb no fim.
+func go_route(path: Array[Vector3], cb: Callable) -> void:
+	route = path.duplicate()
+	_route_i = 0
+	_route_cb = cb
+	state = "route"
+	_gy = global_position.y
+	_shape_on(true)
+
+
+## Fica no lugar fazendo a atividade (HumanRig.Act).
+func start_act(pos: Vector3, yaw: float, act: int) -> void:
+	state = "act"
+	_act_pos = pos
+	_act_yaw = yaw
+	global_position = pos
+	velocity = Vector3.ZERO
+	model.activity = act
+	model.state = "act"
+	model.rotation.y = yaw
+	# deitado, a cápsula em pé atrapalharia
+	_shape_on(act != HumanRig.Act.LIE)
+
+
+func teleport_to(p: Vector3) -> void:
+	var q := p
+	var g := _floor_at(q + Vector3(0, 1.0, 0), 3.0)
+	if g > -1e8:
+		q.y = g
+	global_position = q
+	_gy = q.y
+
+
+func set_hidden(h: bool) -> void:
+	hidden = h
+	visible = not h
+	_shape_on(not h)
+	# escondido em casa: o modelo nem anima (economiza processamento)
+	if model:
+		model.process_mode = Node.PROCESS_MODE_DISABLED if h else Node.PROCESS_MODE_INHERIT
+	if h:
+		state = "scripted"
+	elif state == "scripted":
+		state = "idle"
+
+
+func _shape_on(on: bool) -> void:
+	var sh := get_node_or_null("Shape") as CollisionShape3D
+	if sh:
+		sh.set_deferred("disabled", not on)
+
+
+func _floor_at(from: Vector3, down: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, down, 0), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return -1e9
+	return (hit["position"] as Vector3).y
+
+
+func _route_step(delta: float) -> void:
+	if _route_i >= route.size():
+		state = "idle"
+		route.clear()
+		if _route_cb.is_valid():
+			var cb := _route_cb
+			_route_cb = Callable()
+			cb.call()
+		return
+	var tgt := route[_route_i]
+	var to := tgt - global_position
+	to.y = 0.0
+	var dist := to.length()
+	var spd := 1.45
+	if dist < 0.25:
+		_route_i += 1
+		return
+	var stepv := to / dist * minf(spd * delta, dist)
+	var np := global_position + stepv
+	# chão: degraus, calçadas e escadas
+	_ray_t -= delta
+	if _ray_t <= 0.0:
+		_ray_t = 0.08
+		var g := _floor_at(Vector3(np.x, _gy + 1.0, np.z), 2.2)
+		if g > -1e8 and g < _gy + 0.5:
+			_gy = g
+		elif g < -1e8 and Game.terrain:
+			_gy = Game.terrain.get_height(np.x, np.z)
+	np.y = lerpf(global_position.y, _gy, 1.0 - exp(-delta * 14.0))
+	velocity = stepv / maxf(delta, 0.0001)
+	global_position = np
+	# portas abrem quando alguém passa
+	for d: Door in Door.all:
+		if d.global_position.distance_squared_to(np) < 4.0:
+			d.pass_through(np)
+	model.rotation.y = lerp_angle(model.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-delta * 8.0))
+	model.state = "walk"
+	model.move_speed = spd
 
 
 func is_headshot(p: Vector3) -> bool:
@@ -179,6 +293,8 @@ func _on_gunshot(pos: Vector3, by_player: bool) -> void:
 
 
 func _start_flee(from: Vector3) -> void:
+	_shape_on(true)
+	route.clear()
 	if role == "vendor":
 		# comerciantes se abaixam e protegem a cabeça
 		_flee_t = 6.0
@@ -205,7 +321,10 @@ func _physics_process(delta: float) -> void:
 		if _dead_t > 150.0 and Game.player and global_position.distance_to(Game.player.global_position) > 80.0:
 			queue_free()
 		return
-	if not Game.started:
+	if not Game.started or hidden:
+		return
+	if state == "route" or state == "act":
+		_life_tick(delta)
 		return
 	_scream_cd -= delta
 	_shoot_cd -= delta
@@ -219,7 +338,7 @@ func _physics_process(delta: float) -> void:
 	var face_target := Vector3.INF
 	match state:
 		"idle":
-			if role == "civilian" and _wait <= 0.0 and not waypoints.is_empty():
+			if (role == "civilian" or role == "lawman") and _wait <= 0.0 and not waypoints.is_empty():
 				target_pos = waypoints[randi() % waypoints.size()]
 				state = "wander"
 			_wait -= delta
@@ -339,6 +458,48 @@ func _physics_process(delta: float) -> void:
 		model.look_target = pl.global_position + Vector3(0, 1.6, 0)
 	else:
 		model.look_target = Vector3.INF
+	_extras(delta)
+
+
+## Passos perto do jogador e lampião dos vigias à noite.
+func _extras(delta: float) -> void:
+	var p := Game.player
+	if p == null:
+		return
+	var d2 := p.global_position.distance_squared_to(global_position)
+	if model.state == "walk" and model.move_speed > 0.6 and d2 < 260.0:
+		_step_t -= delta * model.move_speed * 0.62
+		if _step_t <= 0.0:
+			_step_t = 1.0
+			Sfx.play_3d("step", global_position, -20.0, 0.2, 30.0)
+	_lantern_t -= delta
+	if _lantern_t <= 0.0:
+		_lantern_t = 3.0
+		model.set_lantern(role == "lawman" and Game.is_night() and state != "combat" and state != "dead")
+
+
+func _life_tick(delta: float) -> void:
+	var p: Node3D = Game.player
+	if p and global_position.distance_to(p.global_position) > 260.0 and state == "route":
+		# longe de tudo: chega direto (a agenda segue sem o jogador)
+		if not route.is_empty():
+			teleport_to(route[route.size() - 1])
+			_route_i = route.size()
+	if state == "route":
+		_route_step(delta)
+	else:
+		global_position = global_position.lerp(_act_pos, 1.0 - exp(-delta * 6.0))
+		model.rotation.y = lerp_angle(model.rotation.y, _act_yaw, 1.0 - exp(-delta * 5.0))
+		model.state = "act"
+		model.move_speed = 0.0
+		velocity = Vector3.ZERO
+	# olha para o jogador quando ele chega perto (sem largar o que está fazendo)
+	var lookable: bool = state == "route" or model.activity in [HumanRig.Act.SIT, HumanRig.Act.BAR, HumanRig.Act.STAND, HumanRig.Act.TALK, HumanRig.Act.DRINK, HumanRig.Act.LAUGH, HumanRig.Act.WRITE]
+	if p and lookable and p.global_position.distance_squared_to(global_position) < 20.0:
+		model.look_target = p.global_position + Vector3(0, 1.6, 0)
+	else:
+		model.look_target = Vector3.INF
+	_extras(delta)
 
 
 func _can_see(p: Node3D, max_d: float) -> bool:

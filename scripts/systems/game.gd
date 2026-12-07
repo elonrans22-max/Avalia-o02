@@ -50,6 +50,13 @@ var camera: Camera3D
 var slowmo_sources := {}
 var wind_dir := Vector3(1.0, 0.0, 0.35).normalized()   # atualizado por Props
 var wind_gust := 0.6                                    # 0..1, força das rajadas
+# clima (ver Weather): "clear", "cloudy", "rain", "storm", "dust"
+var weather := "clear"
+var overcast := 0.0        # 0..1 nuvens carregadas (escurece o sol)
+var rain := 0.0            # 0..1 intensidade da chuva
+var dust_storm := 0.0      # 0..1 tempestade de areia
+var weather_wind := 0.0    # vento extra do clima
+var lightning := 0.0       # clarão do relâmpago
 
 var mission_flags := {}
 
@@ -190,6 +197,9 @@ func load_game() -> bool:
 	money_changed.emit(money)
 	honor_changed.emit(honor)
 	notify.emit("Jogo carregado.")
+	# a cidade se reorganiza para a hora carregada
+	if world and world.get("life") != null:
+		(world.get("life") as Node).call("settle")
 	return true
 
 

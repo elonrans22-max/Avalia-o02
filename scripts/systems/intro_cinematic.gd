@@ -109,7 +109,7 @@ func _arrange_world() -> void:
 	var civ: Array[NPC] = []
 	for n in get_tree().get_nodes_in_group("npcs"):
 		var nn := n as NPC
-		if nn.role == "civilian" and nn.state != "dead":
+		if nn.role == "civilian" and nn.state != "dead" and not nn.hidden and nn.state in ["idle", "wander", "route"]:
 			civ.append(nn)
 	civ.sort_custom(func(a: NPC, b: NPC) -> bool: return a.global_position.distance_to(NPC_A) < b.global_position.distance_to(NPC_A))
 	var t: Terrain = Game.terrain
@@ -126,6 +126,7 @@ func _place_npc(n: NPC, p: Vector3, t: Terrain) -> void:
 	n.global_position = p
 	n.home = p
 	n.velocity = Vector3.ZERO
+	n.route.clear()
 	# fica parado na calçada, de frente para a rua, durante a cena
 	n.state = "idle"
 	n.set("_wait", 70.0)

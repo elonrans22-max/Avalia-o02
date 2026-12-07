@@ -129,6 +129,46 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - História em várias etapas: o xerife, a Gangue Varga, o baú da gangue, um **duelo** ao som do sino, o Bando do Lobo e, por fim, mundo livre com cartazes de recompensa aleatórios e emboscadas na estrada.
 - Bússola com marcador de objetivo, mapa com relevo, legendas e notificações.
 
+**Vida no Velho Oeste: Pedra Seca viva**
+- **Todos os prédios da rua têm interior** e uma **porta de verdade**. A porta gira na dobradiça quando você ou um morador chega perto, range ao abrir e bate ao fechar. O saloon tem portas vaivém que balançam e voltam com mola. Fora do horário a loja fica trancada: a porta não abre, a maçaneta chacoalha e aparece "Fechado (abre às 8h)".
+- Os interiores são mobiliados e iluminados, com papel de parede, rodapé, cornija e lampiões. À noite acendem lustres e velas; de dia entra a claridade das janelas.
+  - **Saloon**: balcão com banquetas, prateleira de garrafas e espelho, mesas de pôquer, de jantar e de bebida, piano, cozinha com fogão, escada e quartos em cima.
+  - **Hotel Estrela**: recepção com quadro de chaves e sofás, e três quartos no andar de cima com cama, lavatório, guarda-roupa, banheira e escrivaninha.
+  - **Banco**: guichês gradeados, cofre e mesa do gerente.
+  - **Barbearia**: cadeira reclinável, espelho, pia e poste listrado.
+  - **Xerife e cadeia**: mesa, quadro de procurados, armário de rifles e celas com catre (há um preso lá dentro).
+  - **Armazém geral** e **mercearia**: prateleiras cheias de latas, potes, sacos, caixas e barris.
+  - **Armas & Munição**: vitrines e bancada do armeiro.
+  - **Ferreiro**: forja com brasa que tremula, bigorna e ferraduras.
+  - **Correio & telégrafo**: escaninhos de cartas, mesa de triagem e aparelho do telégrafo.
+  - **Médico**: maca, armário de remédios e mesa do doutor.
+  - **Funerária**: caixões prontos e bancada.
+  - **Pensão Dona Rosa**: mesas compridas de refeição, cozinha e quatro camas em cima.
+  - **Alfaiate** e **jornal**, este com a prensa.
+  - **Igreja**: quarenta e dois lugares nos bancos, altar, vitrais coloridos que brilham com o sol e **sino que toca sozinho** às 6h, ao meio-dia e às 18h (e chama para a missa às 9h).
+- **Moradores com nome, profissão, casa, voz e agenda**: são 26 trabalhadores e 14 moradores em Pedra Seca, além dos 3 ajudantes do xerife. Entre os trabalhadores estão o barman, a garçonete, o cozinheiro, o pianista, o barbeiro, a recepcionista, a arrumadeira, o agente do correio, o telegrafista, o carteiro, o padre, o gerente e a caixa do banco, o vigia, o ferreiro, o armeiro, a dona da pensão, a costureira, o editor e o tipógrafo do jornal, a dona da mercearia e o agente funerário. Os comerciantes que já existiam (Xerife Rocha, Seu Joaquim, Dona Inês, Dr. Amaral e Lola) também seguem a rotina.
+- **Ciclo de 24 horas**:
+  - de manhã cada um acorda em casa, toma café na pensão e vai trabalhar, e as lojas abrem;
+  - à tarde a rua fica cheia de gente fazendo compras, indo ao banco, ao correio, ao barbeiro ou à igreja;
+  - à noite o saloon lota com pôquer, jantar e bebida, e os moradores voltam para casa;
+  - de madrugada a rua fica vazia e só os vigias andam, com lampião na mão.
+- Os moradores andam pelas calçadas, passam pelos vãos entre os prédios até as casas de trás, abrem as portas, entram e ocupam um lugar.
+- **Atividades com animação própria** (vinte no total): sentar, comer com garfo, jogar cartas, beber, rezar, apoiar-se no balcão, limpar o balcão com pano, mexer a panela, cortar cabelo com tesoura e pente, martelar, varrer, deitar, conversar, rir, tocar piano, escrever, reclinar na cadeira do barbeiro, separar cartas, trabalhar na mesa e ficar de pé. Cada atividade tem o objeto na mão.
+- **O mundo continua sem você**: quem está longe pula direto para onde deveria estar, então a cidade está sempre na hora certa. Dormir no hotel avança o relógio e a cidade se reorganiza.
+- **Vozes em inglês americano**: 118 falas gravadas em seis vozes (três masculinas e três femininas), com a tradução na legenda. Há cumprimentos por hora do dia, falas de cada profissão, as conversas entre moradores, os pedidos e brindes das mesas do saloon e os cavaleiros na estrada. Quem ouve às vezes **ri** da piada.
+- **Sons da cidade**:
+  - passos;
+  - portas rangendo e batendo;
+  - sino de bronze da igreja;
+  - piano do saloon, que só toca com o pianista sentado nele;
+  - burburinho do saloon, que cresce com a casa cheia, com risadas e copos tilintando;
+  - cavalos, carroças e vento.
+- Dentro dos prédios os sons ganham **eco de sala** e o vento lá fora fica abafado.
+- **Serviços**: fale (E) com os moradores. O barbeiro corta o cabelo e faz a barba. O hotel aluga quarto para dormir até as 7h com a saúde cheia. A pensão e o saloon servem refeição e café. Na igreja dá para rezar e doar (honra). O correio mostra os telegramas do dia, o jornal as manchetes, o ferreiro ferra o cavalo e a mercearia vende comida.
+- **Clima dinâmico**: na maior parte do tempo o céu fica limpo. Às vezes vêm nuvens carregadas, chuva de verão (gotas, respingos no chão, chiado e chuva no telhado quando você está dentro), **tempestade** com relâmpagos e trovões que chegam com atraso conforme a distância, ou **tempestade de areia**, que fecha o horizonte em pardo e enche o ar de poeira. Com chuva ou areia, quem estava na rua procura abrigo.
+- **Praça da Concórdia**, no fim da rua: coreto octogonal com guarda-corpo rendado, telhado vermelho e lanterna, calçamento de pedra, bancos onde os moradores sentam para conversar, canteiros floridos, árvores, bebedouro e postes de luz.
+- **Plantações no Rancho Monteiro**: milharal e trigal em fileiras sobre a terra arada, cercados, com espantalho. Os vaqueiros cuidam das plantações.
+
 ## Estrutura
 
 ```
@@ -147,6 +187,12 @@ scripts/
                        wagon_npc.gd e wagon_model.gd (carroças e parelhas),
                        animal.gd e os modelos procedurais
   systems/intro_cinematic.gd  cinemática de abertura (planos, letreiro, descida do cavalo)
+  systems/town_life.gd lugares, moradores, agendas de 24 h, sino da igreja e sons do saloon
+  systems/voices.gd    falas gravadas em inglês (balão, legenda com tradução)
+  world/interiors.gd   móveis, luzes e postos de trabalho de cada prédio
+  world/door.gd        portas que abrem e fecham (e trancam fora do horário)
+  world/weather.gd     clima: chuva, tempestade com raios, tempestade de areia
+  actors/hand_props.gd objetos de mão das atividades (garfo, copo, cartas, pano...)
   world/village.gd     vilarejo de Poço Fundo (capela, poço, cantina, casas de adobe)
   world/valley_town.gd cidade de Águas Claras (sobrados, telégrafo, cercas, carroças, vegetação)
   world/tree_gen.gd    árvores procedurais (choupo, carvalho, pinheiro)
@@ -165,9 +211,11 @@ shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águ
 shaders/leaves.gdshader folhas e agulhas recortadas em cartões, com vento
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
+tools/gen_voices.py    falas em inglês: síntese de voz offline (flite, festival, pico) + sox
+audio/voice/           as falas (.ogg) e lines.json (texto em inglês e tradução)
 ```
 
-Para regenerar os sons, rode `python3 tools/gen_audio.py`.
+Para regenerar os sons, rode `python3 tools/gen_audio.py` (só os sons novos da cidade: `--new`). Para regenerar as falas, instale `flite`, `festival` (com `festvox-us-slt-hts` e `festvox-kdlpc16k`), `libttspico-utils` e `sox` e rode `python3 tools/gen_voices.py`.
 
 ## Opções de teste (linha de comando)
 
@@ -186,7 +234,9 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--shot=arquivo.png --quit=S`: salva uma captura de tela após S segundos e fecha o jogo.
 - `--talk`: coloca dois moradores conversando na frente do jogador.
 - `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
-- `--report`: imprime o estado do jogo ao sair (NPCs, cavaleiros, conversas, trem); com `--report-riders` lista também cada cavaleiro e os cataventos.
+- `--in=lugar,dx,dz[,yaw[,pitch]]`: põe o jogador dentro de um prédio, em coordenadas locais (dz negativo é para dentro). Os lugares são `saloon`, `hotel`, `bank`, `barber`, `sheriff`, `general`, `guns`, `smithy`, `post`, `doctor`, `undertaker`, `boarding`, `tailor`, `newspaper`, `grocery` e `church`. Exemplo: `--in=saloon,2,-4,25,-8`.
+- `--weather=clear|cloudy|rain|storm|dust`: começa com esse clima.
+- `--report`: imprime o estado do jogo ao sair (NPCs, cavaleiros, conversas, trem, clima e a situação de cada morador); com `--report-riders` lista também cada cavaleiro e os cataventos.
 
 ### Cena de prévia de personagens, cavalos, armas e objetos
 
@@ -194,7 +244,7 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --cam=1.57,1.6,4.6,1.3
 ```
 
-- `--what=human|horse|lineup|guns|windmill|devil|faces|wagon`: uma pessoa, um cavalo, a fila com seis visuais, as armas ampliadas, o catavento, o redemoinho, os seis rostos sem chapéu (`--only=N` mostra só um) ou a carroça com a parelha (`--covered=0` para o leito aberto, `--turn=X` para esterçar).
+- `--what=human|horse|lineup|guns|windmill|devil|faces|wagon|acts`: uma pessoa, um cavalo, a fila com seis visuais, as armas ampliadas, o catavento, o redemoinho, os seis rostos sem chapéu (`--only=N` mostra só um), a carroça com a parelha (`--covered=0` para o leito aberto, `--turn=X` para esterçar) ou as vinte atividades dos moradores com os móveis (`--only=N` mostra só uma; `--act=N` põe a pessoa de `--what=human` fazendo a atividade N).
 - Armas: `--gunact=cock|fire|reload|spent` e `--firedt=S` (o disparo acontece S segundos antes da captura).
 - `--look=N`, `--style=N`: visual e jeito de esperar parado.
 - `--state=idle|walk|aim|cower|sit`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
@@ -244,3 +294,15 @@ Os seis rostos, de frente e de três quartos:
 Andaduras do cavalo (linhas: passo, trote, meio-galope e galope; colunas: quatro momentos do ciclo):
 
 ![Andaduras](docs/andaduras.jpg)
+
+Pedra Seca viva: o saloon cheio à noite (pôquer, jantar, balcão, barman e cozinheiro), a igreja na reza da manhã com o padre no altar, o barbeiro trabalhando, o xerife na mesa com o preso na cela, o armazém aberto e a rua de dia com os moradores:
+
+![Interiores](docs/interiores.jpg)
+
+Clima: tempestade com chuva e céu chumbo, e tempestade de areia:
+
+![Clima](docs/clima.jpg)
+
+A Praça da Concórdia com o coreto, e as plantações do Rancho Monteiro:
+
+![Praça e plantações](docs/praca_plantacoes.jpg)

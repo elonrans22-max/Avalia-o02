@@ -8,6 +8,8 @@ static var _tex := {}
 static var _meshes := {}
 static var window_mat: StandardMaterial3D
 static var lamp_mat: StandardMaterial3D
+static var window_in_mat: StandardMaterial3D
+static var stained_mat: ShaderMaterial
 static var shader_mats: Array[ShaderMaterial] = []   # materiais com wind_time
 
 
@@ -197,6 +199,25 @@ static func get_window_mat() -> StandardMaterial3D:
 		window_mat.emission = Color(1.0, 0.62, 0.28)
 		window_mat.emission_energy_multiplier = 0.0
 	return window_mat
+
+
+## Vidro da janela visto de dentro: claro de dia (céu lá fora), escuro à noite.
+static func get_window_in_mat() -> StandardMaterial3D:
+	if window_in_mat == null:
+		window_in_mat = StandardMaterial3D.new()
+		window_in_mat.albedo_color = Color(0.1, 0.1, 0.1)
+		window_in_mat.roughness = 0.1
+		window_in_mat.emission_enabled = true
+		window_in_mat.emission = Color(0.95, 0.9, 0.8)
+		window_in_mat.emission_energy_multiplier = 1.2
+	return window_in_mat
+
+
+static func get_stained_mat() -> ShaderMaterial:
+	if stained_mat == null:
+		stained_mat = ShaderMaterial.new()
+		stained_mat.shader = load("res://shaders/stained_glass.gdshader")
+	return stained_mat
 
 
 static func get_lamp_mat() -> StandardMaterial3D:

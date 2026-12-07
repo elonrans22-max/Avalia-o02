@@ -51,6 +51,13 @@ var lean := 0.0
 var airborne := false
 var reloading := false
 var look_target := Vector3.INF
+var activity := 0          # HumanRig.Act, usado no estado "act"
+var talking := 0.0         # > 0 enquanto fala (cabeça e mãos acompanham)
+var prop_r: Node3D         # objetos nas mãos (copo, garfo, vassoura...)
+var prop_l: Node3D
+var _prop_act := -1
+var hand_l_att: Node3D
+var _lantern: Node3D
 
 var _female := false
 var _w := {}          # pesos atuais das misturas
@@ -120,6 +127,14 @@ func _build() -> void:
 	torso = _attach("chest")
 	head = _attach("head")
 	var hand_r := _attach("hand_r")
+	var hand_l := _attach("hand_l")
+	hand_l_att = hand_l
+	prop_r = Node3D.new()
+	prop_r.transform = HumanRig.GUN_XF
+	hand_r.add_child(prop_r)
+	prop_l = Node3D.new()
+	prop_l.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(0.0024, -0.0855, -0.0036))
+	hand_l.add_child(prop_l)
 	revolver_hand = Node3D.new()
 	revolver_hand.transform = HumanRig.GUN_XF
 	hand_r.add_child(revolver_hand)
@@ -264,6 +279,11 @@ func _build_tree() -> void:
 	bt.add_node("riding", AnimationNodeBlend2.new())
 	bt.add_node("sit_a", _anim("sit_drive"))
 	bt.add_node("sitting", AnimationNodeBlend2.new())
+	var acts: Array = []
+	for a in HumanRig.ACT_COUNT:
+		acts.append(["act_%d" % a, float(a)])
+	bt.add_node("act_bs", _bs(acts, true))
+	bt.add_node("act", AnimationNodeBlend2.new())
 	bt.add_node("cower_a", _anim("cower"))
 	bt.add_node("cower", AnimationNodeBlend2.new())
 	bt.add_node("carry_bs", _bs([["hold_pistol", 1.0], ["carry_rifle", 2.0]], true))
@@ -287,7 +307,9 @@ func _build_tree() -> void:
 	bt.connect_node("riding", 1, "ride")
 	bt.connect_node("sitting", 0, "riding")
 	bt.connect_node("sitting", 1, "sit_a")
-	bt.connect_node("cower", 0, "sitting")
+	bt.connect_node("act", 0, "sitting")
+	bt.connect_node("act", 1, "act_bs")
+	bt.connect_node("cower", 0, "act")
 	bt.connect_node("cower", 1, "cower_a")
 	bt.connect_node("carry", 0, "cower")
 	bt.connect_node("carry", 1, "carry_bs")
@@ -307,7 +329,7 @@ func _build_tree() -> void:
 	add_child(tree)
 	tree.active = true
 	tree.set("parameters/idle/blend_position", float(idle_style))
-	for k: String in ["move", "air", "riding", "sitting", "cower", "carry", "aim", "reload", "dis", "death"]:
+	for k: String in ["move", "air", "riding", "sitting", "act", "cower", "carry", "aim", "reload", "dis", "death"]:
 		_w[k] = 0.0
 	# começa já posado
 	_frame = randi() % 8
@@ -432,15 +454,22 @@ func _update_params(dt: float) -> void:
 		_blend("death", 1.0, 8.0, dt)
 		return
 	var sitting := state == "sit"
-	var riding := state == "ride" or sitting
+	var acting := state == "act"
+	var riding := state == "ride" or sitting or acting
 	var aiming := state == "aim" or state == "draw"
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
 	tree.set("parameters/loco/blend_position", clampf(spd, 1.5, 7.4))
 	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)))
 	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
-	_blend("riding", 1.0 if riding else 0.0, 6.0, dt)
+	_blend("riding", 1.0 if riding and not acting else 0.0, 6.0, dt)
 	_blend("sitting", 1.0 if sitting else 0.0, 6.0, dt)
+	_blend("act", 1.0 if acting else 0.0, 3.0, dt)
+	if acting:
+		tree.set("parameters/act_bs/blend_position", float(activity))
+	var want := activity if acting and float(_w["act"]) > 0.6 else -1
+	if want != _prop_act:
+		_set_props(want)
 	tree.set("parameters/ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
 	_blend("cower", 1.0 if state == "cower" else 0.0, 4.0, dt)
 	var hold := maxi(holding, 1)
@@ -482,7 +511,7 @@ func _post(dt: float) -> void:
 			_rot_global(_B["chest"], Rig.EB(_flinch.x, _flinch.y, _flinch.z))
 		# cabeça acompanha um ponto de interesse
 		var tgt := Vector2.ZERO
-		if look_target != Vector3.INF and aw < 0.1 and state != "cower":
+		if look_target != Vector3.INF and aw < 0.1 and state != "cower" and not (state == "act" and activity == HumanRig.Act.LIE):
 			var hp := skeleton.get_bone_global_pose(_B["head"]).origin
 			var to := (skeleton.global_transform.affine_inverse() * look_target) - hp
 			var yaw := atan2(-to.x, -to.z)
@@ -490,12 +519,14 @@ func _post(dt: float) -> void:
 				tgt = Vector2(clampf(yaw, -1.0, 1.0), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.4, 0.35))
 		_look = _look.lerp(tgt, clampf(dt * 3.0, 0.0, 1.0))
 		if _look.length_squared() > 0.0001:
-			if state == "ride" or state == "sit":
+			if state == "ride" or state == "sit" or state == "act":
 				# montado ou sentado o tronco também gira um pouco
 				_rot_global(_B["chest"], Basis(Vector3.UP, _look.x * 0.25))
 			_rot_global(_B["neck"], Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, -_look.y * 0.4))
 			_rot_global(_B["head"], Basis(Vector3.UP, _look.x * 0.6) * Basis(Vector3.RIGHT, -_look.y * 0.6))
 		_life(dt)
+		if talking > 0.0:
+			_talk_motion(dt)
 	if _skirt:
 		_update_skirt(dt)
 
@@ -543,6 +574,58 @@ func _life(dt: float) -> void:
 		_rot_global(_B["head"], Basis(Vector3.UP, _glance.x * 0.45) * Basis(Vector3.RIGHT, -_glance.y * 0.5))
 
 
+## Fala: a cabeça acompanha o ritmo das sílabas (acenos curtos) e o queixo
+## desce e sobe um pouco.
+func _talk_motion(dt: float) -> void:
+	talking = maxf(0.0, talking - dt)
+	var t := _life_t
+	var k := clampf(talking * 3.0, 0.0, 1.0)
+	var syl := maxf(0.0, sin(t * 11.0)) * (0.6 + 0.4 * sin(t * 2.3))
+	_rot_global(_B["head"], Basis(Vector3.RIGHT, (0.05 * syl - 0.02 * sin(t * 1.7)) * k) * Basis(Vector3(0, 0, 1), 0.03 * sin(t * 1.3) * k))
+	_rot_global(_B["neck"], Basis(Vector3.UP, 0.05 * sin(t * 0.9) * k))
+
+
+## Lampião aceso na mão esquerda (vigias de madrugada).
+func set_lantern(on: bool) -> void:
+	if on == (_lantern != null):
+		return
+	if not on:
+		_lantern.queue_free()
+		_lantern = null
+		return
+	_lantern = Node3D.new()
+	_lantern.position = Vector3(0.0, -0.13, 0.0)
+	hand_l_att.add_child(_lantern)
+	var iron := MF.metal_mat(Color(0.12, 0.11, 0.1))
+	MF.add_cyl(_lantern, 0.004, 0.004, 0.1, Vector3(0, -0.03, 0), iron)
+	MF.add_cyl(_lantern, 0.06, 0.07, 0.03, Vector3(0, -0.1, 0), iron)
+	MF.add_cyl(_lantern, 0.05, 0.05, 0.13, Vector3(0, -0.18, 0), MF.get_lamp_mat())
+	MF.add_cyl(_lantern, 0.075, 0.075, 0.025, Vector3(0, -0.26, 0), iron)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.62, 0.3)
+	l.light_energy = 1.4
+	l.omni_range = 7.0
+	l.omni_attenuation = 1.5
+	l.position = Vector3(0, -0.18, 0)
+	_lantern.add_child(l)
+
+
+## Troca os objetos das mãos conforme a atividade.
+func _set_props(act: int) -> void:
+	_prop_act = act
+	for c in prop_r.get_children():
+		c.queue_free()
+	for c in prop_l.get_children():
+		c.queue_free()
+	if act < 0:
+		return
+	var pr: Array = HumanRig.act_props(act)
+	if str(pr[0]) != "":
+		HandProps.attach(prop_r, str(pr[0]))
+	if str(pr[1]) != "":
+		HandProps.attach(prop_l, str(pr[1]))
+
+
 func _update_skirt(dt: float) -> void:
 	var tl := skeleton.get_bone_pose_rotation(_B["thigh_l"]).get_euler()
 	var tr := skeleton.get_bone_pose_rotation(_B["thigh_r"]).get_euler()
@@ -552,19 +635,22 @@ func _update_skirt(dt: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var flutter := sin(t * 7.0 + position.x) * 0.02 * clampf(absf(fwd_speed) / 5.0, 0.0, 1.0)
 	var bones := ["skirt_f_l", "skirt_f_r", "skirt_b_l", "skirt_b_r"]
+	var seated := state == "sit" or (state == "act" and HumanRig.is_seated(activity))
 	for i in 4:
 		var th: Vector3 = tl if i % 2 == 0 else tr
 		var front := i < 2
 		var x := th.x
 		var target := Vector2.ZERO
-		if front:
+		if seated:
+			target.x = x * (0.95 if front else 0.55)
+		elif front:
 			target.x = maxf(x, -0.3) * (0.82 if not dress else 0.5) + drag * 0.4
 		else:
 			target.x = minf(x, 0.6) * (0.55 if not dress else 0.4) + drag + flutter
 		target.y = th.z * 0.85 + (hips.z * -0.5)
-		if dress:
+		if dress and not seated:
 			target.x *= 0.7
-		target.x = clampf(target.x, -1.2, 1.5)
+		target.x = clampf(target.x, -1.7 if seated else -1.2, 1.5)
 		var a := _skirt_ang[i]
 		var v := _skirt_vel[i]
 		# mola amortecida, em passos pequenos para ficar estável

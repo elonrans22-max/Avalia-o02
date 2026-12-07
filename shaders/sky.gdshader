@@ -13,6 +13,9 @@ uniform float cloud_offset = 0.0;
 uniform float cloud_cover = 0.45;
 uniform vec3 sun_dir = vec3(0.0, 0.3, -1.0);
 uniform vec3 moon_dir = vec3(0.0, -0.3, 1.0);
+uniform float storm = 0.0;     // nuvens carregadas: céu cinza e nuvens escuras
+uniform float dust = 0.0;      // tempestade de areia: céu pardo
+uniform float flash = 0.0;     // relâmpago
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -70,9 +73,16 @@ void sky() {
 		vec3 lit = mix(vec3(1.0, 0.97, 0.92), sunset_horizon * 1.1 + vec3(0.2, 0.1, 0.1), sunset_k);
 		lit = mix(vec3(0.06, 0.07, 0.1), lit, max(day_k, sunset_k * 0.8));
 		vec3 cloud_col = lit * (0.75 + 0.35 * pow(sdot, 4.0)) - vec3(0.12) * c;
-		col = mix(col, cloud_col, cov * 0.85);
+		// nuvem de chuva: base escura, chumbo
+		cloud_col = mix(cloud_col, lit * vec3(0.36, 0.38, 0.42) * (0.9 - 0.5 * c), storm);
+		col = mix(col, cloud_col, cov * mix(0.85, 1.0, storm));
 	} else {
 		col = mix(col, ground_color * (0.2 + day_k * 0.8), smoothstep(0.0, -0.08, d.y));
 	}
+	// céu fechado (chuva) e areia no ar
+	float lum = dot(col, vec3(0.3, 0.55, 0.15));
+	col = mix(col, vec3(lum) * vec3(0.62, 0.66, 0.72), storm * 0.75);
+	col = mix(col, vec3(0.78, 0.6, 0.42) * (0.15 + 0.85 * max(day_k, sunset_k * 0.6)), dust * 0.8);
+	col += vec3(0.7, 0.75, 0.9) * flash;
 	COLOR = col;
 }
