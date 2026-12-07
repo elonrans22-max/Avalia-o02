@@ -363,3 +363,7 @@ O HUD com a bússola redonda (câmera virada para o oeste: o O fica no alto e o 
 As pelagens dos cavalos com a nova textura de pelo:
 
 ![Pelagens](docs/pelagens.jpg)
+
+A anca, as pernas de trás e a cauda antes e depois da correção:
+
+![Cavalo antes e depois](docs/cavalo_antes_depois.jpg)
