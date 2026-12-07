@@ -236,7 +236,7 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
 - `--in=lugar,dx,dz[,yaw[,pitch]]`: põe o jogador dentro de um prédio, em coordenadas locais (dz negativo é para dentro). Os lugares são `saloon`, `hotel`, `bank`, `barber`, `sheriff`, `general`, `guns`, `smithy`, `post`, `doctor`, `undertaker`, `boarding`, `tailor`, `newspaper`, `grocery` e `church`. Exemplo: `--in=saloon,2,-4,25,-8`.
 - `--weather=clear|cloudy|rain|storm|dust`: começa com esse clima.
-- `--report`: imprime o estado do jogo ao sair (NPCs, cavaleiros, conversas, trem, clima e a situação de cada morador); com `--report-riders` lista também cada cavaleiro e os cataventos.
+- `--report`: imprime o estado do jogo ao sair (NPCs, cavaleiros, conversas, trem, clima, a situação de cada morador e o tempo médio de CPU por quadro); com `--report-riders` lista também cada cavaleiro e os cataventos.
 
 ### Cena de prévia de personagens, cavalos, armas e objetos
 

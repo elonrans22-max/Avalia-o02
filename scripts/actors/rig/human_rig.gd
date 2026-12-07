@@ -13,15 +13,24 @@ const UPPER := ["spine", "chest", "neck", "head", "clav_l", "upperarm_l", "forea
 const ARMS := ["clav_l", "upperarm_l", "forearm_l", "hand_l", "fingers_l", "fingertips_l", "thumb_l", "clav_r", "upperarm_r", "forearm_r", "hand_r", "fingers_r", "fingertips_r", "thumb_r"]
 
 # Ciclos de locomoção: velocidade de referência (m/s), período da passada (s),
-# fração de apoio, etc.
+# fração de apoio, etc. A ordem é a da velocidade. Entre dois ciclos do mesmo
+# tipo (andar ou correr) muito distantes, gait_list() cria ciclos
+# intermediários: misturar poses muito diferentes faz os pés escorregarem.
+# "brisk" e "jog_slow" deixam a troca de andar para correr numa faixa curta
+# (2,4 a 2,9 m/s), que só se atravessa ao acelerar ou frear.
 const GAITS := {
 	"walk": {"v": 1.5, "T": 1.06, "D": 0.62, "bob": 0.018, "run": false, "lift": 0.09, "arm": 0.32, "elbow": 0.28, "lean": 0.05, "yaw": 0.09, "list": 0.05, "sway": 0.018, "width": 0.105, "fist": 0.35, "hs": 0.24, "to": 0.55, "kick": 0.0},
+	"brisk": {"v": 2.4, "T": 0.86, "D": 0.56, "bob": 0.022, "run": false, "lift": 0.11, "arm": 0.42, "elbow": 0.4, "lean": 0.08, "yaw": 0.11, "list": 0.05, "sway": 0.014, "width": 0.1, "fist": 0.45, "hs": 0.26, "to": 0.6, "kick": 0.0},
+	"jog_slow": {"v": 2.9, "T": 0.8, "D": 0.45, "bob": 0.025, "run": true, "lift": 0.15, "arm": 0.38, "elbow": 1.1, "lean": 0.11, "yaw": 0.11, "list": 0.06, "sway": 0.014, "width": 0.085, "fist": 0.9, "hs": 0.14, "to": 0.7, "kick": 0.06},
 	"jog": {"v": 3.6, "T": 0.76, "D": 0.4, "bob": 0.03, "run": true, "lift": 0.2, "arm": 0.45, "elbow": 1.25, "lean": 0.16, "yaw": 0.12, "list": 0.06, "sway": 0.012, "width": 0.08, "fist": 1.1, "hs": 0.12, "to": 0.75, "kick": 0.12},
 	"run": {"v": 5.6, "T": 0.68, "D": 0.33, "bob": 0.04, "run": true, "lift": 0.32, "arm": 0.62, "elbow": 1.45, "lean": 0.26, "yaw": 0.14, "list": 0.06, "sway": 0.01, "width": 0.07, "fist": 1.3, "hs": 0.08, "to": 0.85, "kick": 0.22},
 	"sprint": {"v": 7.4, "T": 0.62, "D": 0.29, "bob": 0.045, "run": true, "lift": 0.42, "arm": 0.8, "elbow": 1.55, "lean": 0.34, "yaw": 0.15, "list": 0.06, "sway": 0.008, "width": 0.065, "fist": 1.4, "hs": 0.06, "to": 0.9, "kick": 0.3},
 }
 
 static var _rig: Rig
+static var _gaits: Array = []
+static var _gv := PackedFloat32Array()     # velocidades dos ciclos
+static var _glen := PackedFloat32Array()   # comprimento da passada de cada ciclo
 static var _lib: AnimationLibrary
 
 ## Posição da arma (punho) em relação ao osso da mão direita.
@@ -968,9 +977,9 @@ static func library() -> AnimationLibrary:
 		return _lib
 	var r := rig()
 	var lib := AnimationLibrary.new()
-	for gname: String in GAITS:
-		var gp: Dictionary = GAITS[gname]
-		lib.add_animation(gname, r.bake_cycle(func(t: float) -> Rig.Pose: return _loco_pose(gp, t), 1.0, 32))
+	for g: Array in gait_list():
+		var gp: Dictionary = g[1]
+		lib.add_animation(g[0], r.bake_cycle(func(t: float) -> Rig.Pose: return _loco_pose(gp, t), 1.0, 32))
 	for st in 4:
 		lib.add_animation("idle_%d" % st, r.bake_cycle(func(t: float) -> Rig.Pose: return _idle_pose(st, t), 8.0, 32))
 	lib.add_animation("aim_pistol", r.static_anim(_aim_pistol_pose()))
@@ -992,25 +1001,52 @@ static func library() -> AnimationLibrary:
 	return lib
 
 
+## Ciclos de locomoção em ordem de velocidade: [nome, parâmetros]. Inclui os
+## intermediários criados entre ciclos do mesmo tipo separados por mais de
+## 1,2 m/s (parâmetros interpolados).
+static func gait_list() -> Array:
+	if not _gaits.is_empty():
+		return _gaits
+	var names: Array = GAITS.keys()
+	for i in names.size():
+		var a: Dictionary = GAITS[names[i]]
+		_gaits.append([names[i], a])
+		if i + 1 >= names.size():
+			break
+		var b: Dictionary = GAITS[names[i + 1]]
+		var gap: float = float(b["v"]) - float(a["v"])
+		if a["run"] != b["run"] or gap <= 1.2:
+			continue
+		var n := ceili(gap / 1.2) - 1
+		for k in n:
+			var f := float(k + 1) / float(n + 1)
+			var m := {}
+			for key: String in a:
+				m[key] = a[key] if key == "run" else lerpf(float(a[key]), float(b[key]), f)
+			_gaits.append(["%s_%s_%d" % [names[i], names[i + 1], k], m])
+	return _gaits
+
+
 static func gait_speeds() -> PackedFloat32Array:
-	return PackedFloat32Array([GAITS["walk"]["v"], GAITS["jog"]["v"], GAITS["run"]["v"], GAITS["sprint"]["v"]])
+	var out := PackedFloat32Array()
+	for g: Array in gait_list():
+		out.append(float(g[1]["v"]))
+	return out
 
 
-## Ciclos por segundo para uma velocidade (m/s).
+## Ciclos por segundo para uma velocidade (m/s). Entre dois ciclos interpola o
+## comprimento da passada (não a frequência), para os pés não escorregarem.
+## Chamada a cada quadro por personagem: usa tabelas prontas.
 static func cadence(speed: float) -> float:
-	var names := ["walk", "jog", "run", "sprint"]
-	var vs := gait_speeds()
-	if speed <= vs[0]:
-		var f0 := 1.0 / float(GAITS["walk"]["T"])
-		return f0 * lerpf(0.55, 1.0, clampf(speed / vs[0], 0.0, 1.0))
-	for i in 3:
-		if speed <= vs[i + 1]:
-			var t := (speed - vs[i]) / (vs[i + 1] - vs[i])
-			var a: Dictionary = GAITS[names[i]]
-			var b2: Dictionary = GAITS[names[i + 1]]
-			# interpola o comprimento da passada, não a frequência
-			var la: float = float(a["v"]) * float(a["T"])
-			var lb: float = float(b2["v"]) * float(b2["T"])
-			return speed / lerpf(la, lb, t)
-	var ls: float = float(GAITS["sprint"]["v"]) * float(GAITS["sprint"]["T"])
-	return speed / ls
+	if _gv.is_empty():
+		for g: Array in gait_list():
+			_gv.append(float(g[1]["v"]))
+			_glen.append(float(g[1]["v"]) * float(g[1]["T"]))
+	var n := _gv.size()
+	if speed <= _gv[0]:
+		return _gv[0] / _glen[0] * lerpf(0.55, 1.0, clampf(speed / _gv[0], 0.0, 1.0))
+	for i in n - 1:
+		if speed <= _gv[i + 1]:
+			var t := (speed - _gv[i]) / (_gv[i + 1] - _gv[i])
+			return speed / lerpf(_glen[i], _glen[i + 1], t)
+	return speed / _glen[n - 1]

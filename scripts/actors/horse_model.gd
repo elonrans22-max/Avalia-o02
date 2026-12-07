@@ -28,6 +28,7 @@ var head: Node3D
 var saddle_point: Node3D
 
 var _w := {}
+var _spd_set := -1.0
 var _acc := 0.0
 var _frame := 0
 var _death_t := -1.0
@@ -237,6 +238,9 @@ func _process(delta: float) -> void:
 	if cam:
 		var d := cam.global_position.distance_to(global_position)
 		every = 1 if d < 25.0 else (2 if d < 50.0 else (4 if d < 100.0 else 8))
+		# fora da tela anima menos (a sombra ainda aparece, então não para)
+		if d > 8.0 and every < 4 and not cam.is_position_in_frustum(global_position + Vector3(0, 1.2, 0)):
+			every = 4
 	if _frame % every != 0:
 		return
 	var dt := minf(_acc, 0.25)
@@ -250,9 +254,11 @@ func _process(delta: float) -> void:
 
 
 func _blend(key: String, target: float, rate: float, dt: float) -> float:
-	var v: float = move_toward(_w[key], target, rate * dt)
-	_w[key] = v
-	tree.set("parameters/%s/blend_amount" % key, v)
+	var old: float = _w[key]
+	var v := move_toward(old, target, rate * dt)
+	if v != old:
+		_w[key] = v
+		tree.set(HumanoidModel._amount_path(key), v)
 	return v
 
 
@@ -263,8 +269,10 @@ func _update_params(dt: float) -> void:
 		return
 	var spd := speed
 	_blend("move", smoothstep(0.15, 1.2, spd), 3.5, dt)
-	tree.set("parameters/loco/blend_position", clampf(spd, 2.2, 16.5))
-	tree.set("parameters/ts/scale", HorseRig.cadence(maxf(spd, 0.6)))
+	if float(_w["move"]) > 0.0 and spd != _spd_set:
+		_spd_set = spd
+		tree.set(&"parameters/loco/blend_position", clampf(spd, 2.2, 16.5))
+		tree.set(&"parameters/ts/scale", HorseRig.cadence(maxf(spd, 0.6)))
 	_blend("air", 1.0 if airborne else 0.0, 5.0, dt)
 	# pastar de vez em quando quando está solto e parado
 	_graze_timer -= dt

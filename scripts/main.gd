@@ -204,7 +204,20 @@ func _debug_args() -> void:
 		elif a.begins_with("--quit="):
 			quit_after = float(a.substr(7))
 	if quit_after > 0.0:
+		# tempo médio de CPU por quadro (scripts + motor) nos últimos segundos
+		var perf := [0.0, 0.0, 0]
+		var sample := func():
+			perf[0] += Performance.get_monitor(Performance.TIME_PROCESS)
+			perf[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+			perf[2] += 1
+		var st := Timer.new()
+		st.wait_time = 0.25
+		add_child(st)
+		get_tree().create_timer(minf(10.0, quit_after * 0.5)).timeout.connect(st.start)
+		st.timeout.connect(sample)
 		await get_tree().create_timer(quit_after).timeout
+		if "--report" in args and perf[2] > 0:
+			print("RELATORIO cpu: process=%.2f ms physics=%.2f ms (media de %d amostras)" % [perf[0] * 1000.0 / perf[2], perf[1] * 1000.0 / perf[2], perf[2]])
 		if "--report" in args:
 			var states := {}
 			for n in get_tree().get_nodes_in_group("npcs"):
