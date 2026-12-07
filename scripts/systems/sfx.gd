@@ -117,6 +117,32 @@ func stop_music() -> void:
 	_music_name = ""
 
 
+## Ao fechar o jogo, para tudo que está tocando para o servidor de áudio
+## soltar os sons em laço (senão eles ficam presos na saída).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+		stop_all()
+
+
+func stop_all() -> void:
+	for p: AudioStreamPlayer in [music, wind, crickets, howl]:
+		if p:
+			p.stop()
+			p.stream = null
+	for p in pool2d:
+		p.stop()
+	for p in pool3d:
+		p.stop()
+
+
+## Sai do jogo depois de soltar os sons (usado pelo menu e pelos testes).
+func quit_game() -> void:
+	stop_all()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().quit()
+
+
 func start_ambience() -> void:
 	if streams.has("wind_loop") and not wind.playing:
 		wind.stream = streams["wind_loop"]

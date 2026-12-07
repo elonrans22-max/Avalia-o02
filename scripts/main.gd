@@ -188,7 +188,7 @@ func _debug_args() -> void:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(shot)
 			print("screenshot salvo: ", shot)
-		get_tree().quit()
+		Sfx.quit_game()
 
 
 func respawn_point() -> Vector3:

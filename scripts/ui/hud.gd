@@ -360,7 +360,7 @@ func _build_menus() -> void:
 	_button(vb, "Carregar jogo", func():
 		set_paused(false)
 		Game.load_game())
-	_button(vb, "Sair", func(): get_tree().quit())
+	_button(vb, "Sair", func(): Sfx.quit_game())
 	pause_panel.visible = false
 
 	# mapa
