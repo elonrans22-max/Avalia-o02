@@ -82,7 +82,7 @@ func _build() -> void:
 	var rng := _rng()
 	_female = dress or hat_style == 4
 	if face < 0:
-		face = 2 if _female else [0, 0, 1, 3][rng.randi() % 4]
+		face = [2, 2, 5][rng.randi() % 3] if _female else [0, 0, 1, 3, 4, 4][rng.randi() % 6]
 	if build < 0:
 		build = 1 if (not _female and rng.randf() < 0.18) else 0
 	if idle_style < 0:
@@ -169,16 +169,18 @@ func _shader_mat(path: String, params: Dictionary) -> ShaderMaterial:
 func _fabric(c: Color, kind: int, extra := {}) -> ShaderMaterial:
 	var p := {"color": c, "kind": kind}
 	p.merge(extra)
-	return _shader_mat("res://shaders/char/fabric.gdshader", p)
+	var tex: String = p.get("tex", CharTex.fabric_set(kind))
+	p.erase("tex")
+	return CharTex.apply(_shader_mat("res://shaders/char/fabric.gdshader", p), tex)
 
 
-func _leather(c: Color, wear := 0.5, tooling := 0.0) -> ShaderMaterial:
-	return _shader_mat("res://shaders/char/leather.gdshader", {"color": c, "wear": wear, "tooling": tooling})
+func _leather(c: Color, wear := 0.5, tooling := 0.0, tex := "brown_leather") -> ShaderMaterial:
+	return CharTex.apply(_shader_mat("res://shaders/char/leather.gdshader", {"color": c, "wear": wear, "tooling": tooling}), tex)
 
 
 func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	var m := {}
-	var older := face == 1
+	var older := face == 1 or face == 5
 	m["skin"] = _shader_mat("res://shaders/char/skin.gdshader", {
 		"skin_color": skin, "hair_color": hair, "stubble": 0.0 if _female else (0.3 if beard else rng.randf_range(0.35, 0.75)),
 		"age": 0.6 if older else 0.15, "brows": 0.85 if _female else 1.0})
@@ -197,7 +199,7 @@ func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	var belt := Color(0.28, 0.17, 0.09)
 	m["leather"] = _leather(belt, 0.55)
 	m["holster"] = _leather(belt.darkened(0.1), 0.5, 1.0)
-	m["gloves"] = _leather(Color(0.45, 0.32, 0.2), 0.4)
+	m["gloves"] = _leather(Color(0.45, 0.32, 0.2), 0.4, 0.0, "fabric_leather_02")
 	m["hat"] = _fabric(hat_color, 3, {"wear": 0.4, "dust": 0.3})
 	m["hatband"] = _leather(hat_color.darkened(0.55), 0.3)
 	m["neckerchief"] = _fabric(neckerchief.darkened(0.15), 0, {"wear": 0.2, "dust": 0.15})

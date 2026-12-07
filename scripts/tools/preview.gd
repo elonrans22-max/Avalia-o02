@@ -4,6 +4,7 @@ extends Node3D
 ##   --what=human|horse|lineup   --state=idle|walk|aim|ride|cower
 ##   --speed=M/S  --holding=0|1|2  --pitch=RAD  --t=SEGUNDOS  --death=1
 ##   --cam=yaw,altura,distancia,alvo_y  --out=arquivo.png  --look=npc
+##   --notex=1 (sem as texturas fotográficas do Poly Haven, para comparar)
 ## Sem --out, a janela fica aberta e a câmera gira com o mouse.
 
 var args := {}
@@ -81,6 +82,7 @@ func _ready() -> void:
 			cam_tz = float(c[4])
 	t_total = float(args.get("t", "2.0"))
 	var what: String = args.get("what", "human")
+	CharTex.enabled = args.get("notex", "0") != "1"
 	if what == "lineup":
 		var looks := _looks()
 		for i in looks.size():
@@ -95,6 +97,18 @@ func _ready() -> void:
 		var w := Windmill.new()
 		w.rust = 0.4
 		add_child(w)
+	elif what == "faces":
+		# seis rostos lado a lado, sem chapéu
+		for i in 6:
+			if args.has("only") and int(args["only"]) != i:
+				continue
+			var lk: Dictionary = _looks()[[4, 1, 2, 4, 0, 5][i]].duplicate()
+			lk["hat_style"] = 2
+			lk["beard"] = i == 1
+			lk["bandana"] = Color(0, 0, 0, 0)
+			lk["face"] = i
+			var hm := _human(lk)
+			hm.position = Vector3.ZERO if args.has("only") else Vector3((float(i) - 2.5) * 0.55, 0, 0)
 	elif what == "guns":
 		# armas ampliadas, vistas de lado (cano para a esquerda)
 		var rv := GunModel.create(GunModel.Kind.REVOLVER)
@@ -178,6 +192,8 @@ func _looks() -> Array:
 
 func _human(look: Dictionary) -> HumanoidModel:
 	var m := HumanoidModel.new()
+	if args.has("face"):
+		m.face = int(args["face"])
 	for k: String in look:
 		m.set(k, look[k])
 	if args.has("style"):

@@ -789,7 +789,9 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 	for i in hg.pts.size():
 		P[i] = hg.pts[i] + C
 	var wfn := func(p: Vector3, _r: int, _c: int) -> Dictionary:
-		var k := smoothstep(-0.07, -0.12, p.y - C.y)
+		# o pescoço segue o osso do pescoço; a parte de baixo do queixo, mais à
+		# frente, continua presa à cabeça
+		var k := smoothstep(-0.07, -0.12, p.y - C.y) * smoothstep(-0.072, -0.034, p.z - C.z)
 		return {hb: 1.0 - k, nb: k}
 	sm.grid("skin", P, HeadGen.ROWS, HeadGen.COLS, true, wfn, PackedVector3Array(), func(p: Vector3, _r: int, _c: int) -> Color: return HeadGen.skin_mask(p - C), Callable(), hg.nrm)
 	# topo

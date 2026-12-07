@@ -46,3 +46,27 @@ float ch_fade(vec2 uv, float scale) {
 	vec2 w = fwidth(uv * scale);
 	return clamp(1.5 - max(w.x, w.y) * 2.0, 0.0, 1.0);
 }
+
+// ---- texturas fotográficas (Poly Haven, CC0) ------------------------------
+// detail: R = luminância relativa (0.5 = média), G = rugosidade, B = oclusão.
+// normal: mapa de normais OpenGL. As malhas com esqueleto não têm tangentes:
+// a base tangente vem das derivadas de posição e UV na tela.
+vec3 ch_nmap(vec3 N, vec3 P, vec2 uv, vec3 tex, float strength) {
+	vec3 dp1 = dFdx(P);
+	vec3 dp2 = dFdy(P);
+	vec2 du1 = dFdx(uv);
+	vec2 du2 = dFdy(uv);
+	vec3 dp2perp = cross(dp2, N);
+	vec3 dp1perp = cross(N, dp1);
+	vec3 T = dp2perp * du1.x + dp1perp * du2.x;
+	vec3 B = dp2perp * du1.y + dp1perp * du2.y;
+	float m = max(dot(T, T), dot(B, B));
+	if (m < 1e-20) {
+		return N;
+	}
+	float inv = inversesqrt(m);
+	vec2 xy = (tex.xy * 2.0 - 1.0) * strength;
+	// v da textura cresce para baixo: inverte o eixo y do mapa OpenGL
+	vec3 n = normalize(T * inv * xy.x - B * inv * xy.y + N * sqrt(max(1.0 - dot(xy, xy), 0.05)));
+	return any(isnan(n)) ? N : n;
+}
