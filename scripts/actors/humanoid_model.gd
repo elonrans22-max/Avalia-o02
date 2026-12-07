@@ -82,6 +82,13 @@ var _glance_to := Vector2.ZERO
 var _glance_t := 2.0
 var _exert := 0.0
 var _life_t := 0.0
+# andar em outra direção que não a da frente (mirando): o quadril e as pernas
+# viram para o lado do movimento e o tronco continua para a frente; para trás
+# o ciclo toca ao contrário
+var _hip_yaw := 0.0
+var _back := false
+var _loco_lo := 1.5
+var _loco_hi := 7.4
 
 
 func _ready() -> void:
@@ -268,9 +275,14 @@ func _build_tree() -> void:
 	tree.name = "AnimationTree"
 	tree.add_animation_library("", HumanRig.library())
 	var bt := AnimationNodeBlendTree.new()
+	var gaits: Array = []
+	for g: Array in HumanRig.gait_list():
+		gaits.append([g[0], float(g[1]["v"])])
 	var gs := HumanRig.gait_speeds()
+	_loco_lo = gs[0]
+	_loco_hi = gs[gs.size() - 1]
 	bt.add_node("idle", _bs([["idle_0", 0.0], ["idle_1", 1.0], ["idle_2", 2.0], ["idle_3", 3.0]], true))
-	bt.add_node("loco", _bs([["walk", gs[0]], ["jog", gs[1]], ["run", gs[2]], ["sprint", gs[3]]], false, true))
+	bt.add_node("loco", _bs(gaits, false, true))
 	bt.add_node("ts", AnimationNodeTimeScale.new())
 	bt.add_node("move", AnimationNodeBlend2.new())
 	bt.add_node("air_a", _anim("air"))
@@ -459,8 +471,9 @@ func _update_params(dt: float) -> void:
 	var aiming := state == "aim" or state == "draw"
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
-	tree.set("parameters/loco/blend_position", clampf(spd, 1.5, 7.4))
-	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)))
+	tree.set("parameters/loco/blend_position", clampf(spd, _loco_lo, _loco_hi))
+	_update_direction(dt, aiming and not riding)
+	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)) * (-1.0 if _back else 1.0))
 	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
 	_blend("riding", 1.0 if riding and not acting else 0.0, 6.0, dt)
 	_blend("sitting", 1.0 if sitting else 0.0, 6.0, dt)
@@ -481,6 +494,23 @@ func _update_params(dt: float) -> void:
 	_blend("dis", 1.0 if state == "dismount" else 0.0, 20.0, dt)
 
 
+## Direção do movimento em relação à frente do corpo. Só conta mirando (fora
+## disso o corpo vira para onde anda). Até ~100° as pernas andam para a frente
+## viradas para o lado; além disso andam de costas.
+func _update_direction(dt: float, strafe: bool) -> void:
+	var want := 0.0
+	var hv := Vector2(_vel.x, _vel.z)
+	if strafe and move_speed > 0.3 and hv.length() > 0.3:
+		var fwd := -global_transform.basis.z
+		var ang := wrapf(atan2(-_vel.x, -_vel.z) - atan2(-fwd.x, -fwd.z), -PI, PI)
+		var lim := 1.66 if _back else 1.83   # histerese entre frente e costas
+		_back = absf(ang) > lim
+		want = wrapf(ang - PI, -PI, PI) if _back else ang
+	else:
+		_back = false
+	_hip_yaw = lerp_angle(_hip_yaw, want, clampf(dt * 10.0, 0.0, 1.0))
+
+
 func _rot_global(b: int, r: Basis) -> void:
 	var parent := skeleton.get_bone_parent(b)
 	var pb := skeleton.get_bone_global_pose(parent).basis if parent >= 0 else Basis()
@@ -492,6 +522,12 @@ func _rot_global(b: int, r: Basis) -> void:
 func _post(dt: float) -> void:
 	var aw: float = _w["aim"]
 	if _death_t < 0.0:
+		# pernas viradas para o lado do movimento, tronco de volta para a frente
+		var hy := _hip_yaw * float(_w["move"])
+		if absf(hy) > 0.002:
+			_rot_global(_B["hips"], Basis(Vector3.UP, hy))
+			_rot_global(_B["spine"], Basis(Vector3.UP, -hy * 0.45))
+			_rot_global(_B["chest"], Basis(Vector3.UP, -hy * 0.55))
 		# mira: o tronco acompanha a inclinação da câmera
 		if aw > 0.01:
 			var pitch := clampf(aim_pitch, -1.1, 1.1) * aw
