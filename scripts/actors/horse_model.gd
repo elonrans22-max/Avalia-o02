@@ -126,14 +126,14 @@ func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	m["eye"] = eye
 	m["mane"] = _shader_mat("res://shaders/char/hair.gdshader", {"color": mane, "strand_scale": 500.0, "translucency": 0.25})
 	var leather := Color(0.36, 0.2, 0.1).lerp(Color(0.22, 0.12, 0.07), rng.randf())
-	m["saddle"] = CharTex.apply(_shader_mat("res://shaders/char/leather.gdshader", {"color": leather, "wear": 0.55, "tooling": 1.0, "dust": 0.3}), "brown_leather")
-	m["tack"] = CharTex.apply(_shader_mat("res://shaders/char/leather.gdshader", {"color": leather.darkened(0.35), "wear": 0.4}), "fabric_leather_02")
-	m["bags"] = CharTex.apply(_shader_mat("res://shaders/char/leather.gdshader", {"color": leather.lerp(Color(0.3, 0.22, 0.14), 0.4), "wear": 0.7, "dust": 0.4}), "fabric_leather_02")
-	m["stirrup"] = CharTex.apply(_shader_mat("res://shaders/char/leather.gdshader", {"color": leather.darkened(0.15), "wear": 0.8}), "brown_leather")
+	m["saddle"] = _shader_mat("res://shaders/char/leather.gdshader", {"color": leather, "wear": 0.55, "tooling": 1.0, "dust": 0.3})
+	m["tack"] = _shader_mat("res://shaders/char/leather.gdshader", {"color": leather.darkened(0.35), "wear": 0.4})
+	m["bags"] = _shader_mat("res://shaders/char/leather.gdshader", {"color": leather.lerp(Color(0.3, 0.22, 0.14), 0.4), "wear": 0.7, "dust": 0.4})
+	m["stirrup"] = _shader_mat("res://shaders/char/leather.gdshader", {"color": leather.darkened(0.15), "wear": 0.8})
 	var blanket_col: Color = [Color(0.55, 0.14, 0.1), Color(0.2, 0.28, 0.42), Color(0.5, 0.38, 0.2)][rng.randi() % 3]
-	m["blanket"] = CharTex.apply(_shader_mat("res://shaders/char/fabric.gdshader", {"color": blanket_col, "kind": 2, "pattern": 3, "pattern_color": Color(0.85, 0.8, 0.68), "pattern_scale": 9.0, "wear": 0.5, "dust": 0.3}), "caban")
-	m["cinch"] = CharTex.apply(_shader_mat("res://shaders/char/fabric.gdshader", {"color": Color(0.36, 0.3, 0.22), "kind": 1, "pattern": 2, "pattern_color": Color(0.35, 0.28, 0.2), "pattern_scale": 60.0}), "hessian_230")
-	m["bedroll"] = CharTex.apply(_shader_mat("res://shaders/char/fabric.gdshader", {"color": Color(0.38, 0.33, 0.25), "kind": 2, "pattern": 1, "pattern_color": Color(0.25, 0.2, 0.15), "pattern_scale": 10.0, "wear": 0.5}), "hessian_230")
+	m["blanket"] = _shader_mat("res://shaders/char/fabric.gdshader", {"color": blanket_col, "kind": 2, "pattern": 3, "pattern_color": Color(0.85, 0.8, 0.68), "pattern_scale": 9.0, "wear": 0.5, "dust": 0.3})
+	m["cinch"] = _shader_mat("res://shaders/char/fabric.gdshader", {"color": Color(0.36, 0.3, 0.22), "kind": 1, "pattern": 2, "pattern_color": Color(0.35, 0.28, 0.2), "pattern_scale": 60.0})
+	m["bedroll"] = _shader_mat("res://shaders/char/fabric.gdshader", {"color": Color(0.38, 0.33, 0.25), "kind": 2, "pattern": 1, "pattern_color": Color(0.25, 0.2, 0.15), "pattern_scale": 10.0, "wear": 0.5})
 	m["metal"] = MF.metal_mat(Color(0.55, 0.53, 0.5))
 	return m
 

@@ -12,12 +12,6 @@ uniform vec3 dust_color : source_color = vec3(0.6, 0.48, 0.34);
 uniform int pattern = 0;        // 0 liso, 1 xadrez, 2 listras finas, 3 listras largas
 uniform vec3 pattern_color : source_color = vec3(0.3, 0.1, 0.08);
 uniform float pattern_scale = 22.0;
-// textura fotográfica (tile_m = tamanho real de um ladrilho em metros; 0 = sem)
-uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float tile_m = 0.0;
-uniform float tex_contrast = 1.0;
-uniform float normal_strength = 1.0;
 
 void fragment() {
 	vec2 uv = UV;
@@ -32,12 +26,6 @@ void fragment() {
 		weave = (sin(uv.x * scale) * sin(uv.y * scale)) * 0.5 + 0.5;
 	}
 	weave = mix(0.5, weave, fade);
-	bool photo = tile_m > 0.0;
-	vec2 tuv = uv / max(tile_m, 0.001);
-	vec3 det = photo ? texture(detail_tex, tuv).rgb : vec3(0.5, 0.9, 1.0);
-	if (photo) {
-		weave = 0.5;
-	}
 	float n = ch_fbm(uv * 9.0);
 	float wrink = ch_noise(vec2(uv.x * 26.0, uv.y * 7.0));
 	vec3 c = color;
@@ -52,9 +40,6 @@ void fragment() {
 		c = mix(c, pattern_color, step(0.5, fract(uv.y * pattern_scale * 0.5)));
 	}
 	c *= 0.86 + 0.2 * n + 0.08 * weave;
-	if (photo) {
-		c *= mix(1.0, det.r * 2.0, tex_contrast) * mix(1.0, det.b, 0.55);
-	}
 	// desgaste: fibras claras
 	float w = smoothstep(0.62, 0.85, ch_fbm(uv * 18.0 + 3.0)) * wear;
 	c = mix(c, c * 1.35 + vec3(0.04), w * 0.6);
@@ -65,16 +50,13 @@ void fragment() {
 	dk += dust * 0.18 * smoothstep(0.55, 0.85, ch_fbm(uv * 6.0 + 9.0));
 	c = mix(c, c * 0.5 + dust_color * 0.5, clamp(dk, 0.0, 0.7));
 	ALBEDO = c;
-	ROUGHNESS = photo ? clamp(det.g + dk * 0.3, 0.3, 1.0) : (kind == 4 ? 0.55 : (kind == 3 ? 0.9 : 0.93));
+	ROUGHNESS = kind == 4 ? 0.55 : (kind == 3 ? 0.9 : 0.93);
 	SPECULAR = kind == 4 ? 0.5 : 0.3;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 		ALBEDO *= 0.55;
 	}
 	NORMAL = ch_bump(NORMAL, VERTEX, weave * 0.00012 + wrink * 0.0018 + n * 0.0008);
-	if (photo) {
-		NORMAL = ch_nmap(NORMAL, VERTEX, tuv, texture(normal_tex, tuv).rgb, normal_strength);
-	}
 	RIM = kind == 3 ? 0.35 : 0.18;
 	RIM_TINT = 0.6;
 }

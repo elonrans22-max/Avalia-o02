@@ -4,7 +4,6 @@ extends Node3D
 ##   --what=human|horse|lineup   --state=idle|walk|aim|ride|cower
 ##   --speed=M/S  --holding=0|1|2  --pitch=RAD  --t=SEGUNDOS  --death=1
 ##   --cam=yaw,altura,distancia,alvo_y  --out=arquivo.png  --look=npc
-##   --notex=1 (sem as texturas fotográficas do Poly Haven, para comparar)
 ## Sem --out, a janela fica aberta e a câmera gira com o mouse.
 
 var args := {}
@@ -82,7 +81,6 @@ func _ready() -> void:
 			cam_tz = float(c[4])
 	t_total = float(args.get("t", "2.0"))
 	var what: String = args.get("what", "human")
-	CharTex.enabled = args.get("notex", "0") != "1"
 	if what == "lineup":
 		var looks := _looks()
 		for i in looks.size():
