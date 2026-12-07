@@ -725,8 +725,7 @@ func _spawn_rider(at: float) -> void:
 	look["show_rifle"] = rng.randf() < 0.3
 	r.look = look
 	r.display_name = "Amazona" if female else RIDER_NAMES[rng.randi() % RIDER_NAMES.size()]
-	var coats := [Color(0.42, 0.24, 0.12), Color(0.18, 0.12, 0.08), Color(0.6, 0.42, 0.24), Color(0.55, 0.53, 0.5), Color(0.3, 0.17, 0.1), Color(0.75, 0.62, 0.42)]
-	r.coat = coats[rng.randi() % coats.size()]
+	r.coat_name = HorseModel.coat_from_seed(rng.randi())
 	r.s = at
 	add_child(r)
 

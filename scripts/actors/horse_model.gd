@@ -20,6 +20,81 @@ var rear := 0.0
 var socks := Vector4(-1, -1, -1, -1)   # < 0 sorteia
 var blaze := -1.0
 var dapple := -1.0
+## Pelagem pelo nome (veja COATS). Vazio = usa coat/mane_color como estão.
+var coat_name := ""
+var roan := 0.0
+var dun := 0.0
+var pinto := 0.0
+var countershade := 0.6
+var bay_points := -1.0    # < 0 decide pela cor da crina
+
+## Pelagens reais de cavalos, com os nomes usados no Brasil. "w" é o peso no
+## sorteio (as mais comuns aparecem mais).
+const COATS := {
+	"castanho": {"coat": Color(0.4, 0.21, 0.11), "mane": Color(0.045, 0.035, 0.03), "bay": 1.0, "w": 22},
+	"castanho_escuro": {"coat": Color(0.2, 0.1, 0.05), "mane": Color(0.035, 0.03, 0.025), "bay": 1.0, "w": 12},
+	"alazao": {"coat": Color(0.46, 0.2, 0.08), "mane": Color(0.42, 0.18, 0.07), "bay": 0.0, "w": 14},
+	"alazao_tostado": {"coat": Color(0.24, 0.115, 0.055), "mane": Color(0.2, 0.1, 0.05), "bay": 0.0, "w": 6},
+	"alazao_crina_clara": {"coat": Color(0.56, 0.29, 0.11), "mane": Color(0.8, 0.68, 0.48), "bay": 0.0, "w": 4},
+	"preto": {"coat": Color(0.05, 0.042, 0.038), "mane": Color(0.028, 0.025, 0.024), "bay": 0.0, "w": 6},
+	"tordilho": {"coat": Color(0.58, 0.6, 0.62), "mane": Color(0.3, 0.3, 0.31), "bay": 0.0, "dapple": 0.85, "grey": true, "w": 7},
+	"tordilho_claro": {"coat": Color(0.82, 0.82, 0.8), "mane": Color(0.68, 0.67, 0.64), "bay": 0.0, "dapple": 0.25, "grey": true, "w": 4},
+	"baio": {"coat": Color(0.7, 0.55, 0.37), "mane": Color(0.05, 0.04, 0.035), "bay": 1.0, "w": 6},
+	"palomino": {"coat": Color(0.82, 0.6, 0.32), "mane": Color(0.92, 0.86, 0.72), "bay": 0.0, "w": 4},
+	"gateado": {"coat": Color(0.62, 0.5, 0.35), "mane": Color(0.13, 0.085, 0.055), "bay": 1.0, "dun": 1.0, "w": 5},
+	"lobuno": {"coat": Color(0.4, 0.36, 0.31), "mane": Color(0.07, 0.065, 0.06), "bay": 1.0, "dun": 1.0, "w": 3},
+	"rosilho": {"coat": Color(0.5, 0.26, 0.14), "mane": Color(0.36, 0.16, 0.07), "bay": 0.0, "roan": 0.6, "w": 4},
+	"rosilho_azulego": {"coat": Color(0.1, 0.1, 0.105), "mane": Color(0.035, 0.03, 0.03), "bay": 1.0, "roan": 0.7, "w": 3},
+	"pampa_castanho": {"coat": Color(0.38, 0.19, 0.085), "mane": Color(0.05, 0.04, 0.035), "bay": 1.0, "pinto": 1.0, "w": 4},
+	"pampa_alazao": {"coat": Color(0.5, 0.24, 0.09), "mane": Color(0.62, 0.45, 0.28), "bay": 0.0, "pinto": 1.0, "w": 3},
+	"pampa_preto": {"coat": Color(0.05, 0.042, 0.038), "mane": Color(0.04, 0.035, 0.03), "bay": 0.0, "pinto": 1.0, "w": 2},
+}
+
+
+## Sorteia uma pelagem pelo peso de cada uma.
+static func pick_coat(rng: RandomNumberGenerator) -> String:
+	var total := 0.0
+	for k: String in COATS:
+		total += float(COATS[k]["w"])
+	var x := rng.randf() * total
+	for k: String in COATS:
+		x -= float(COATS[k]["w"])
+		if x <= 0.0:
+			return k
+	return "castanho"
+
+
+## Pelagem a partir de um número qualquer (posição, índice): não gasta o
+## sorteador de quem chama.
+static func coat_from_seed(seed: int) -> String:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed
+	return pick_coat(r)
+
+
+func set_coat(name: String) -> void:
+	if not COATS.has(name):
+		return
+	var d: Dictionary = COATS[name]
+	coat_name = name
+	# pequenas diferenças de tom entre cavalos da mesma pelagem
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(name + str(get_instance_id()))
+	var c: Color = d["coat"]
+	var k := r.randf_range(0.9, 1.1)
+	var warm := r.randf_range(-0.015, 0.015) * (0.0 if d.get("grey", false) else 1.0)
+	coat = Color(clampf(c.r * k + warm, 0.0, 1.0), c.g * k, clampf(c.b * k - warm, 0.0, 1.0))
+	mane_color = d["mane"]
+	bay_points = float(d.get("bay", 0.0))
+	dapple = float(d.get("dapple", 0.0))
+	roan = float(d.get("roan", 0.0))
+	dun = float(d.get("dun", 0.0))
+	pinto = float(d.get("pinto", 0.0))
+	if d.get("grey", false):
+		socks = Vector4.ZERO
+		blaze = 0.0
+	if pinto > 0.0:
+		blaze = 0.05
 
 var skeleton: Skeleton3D
 var tree: AnimationTree
@@ -104,7 +179,9 @@ func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	var mlum := mane_color.get_luminance()
 	# baio (crina e canelas pretas) quando a crina é bem mais escura que o pelo
 	var bay := lum - mlum > 0.12 and mlum < 0.15
-	var grey := lum > 0.55
+	if bay_points >= 0.0:
+		bay = bay_points > 0.5
+	var grey := lum > 0.55 and coat.s < 0.2
 	var mane := mane_color
 	if grey and mlum < 0.3:
 		mane = coat.darkened(0.25).lerp(Color(0.6, 0.6, 0.6), 0.4)
@@ -121,7 +198,9 @@ func _materials(rng: RandomNumberGenerator) -> Dictionary:
 		dapple = 0.6 if grey else 0.0
 	_coat_mat = _shader_mat("res://shaders/char/horse_coat.gdshader", {
 		"coat": coat, "points": mane_color.darkened(0.2) if bay else coat.darkened(0.55),
-		"points_amount": 1.0 if bay else 0.45, "socks": socks, "blaze": blaze, "dapple": dapple, "dust": 0.4})
+		"points_amount": 1.0 if bay else 0.45, "socks": socks, "blaze": blaze, "dapple": dapple, "dust": 0.4,
+		"roan": roan, "dun": dun, "pinto": pinto, "pinto_seed": rng.randf() * 40.0, "countershade": countershade,
+		"hair_tex": load("res://textures/horse_hair.png"), "hair_strength": 1.0})
 	m["coat"] = _coat_mat
 	m["hoof"] = MF.mat(Color(0.16, 0.13, 0.1) if socks == Vector4.ZERO else Color(0.3, 0.26, 0.2), 0.55)
 	var eye := StandardMaterial3D.new()

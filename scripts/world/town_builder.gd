@@ -388,6 +388,8 @@ func _street_lamp(p: Vector3) -> void:
 func _decor_horse(p: Vector3, rot: float, coat: Color) -> void:
 	var hm := HorseModel.new()
 	hm.coat = coat
+	# pelagem real sorteada pela posição (não mexe no sorteio da cidade)
+	hm.set_coat(HorseModel.coat_from_seed(hash(p.snapped(Vector3.ONE * 0.1))))
 	hm.saddle = rng.randf() < 0.65
 	hm.position = p
 	hm.rotation.y = rot

@@ -189,6 +189,17 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - **Vento natural**: ruído largo e grave com rajadas lentas que abrem o agudo da areia e do mato, sem o assobio artificial. Na ventania entra o zunido nas quinas das casas, mais baixo. As lufadas passam de um lado ao outro.
 - **Volume corrigido**: cada som tem seu nível e seu alcance próprios. Os sons pequenos (passos, cão do revólver, estojos) só são ouvidos de perto, e nada passa de 0 dB perto da câmera (antes subia até +3 dB). O canal principal tem compressor e limitador, então tiros perto, trovões e vários sons juntos não estouram. Vozes e vento ficaram mais baixos.
 
+**Pelagens reais e pelo detalhado nos cavalos**
+- **17 pelagens de verdade**, sorteadas com a frequência de um rebanho real (castanhos e alazões são os mais comuns):
+  - castanho, castanho escuro, alazão, alazão tostado, alazão de crina lavada e preto;
+  - tordilho rodado (cinza com a rede de rodelas escuras) e tordilho claro, quase branco;
+  - baio, palomino (dourado de crina e cauda claras), gateado e lobuno;
+  - rosilho e rosilho azulego (pelos brancos misturados na cor de base, sem chegar à cabeça);
+  - pampa castanho, pampa alazão e pampa preto (manchas brancas grandes de bordas firmes).
+- **Marcas naturais**: castanhos, baios e gateados têm crina, cauda e canelas pretas. Gateados e lobunos têm a **lista de mula** no lombo e listras nas pernas. A barriga é um pouco mais clara que o dorso. Meias brancas e estrela ou frente aberta aparecem em parte dos cavalos (os tordilhos não têm). Cada animal varia um pouco de brilho, então dois da mesma pelagem não são idênticos.
+- **Textura de pelo**: a pele usa uma textura de 16 mil fios curtos penteados no sentido do corpo (`textures/horse_hair.png`, gerada por `tools/gen_horse_hair.py`). Cada fio muda um pouco o tom, o relevo e o brilho, então o pelo reflete a luz em faixas e não parece plástico. De longe a textura se suaviza sozinha, sem cintilar.
+- **Cavalos da cidade com pelagens diferentes**: os cavalos amarrados nos palanques, os dos cavaleiros da estrada e as parelhas das carroças ganham pelagens variadas (os dois de uma parelha são da mesma cor). O mapa e as posições da cidade continuam iguais.
+
 ## Estrutura
 
 ```
@@ -224,6 +235,8 @@ scripts/
   ui/hud.gd            interface, mapa, menus e tela de título
 shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e pós-processamento
 shaders/char/          pele, olhos, cabelo, tecido, couro e pelagem de cavalo
+                       (horse_coat: castanho, tordilho rodado, rosilho, lista de mula, pampa)
+textures/horse_hair.png textura de pelo de cavalo (tom, relevo, fio e brilho)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
@@ -232,6 +245,7 @@ shaders/leaves.gdshader folhas e agulhas recortadas em cartões, com vento
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
 tools/gen_audio_real.py tiros, passos (terra e madeira), esporas e vento refeitos com filtros causais
+tools/gen_horse_hair.py gera a textura de pelo de cavalo (16 mil fios, emenda sem costura)
 tools/gen_voices.py    falas em inglês: síntese de voz offline (flite, festival, pico) + sox
 audio/voice/           as falas (.ogg) e lines.json (texto em inglês e tradução)
 ```
@@ -269,10 +283,11 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - Armas: `--gunact=cock|fire|reload|spent` e `--firedt=S` (o disparo acontece S segundos antes da captura).
 - `--look=N`, `--style=N`: visual e jeito de esperar parado.
 - `--state=idle|walk|aim|cower|sit`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
-- Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b`, `--mane=r,g,b`.
+- Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b` ou `--coat=nome` (por exemplo `--coat=gateado`), `--mane=r,g,b`.
 - `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.
 - `--cam=ângulo,altura,distância,alvo_y[,alvo_z]`, `--t=S --out=arquivo.png`: salva a imagem após S segundos.
 - Jogo: `--autowalk` faz o jogador andar para a frente; com `--report`, o relatório mostra quantos passos (e quantos em madeira) e tiros tocaram.
+- `--what=horses --coats=castanho,tordilho,pampa_preto`: vários cavalos parados lado a lado, um de cada pelagem (`--gap=2.6` muda o espaço, `--saddle=1` põe a sela). No cavalo único, `--coat=` também aceita o nome de uma pelagem.
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
@@ -337,3 +352,7 @@ A passada antes e depois da correção (ciclo da caminhada em oito quadros):
 O HUD com a bússola redonda (câmera virada para o oeste: o O fica no alto e o N à direita):
 
 ![HUD com bússola](docs/hud_bussola.jpg)
+
+As pelagens dos cavalos com a nova textura de pelo:
+
+![Pelagens](docs/pelagens.jpg)

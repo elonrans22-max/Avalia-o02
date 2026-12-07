@@ -21,6 +21,7 @@ static var route_len := PackedFloat32Array()
 var display_name := "Cavaleiro"
 var look := {}
 var coat := Color(0.4, 0.24, 0.12)
+var coat_name := ""
 var s := 0.0                 # posição ao longo da rota (m)
 var speed := 0.0
 var health := 45.0
@@ -110,6 +111,8 @@ func _ready() -> void:
 	horse = HorseModel.new()
 	horse.coat = coat
 	horse.mane_color = coat.darkened(0.6)
+	if coat_name != "":
+		horse.set_coat(coat_name)
 	horse.saddle = true
 	horse.idle_variation = randf()
 	add_child(horse)

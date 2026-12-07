@@ -132,7 +132,10 @@ func _ready() -> void:
 		h.harness = args.get("harness", "0") == "1"
 		if args.has("coat"):
 			var cc: PackedStringArray = str(args["coat"]).split(",")
-			h.coat = Color(float(cc[0]), float(cc[1]), float(cc[2]))
+			if cc.size() >= 3:
+				h.coat = Color(float(cc[0]), float(cc[1]), float(cc[2]))
+			else:
+				h.set_coat(cc[0])
 		if args.has("mane"):
 			var mc: PackedStringArray = str(args["mane"]).split(",")
 			h.mane_color = Color(float(mc[0]), float(mc[1]), float(mc[2]))
@@ -188,6 +191,19 @@ func _ready() -> void:
 			var f := float(k) / nq
 			m.tree.advance(f / cad)
 			m.position = Vector3(k * float(args.get("gap", "1.0")) + v * f / cad, 0, 0)
+	elif what == "horses":
+		# --what=horses --coats=castanho,alazao,... [--gap=2.6]: cavalos de
+		# lado, um ao lado do outro, para comparar as pelagens.
+		var names: PackedStringArray = str(args.get("coats", "castanho,alazao,preto,tordilho")).split(",")
+		var gap := float(args.get("gap", "2.6"))
+		for k in names.size():
+			var h := HorseModel.new()
+			h.saddle = args.get("saddle", "0") == "1"
+			h.set_coat(names[k])
+			h.rotation.y = PI / 2.0
+			h.position = Vector3(k * gap, 0, 0)
+			add_child(h)
+			models.append(h)
 	else:
 		_human(_looks()[int(args.get("look", "0"))])
 

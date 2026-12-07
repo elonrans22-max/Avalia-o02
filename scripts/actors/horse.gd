@@ -45,8 +45,7 @@ func _ready() -> void:
 	cs2.position = Vector3(0, 1.35, -0.1)
 	add_child(cs2)
 	model = HorseModel.new()
-	model.coat = Color(0.42, 0.24, 0.12)
-	model.mane_color = Color(0.08, 0.06, 0.05)
+	model.set_coat("castanho")
 	model.saddle = true
 	add_child(model)
 

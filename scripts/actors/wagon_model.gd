@@ -358,12 +358,14 @@ func _ready() -> void:
 		driver.set(k, driver_look[k])
 	_seat_node.add_child(driver)
 	driver.state = "sit"
-	# parelha
+	# parelha (os dois da mesma pelagem, como se usava)
+	var team_coat := HorseModel.coat_from_seed(randi())
 	for i in 2:
 		var h := HorseModel.new()
 		h.harness = true
 		h.coat = coats[i % coats.size()]
 		h.mane_color = h.coat.darkened(0.6)
+		h.set_coat(team_coat)
 		h.idle_variation = randf()
 		h.top_level = true
 		add_child(h)
