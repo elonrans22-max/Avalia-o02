@@ -21,12 +21,16 @@ const SITES := {
 	"cemetery": Vector2(-150, 60),
 	"lookout": Vector2(-380, -420),
 	"village": Vector2(-470, 35.5),     # vilarejo de Poço Fundo, na estrada oeste
+	"valley": Vector2(68, 515),         # cidade de Águas Claras, no vale ao sul, junto ao rio
 }
+## Direção da rua principal de Águas Claras (do norte, por onde chega a estrada, para o sul).
+const VALLEY_DIR := Vector2(-0.3, 0.954)
 
 var heights := PackedFloat32Array()
 var base_heights := PackedFloat32Array()
 var road_w := PackedFloat32Array()
 var wet_w := PackedFloat32Array()
+var lush_w := PackedFloat32Array()   # 1 = vale mais verde (capim alto, árvores) em volta de Águas Claras
 var keepout := PackedFloat32Array()   # grade grossa 8 m: 1 = não colocar mesas/obstáculos
 const KO_N := 201
 
@@ -86,6 +90,9 @@ func _define_paths() -> void:
 		PackedVector2Array([Vector2(-70, -170), Vector2(-200, -260), Vector2(-300, -350), Vector2(-380, -420)]),
 		# continuação da estrada oeste
 		PackedVector2Array([Vector2(-300, 10), Vector2(-500, 40), Vector2(-640, 20)]),
+		# para Águas Claras (sai da estrada da mina e desce o vale pela margem do rio)
+		PackedVector2Array([Vector2(175, 25.5), Vector2(168, 140), Vector2(150, 262), Vector2(130, 350),
+			Vector2(108, 410), Vector2(93, 435), Vector2(68, 515), Vector2(45, 588), Vector2(36, 620)]),
 	]
 	river = PackedVector2Array([
 		Vector2(260, -900), Vector2(250, -600), Vector2(300, -400), Vector2(270, -200),
@@ -173,7 +180,7 @@ func generate() -> void:
 	for x in range(-800, 801, 6):
 		_stamp_keepout(Vector2(x, RAIL_Z), 40.0)
 	for k in SITES:
-		_stamp_keepout(SITES[k], 260.0 if k == "town" else (150.0 if k == "village" else 110.0))
+		_stamp_keepout(SITES[k], 260.0 if k == "town" else (150.0 if k == "village" or k == "valley" else 110.0))
 
 	# 1) alturas base
 	heights.resize(N * N)
@@ -199,6 +206,8 @@ func generate() -> void:
 			var p: Vector2 = SITES[k]
 			if k == "village":
 				_flatten(p, 62.0, 130.0, _avg_height(p, 40.0))
+			elif k == "valley":
+				_flatten(p, 80.0, 150.0, _avg_height(p, 30.0))
 			else:
 				_flatten(p, 40.0, 95.0, _avg_height(p, 30.0))
 
@@ -236,8 +245,23 @@ func generate() -> void:
 	for q in [Vector2(0, 0), Vector2(-6, -9), Vector2(6, -10), Vector2(0, -14)]:
 		_flat_stamp(vc + q, vh, 7.0, 13.0, 0.85)
 
+	# rua principal de Águas Claras: larga, batida e reta
+	var vv: Vector2 = SITES["valley"]
+	var vy := get_height(vv.x, vv.y)
+	for i in range(-84, 76, 2):
+		_flat_stamp(vv + VALLEY_DIR * float(i), vy, 7.5, 11.0, 1.0)
+
 	# 5) rio (cânion)
 	_walk(river, 2.5, func(p): _river_stamp(p))
+
+	# vale verde: mais capim e árvores perto de Águas Claras e da beira do rio ali
+	lush_w.resize(N * N)
+	for iz in N:
+		for ix in N:
+			var p := Vector2(ORIGIN.x + ix * RES, ORIGIN.y + iz * RES)
+			var d := p.distance_to(vv)
+			var l := 1.0 - smoothstep(170.0, 360.0, d + n_grass.get_noise_2d(p.x * 1.7, p.y * 1.7) * 60.0)
+			lush_w[_idx(ix, iz)] = clampf(l, 0.0, 1.0)
 
 	_build_splat()
 	print("Terreno gerado em %d ms" % (Time.get_ticks_msec() - t0))
@@ -345,7 +369,7 @@ func _build_splat() -> void:
 			data[o] = int(road_w[k] * 255.0)
 			data[o + 1] = int(g * 255.0)
 			data[o + 2] = int(wet_w[k] * 255.0)
-			data[o + 3] = 255
+			data[o + 3] = int(lush_w[k] * 255.0) if lush_w.size() == N * N else 0
 	splat_image = Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, data)
 
 
@@ -388,6 +412,12 @@ func wetness(x: float, z: float) -> float:
 	return wet_w[_idx(ix, iz)]
 
 
+func lushness(x: float, z: float) -> float:
+	var ix := clampi(int(round((x - ORIGIN.x) / RES)), 0, N - 1)
+	var iz := clampi(int(round((z - ORIGIN.y) / RES)), 0, N - 1)
+	return lush_w[_idx(ix, iz)]
+
+
 func is_keepout(x: float, z: float) -> float:
 	return _ko_sample(x, z)
 
@@ -412,6 +442,8 @@ func build_meshes() -> void:
 	terrain_mat.set_shader_parameter("detail_normal", MF.normal_tex())
 	terrain_mat.set_shader_parameter("world_origin", ORIGIN)
 	terrain_mat.set_shader_parameter("world_size", SIZE)
+	terrain_mat.set_shader_parameter("street_center", SITES["valley"])
+	terrain_mat.set_shader_parameter("street_dir", VALLEY_DIR)
 
 	var chunks := (N - 1) / CHUNK
 	for cz in chunks:

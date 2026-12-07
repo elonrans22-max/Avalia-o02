@@ -161,6 +161,22 @@ func _debug_args() -> void:
 				(get_node("Dialogues") as Dialogues)._start(civ[0], civ[1])
 		elif a.begins_with("--train="):
 			train.start_at(float(a.substr(8)))
+		elif a.begins_with("--camxf="):
+			# câmera fixa para fotos: --camxf=x,y,z,alvo_x,alvo_y,alvo_z
+			var cv := a.substr(8).split(",")
+			var cam := Camera3D.new()
+			cam.far = 3000.0
+			cam.fov = 60.0
+			add_child(cam)
+			var from := Vector3(float(cv[0]), float(cv[1]), float(cv[2]))
+			var to := Vector3(float(cv[3]), float(cv[4]), float(cv[5]))
+			cam.look_at_from_position(from, to)
+			var keep := func(): cam.make_current()
+			var tk := Timer.new()
+			tk.wait_time = 0.2
+			tk.autostart = true
+			add_child(tk)
+			tk.timeout.connect(keep)
 		elif a.begins_with("--quality="):
 			Game.set_quality(int(a.substr(10)))
 		elif a.begins_with("--shot="):
@@ -340,6 +356,25 @@ func _spawn_town_people() -> void:
 			var vp: Vector3 = vw[rng.randi() % vw.size()]
 			var n := spawn_npc("civilian", vp, look, nm)
 			n.waypoints = vw
+			n._wait = rng.randf_range(0.0, 8.0)
+	# moradores de Águas Claras
+	var aw: Array[Vector3] = town.valley_waypoints
+	if not aw.is_empty():
+		var amen := ["Seu Aurélio", "Tonico", "Morador", "Vaqueiro", "Seu Firmino", "Morador"]
+		var awomen := ["Dona Zefa", "Dona Lúcia", "Moradora"]
+		for i in 12:
+			var look := _random_look()
+			var fem := i % 3 == 2
+			if fem:
+				look["dress"] = true
+				look["pants"] = dress_cols[rng.randi() % dress_cols.size()]
+				look["hat_style"] = 4
+				look["beard"] = false
+				look["coat_style"] = 0
+			var nm: String = awomen[floori(i / 3.0) % awomen.size()] if fem else amen[i % amen.size()]
+			var ap: Vector3 = aw[rng.randi() % aw.size()]
+			var n := spawn_npc("civilian", ap, look, nm)
+			n.waypoints = aw
 			n._wait = rng.randf_range(0.0, 8.0)
 	# trabalhadores do rancho
 	for i in 3:

@@ -52,6 +52,9 @@ func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> boo
 	var vc: Vector2 = Terrain.SITES["village"]
 	if Vector2(x, z).distance_to(vc) < 66.0:
 		return false
+	var vv: Vector2 = Terrain.SITES["valley"]
+	if Vector2(x, z).distance_to(vv) < 100.0:
+		return false
 	return true
 
 
@@ -160,7 +163,7 @@ func _scatter() -> void:
 				for i in 3:
 					var x := ox + rng.randf() * TILE
 					var z := oz + rng.randf() * TILE
-					if not _ok_spot(x, z, 0.25) or terrain.wetness(x, z) > 0.1:
+					if not _ok_spot(x, z, 0.25) or terrain.wetness(x, z) > 0.1 or terrain.lushness(x, z) > 0.3:
 						continue
 					var s := rng.randf_range(0.8, 1.25)
 					var y := terrain.get_height(x, z) - 0.2
@@ -228,7 +231,7 @@ func _trees() -> void:
 	for i in 140:
 		var x := rng.randf_range(-760, 760)
 		var z := rng.randf_range(-760, 760)
-		if not _ok_spot(x, z, 0.3):
+		if not _ok_spot(x, z, 0.3) or terrain.lushness(x, z) > 0.5:
 			continue
 		var y := terrain.get_height(x, z)
 		var mi := MF.add_mesh(self, MF.dead_tree_mesh(rng.randi() % 5), Vector3(x, y - 0.1, z), null, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * rng.randf_range(0.7, 1.3))

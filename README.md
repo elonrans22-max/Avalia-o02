@@ -53,6 +53,28 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - curral com cavalos, moinho e carroça parada;
   - oito aldeões com rotina própria.
 - As paredes usam um shader de reboco de barro com caiação que descasca, tijolos de adobe onde o reboco caiu, rachaduras, barra de terra junto ao chão e escorridos.
+- **Águas Claras**, cidade nova num vale verde ao sul, junto ao rio, com as montanhas ao fundo. Uma estrada sai da estrada da mina (há uma placa no entroncamento) e desce o vale pela margem do rio. Pedra Seca e Poço Fundo continuam iguais. Tem:
+  - uma rua reta e larga de terra batida, com sulcos de roda nas duas mãos e trilha dos cavalos;
+  - quatorze prédios de madeira dos dois lados: hotel, saloon, armazém, banco, mercantil, xerife, correio, barbearia, alfaiate, padaria, restaurante, pensão, selaria e ferraria;
+  - sobrados de dois andares com varanda embaixo e sacada com balaústres em cima, coberta por um telhado próprio;
+  - telhados de telhas de madeira, de duas águas de lado ou com a empena para a rua, e fachadas falsas com cornija sobre cachorros e placa pintada;
+  - janelas de guilhotina com quatro vidraças por folha, guarnição, cimalha e peitoril (algumas com venezianas ou grades), portas almofadadas com bandeira de vidro e vitrines com rodapé almofadado nas lojas;
+  - um estábulo vermelho com portões em X, palheiro e polia, duas casas com varanda e cerca de ripas, chaminés de tijolo e de ferro;
+  - postes de telégrafo com cruzeta, mãos-francesas, quatro isoladores de vidro e fios em catenária ao longo da rua e da estrada até o entroncamento;
+  - um catavento num cercado de tábuas altas com fardos de feno e outro na entrada;
+  - carroças paradas: uma parelha atrelada com o cocheiro no banco, um carroção de carga com sacos e caixotes e outro de toldo, os dois soltos e com a lança no chão;
+  - cavalos amarrados, cochos, barris, caixotes, bancos e lampiões, e doze moradores com rotina própria.
+- As tábuas de Águas Claras usam um shader próprio (`siding`) que tem quatro modos:
+  - **paredes:** tábuas sobrepostas com sombra sob o lábio, juntas de topo desencontradas, pregos com escorrido de ferrugem e nós;
+  - **tábua e mata-junta** para o estábulo e as cercas;
+  - **assoalho** gasto no meio, com frestas e pregos;
+  - **telhas de madeira** em fiadas desencontradas, com frestas, telhas empenadas ou faltando, limo e líquen.
+
+  Por cima vem o envelhecimento: madeira cinza-prateada pelo sol, escorridos de chuva, respingo de terra junto ao chão e tinta que descasca em tiras ao longo do veio.
+- O vale é mais verde. O terreno ganhou um canal de "vale verde": terra clara, capim dourado com manchas verdes e encostas de rocha acinzentada com mato. Há capim alto dourado e verde balançando ao vento.
+- As árvores do vale são geradas por código:
+  - **choupos e carvalhos:** tronco e galhos em tubos contínuos que se abrem e cedem ao peso, e copas de cartões de folhas. Cada cartão desenha folhas recortadas com nervura, cabinho e cor variada, com luz atravessando por trás e normais infladas para a copa sombrear como um volume;
+  - **pinheiros** nas encostas, com galhos em andares e raminhos de agulhas.
 - **Carroças** vão e voltam entre a ponta leste de Pedra Seca e Poço Fundo, pela mão direita. Andam a passo dentro dos povoados e a trote na estrada, e fazem uma volta larga nas pontas.
   - Construção: leito de tábuas pintadas com fueiros e ferragens, banco com encosto e estribo, freio de alavanca com sapatas, barril d'água e lampião.
   - Rodas raiadas com aro de ferro, as dianteiras menores. Elas giram conforme a velocidade, e o jogo dianteiro esterça na direção da parelha.
@@ -126,6 +148,8 @@ scripts/
                        animal.gd e os modelos procedurais
   systems/intro_cinematic.gd  cinemática de abertura (planos, letreiro, descida do cavalo)
   world/village.gd     vilarejo de Poço Fundo (capela, poço, cantina, casas de adobe)
+  world/valley_town.gd cidade de Águas Claras (sobrados, telégrafo, cercas, carroças, vegetação)
+  world/tree_gen.gd    árvores procedurais (choupo, carvalho, pinheiro)
   actors/weapons/      gun_model.gd: revólver e rifle com peças móveis e estojos
   actors/rig/          esqueleto e animações (rig.gd, human_rig.gd, horse_rig.gd),
                        malhas com pesos de pele (skin_mesh.gd, human_mesh.gd,
@@ -137,6 +161,8 @@ shaders/char/          pele, olhos, cabelo, tecido, couro e pelagem de cavalo
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
+shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águas Claras)
+shaders/leaves.gdshader folhas e agulhas recortadas em cartões, com vento
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
 ```
@@ -153,7 +179,8 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--intro`: com `--autostart`, começa pela cinemática de abertura. `--intro-log` imprime o plano e a posição do cavalo a cada segundo.
 - `--time=H`: define a hora do dia.
 - `--stage=N`: pula para a etapa N da história.
-- `--at=x,z[,yaw[,pitch]]`: posiciona o jogador.
+- `--at=x,z[,yaw[,pitch]]`: posiciona o jogador (Águas Claras fica em `--at=91,449,162`, na entrada norte, olhando a rua).
+- `--camxf=x,y,z,ax,ay,az`: câmera fixa no ponto x,y,z olhando para ax,ay,az (para fotos).
 - `--mount`: já começa montado.
 - `--aim`: força a mira.
 - `--shot=arquivo.png --quit=S`: salva uma captura de tela após S segundos e fecha o jogo.
@@ -201,6 +228,10 @@ Carroças: de toldo e de leito aberto, com a parelha no arreio de tração e o c
 O vilarejo de Poço Fundo, com o poço e a capela:
 
 ![Vilarejo](docs/vilarejo.jpg)
+
+Águas Claras: vista do alto, a rua olhando para as montanhas, a rua olhando para o norte e o vale com capim alto e árvores:
+
+![Águas Claras](docs/aguas_claras.jpg)
 
 Revólver e rifle (no alto, os dois de lado; embaixo, o revólver de perto pelos dois lados, com o cão armado, e o rifle com a alavanca abrindo depois do tiro):
 
