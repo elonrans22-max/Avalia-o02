@@ -168,6 +168,26 @@ func _ready() -> void:
 			elif a == HumanRig.Act.LIE:
 				m.position.y = 0.5
 				MF.add_box(self, Vector3(0.9, 0.5, 2.0), m.position + Vector3(0, -0.25, 0.3), wood)
+	elif what == "walkstrip":
+		# --what=walkstrip [--speed=V --n=N --look=L]: N quadros de um ciclo de
+		# passada lado a lado, vistos de lado; cada um avançado pela distância
+		# percorrida, então o pé de apoio deve ficar parado no mesmo lugar.
+		var v := float(args.get("speed", "1.5"))
+		var nq := int(args.get("n", "8"))
+		var cad := HumanRig.cadence(v)
+		for k in nq:
+			var m := _human(_looks()[int(args.get("look", "0"))])
+			m.set_meta("strip", true)
+			m.rotation.y = -PI / 2.0
+			m.state = "walk"
+			m.move_speed = v
+			m.set_process(false)
+			for i in 30:
+				m.call("_update_params", 0.05)
+				m.tree.advance(0.05)
+			var f := float(k) / nq
+			m.tree.advance(f / cad)
+			m.position = Vector3(k * float(args.get("gap", "1.0")) + v * f / cad, 0, 0)
 	else:
 		_human(_looks()[int(args.get("look", "0"))])
 
@@ -239,6 +259,8 @@ func _process(delta: float) -> void:
 	for m in models:
 		if m is HumanoidModel:
 			var h := m as HumanoidModel
+			if h.has_meta("strip"):
+				continue
 			if h.has_meta("rider_of"):
 				var horse: Node3D = h.get_meta("rider_of")
 				var sp: Transform3D = (horse as HorseModel).saddle_point.global_transform
@@ -277,7 +299,10 @@ func _process(delta: float) -> void:
 		var tx := float(args.get("turn", "0"))
 		wagon.pose(Vector3(0, 0, 2.0), Vector3(0, 0, 2.0 - WagonModel.WB), Vector3(tx, 0, 2.0 - WagonModel.WB - 2.35), Vector3(tx * 0.3, 0, -1).normalized(), float(args.get("speed", "0")), delta)
 	_gun_actions()
-	var tgt := Vector3(0, cam_ty, cam_tz)
+	var tgt := Vector3(float(args.get("tx", "0")), cam_ty, cam_tz)
+	if args.has("ortho"):
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = float(args["ortho"])
 	if args.has("follow") and models.size() > 0:
 		tgt += models[0].global_position * Vector3(1, 0, 1)
 	cam.position = tgt + Vector3(sin(cam_yaw) * cam_d, cam_h - cam_ty, -cos(cam_yaw) * cam_d)

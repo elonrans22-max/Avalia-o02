@@ -7,7 +7,7 @@ extends CharacterBody3D
 const WALK := 1.9
 const JOG := 4.3
 const SPRINT := 7.2
-const AIM_SPEED := 2.4
+const AIM_SPEED := 2.2
 const JUMP := 7.0
 
 var weapons := {
@@ -231,7 +231,10 @@ func _physics_process(delta: float) -> void:
 	pitch -= back
 	_recoil_back -= back
 	_update_camera(delta)
-	_find_interact()
+	_interact_t -= delta
+	if _interact_t <= 0.0:
+		_interact_t = 0.1
+		_find_interact()
 
 
 ## Mantém a arma da mão em dia com o jogo: cão armado ao mirar, recarga
@@ -279,9 +282,17 @@ func _walk(delta: float) -> void:
 	if in_water:
 		speed *= 0.55
 	var target := dir * speed
-	var accel := 14.0 if is_on_floor() else 3.0
-	velocity.x = move_toward(velocity.x, target.x, accel * delta * speed)
-	velocity.z = move_toward(velocity.z, target.z, accel * delta * speed)
+	# aceleração em m/s²: arranca e freia de forma natural, sem trancos
+	var cur := Vector2(velocity.x, velocity.z)
+	var tv := Vector2(target.x, target.z)
+	var accel := 3.0 * speed
+	if is_on_floor():
+		accel = 10.0 if tv.length() >= cur.length() else 13.0
+		if sprinting:
+			accel = 8.0
+	cur = cur.move_toward(tv, accel * delta)
+	velocity.x = cur.x
+	velocity.z = cur.y
 	if not is_on_floor():
 		velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity", 20.0) * delta
 		_land_vel = velocity.y
@@ -697,6 +708,9 @@ func _dismount_tick(delta: float) -> void:
 	velocity = Vector3.ZERO
 
 
+var _interact_t := 0.0
+
+
 func _find_interact() -> void:
 	var best: Node = null
 	var best_d := 3.2
@@ -705,10 +719,12 @@ func _find_interact() -> void:
 	for n in get_tree().get_nodes_in_group("interactable"):
 		if not n is Node3D or not n.has_method("get_interact_text"):
 			continue
+		var d := (n as Node3D).global_position.distance_to(global_position)
+		if d >= best_d:
+			continue
 		var t: String = n.call("get_interact_text", self)
 		if t == "":
 			continue
-		var d := (n as Node3D).global_position.distance_to(global_position)
 		if d < best_d:
 			best_d = d
 			best = n

@@ -43,6 +43,9 @@ var gun_rifle: GunModel
 
 var state := "idle"
 var move_speed := 0.0
+var _phase := randi() % 30
+const _GS_MIN := 0.85
+const _GS_MAX := 7.4
 var aim_pitch := 0.0
 var holding := 0       # 0 nada, 1 revólver, 2 rifle
 var recoil := 0.0
@@ -176,6 +179,9 @@ func _add_mesh(mesh: ArrayMesh, mats: Dictionary) -> MeshInstance3D:
 	mi.mesh = mesh
 	skeleton.add_child(mi)
 	mi.skeleton = NodePath("..")
+	# a partir daqui a pessoa é só um pontinho: não desenha (nem a sombra)
+	mi.visibility_range_end = 320.0
+	mi.visibility_range_end_margin = 20.0
 	for i in mesh.get_surface_count():
 		var n := mesh.surface_get_name(i)
 		if mats.has(n):
@@ -270,7 +276,10 @@ func _build_tree() -> void:
 	var bt := AnimationNodeBlendTree.new()
 	var gs := HumanRig.gait_speeds()
 	bt.add_node("idle", _bs([["idle_0", 0.0], ["idle_1", 1.0], ["idle_2", 2.0], ["idle_3", 3.0]], true))
-	bt.add_node("loco", _bs([["walk", gs[0]], ["jog", gs[1]], ["run", gs[2]], ["sprint", gs[3]]], false, true))
+	var loco_pts: Array = []
+	for i in gs.size():
+		loco_pts.append([HumanRig.GAIT_ORDER[i], gs[i]])
+	bt.add_node("loco", _bs(loco_pts, false, true))
 	bt.add_node("ts", AnimationNodeTimeScale.new())
 	bt.add_node("move", AnimationNodeBlend2.new())
 	bt.add_node("air_a", _anim("air"))
@@ -423,9 +432,14 @@ func _process(delta: float) -> void:
 	var every := 1
 	var cam := get_viewport().get_camera_3d()
 	if cam:
-		var d := cam.global_position.distance_to(global_position)
-		every = 1 if d < 22.0 else (2 if d < 45.0 else (4 if d < 90.0 else 8))
-	if _frame % every != 0:
+		# perto: todo quadro (movimento liso); longe: menos vezes. Atrás da
+		# câmera quase não precisa animar.
+		var rel := global_position - cam.global_position
+		var d2 := rel.length_squared()
+		every = 1 if d2 < 900.0 else (2 if d2 < 3600.0 else (3 if d2 < 12100.0 else (5 if d2 < 40000.0 else 10)))
+		if d2 > 64.0 and rel.dot(-cam.global_transform.basis.z) < -4.0:
+			every = maxi(every * 2, 6)
+	if (_frame + _phase) % every != 0:
 		return
 	var dt := minf(_acc, 0.25)
 	_acc = 0.0
@@ -459,7 +473,7 @@ func _update_params(dt: float) -> void:
 	var aiming := state == "aim" or state == "draw"
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
-	tree.set("parameters/loco/blend_position", clampf(spd, 1.5, 7.4))
+	tree.set("parameters/loco/blend_position", clampf(spd, _GS_MIN, _GS_MAX))
 	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)))
 	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
 	_blend("riding", 1.0 if riding and not acting else 0.0, 6.0, dt)

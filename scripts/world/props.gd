@@ -388,6 +388,11 @@ func apply_quality(q: int) -> void:
 	_dust_q = [0.0, 0.6, 1.0, 1.0][q]
 
 
+var _spinners: Array[Node] = []
+var _flicker: Array[Node] = []
+var _group_t := 0.0
+
+
 func _physics_process(delta: float) -> void:
 	_wind_time += delta
 	# vento de fundo que muda devagar, mais rajadas curtas de vez em quando
@@ -427,9 +432,17 @@ func _physics_process(delta: float) -> void:
 		for dd in devils:
 			dd.push(rb)
 	# girar moinhos e piscar fogueiras
-	for s in get_tree().get_nodes_in_group("spinners"):
-		s.rotation.z += delta * float(s.get_meta("spin", 1.0)) * gust
-	for f in get_tree().get_nodes_in_group("flicker"):
+	if _group_t <= 0.0:
+		_group_t = 5.0
+		_spinners = get_tree().get_nodes_in_group("spinners")
+		_flicker = get_tree().get_nodes_in_group("flicker")
+	_group_t -= delta
+	for s in _spinners:
+		if is_instance_valid(s):
+			s.rotation.z += delta * float(s.get_meta("spin", 1.0)) * gust
+	for f in _flicker:
+		if not is_instance_valid(f):
+			continue
 		f.light_energy = 2.6 + sin(_wind_time * 17.0 + f.get_instance_id()) * 0.4 + randf() * 0.4
 
 

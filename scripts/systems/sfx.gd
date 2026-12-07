@@ -27,6 +27,8 @@ var music_target_db := -8.0
 var _music_name := ""
 var _reverb: AudioEffectReverb
 var indoor := 0.0            # 0 na rua, 1 dentro de um prédio (reverberação)
+var _inside := 0.0
+var _inside_t := 0.0
 
 
 func _ready() -> void:
@@ -212,10 +214,13 @@ func _process(delta: float) -> void:
 			play_3d("wind_gust", (Game.player as Node3D).global_position + side, -8.0 + g * 6.0, 0.15, 120.0)
 	music.pitch_scale = clampf(Engine.time_scale * 0.5 + 0.5, 0.5, 1.0)
 	# dentro de casa: eco da sala e o vento lá fora fica abafado
-	var inside := 0.0
-	if Game.player and TownLife.inst and TownLife.place_at((Game.player as Node3D).global_position) != null:
-		inside = 1.0
-	indoor = move_toward(indoor, inside, rd * 2.0)
+	_inside_t -= rd
+	if _inside_t <= 0.0:
+		_inside_t = 0.25
+		_inside = 0.0
+		if Game.player and TownLife.inst and TownLife.place_at((Game.player as Node3D).global_position) != null:
+			_inside = 1.0
+	indoor = move_toward(indoor, _inside, rd * 2.0)
 	_reverb.wet = 0.16 * indoor
 	if wind.playing:
 		wind.volume_db -= 10.0 * indoor

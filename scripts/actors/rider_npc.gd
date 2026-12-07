@@ -201,7 +201,21 @@ func _target_speed() -> float:
 	return v
 
 
+var _blk_t := 0.0
+var _blk := 99.0
+
+
+## Resultado de _scan_blocked guardado por um instante (não precisa
+## varrer todo mundo a cada quadro).
 func _blocked(dir: Vector3) -> float:
+	_blk_t -= get_physics_process_delta_time()
+	if _blk_t <= 0.0:
+		_blk_t = 0.12
+		_blk = _scan_blocked(dir)
+	return _blk
+
+
+func _scan_blocked(dir: Vector3) -> float:
 	## Velocidade máxima por causa de alguém na frente.
 	var limit := 99.0
 	var me := global_position

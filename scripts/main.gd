@@ -89,6 +89,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	life.settle()
+	_tune_lights()
 	for i in 26:
 		_spawn_random_animal(true)
 
@@ -834,3 +835,17 @@ func start_game(intro := false) -> void:
 	Sfx.stop_music()
 	missions.start()
 	Game.subtitle.emit("Elias Ventura", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
+
+
+## Desempenho: luzes pontuais somem suavemente com a distância (a GPU deixa
+## de calcular as que estão longe) e as sombras delas acabam antes.
+func _tune_lights() -> void:
+	for n in find_children("*", "OmniLight3D", true, false):
+		var l := n as OmniLight3D
+		if l.distance_fade_enabled:
+			continue
+		var inside := l.is_in_group("interior_lights")
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 55.0 if inside else maxf(70.0, l.omni_range * 7.0)
+		l.distance_fade_length = 15.0 if inside else 25.0
+		l.distance_fade_shadow = 30.0

@@ -15,7 +15,9 @@ const ARMS := ["clav_l", "upperarm_l", "forearm_l", "hand_l", "fingers_l", "fing
 # Ciclos de locomoção: velocidade de referência (m/s), período da passada (s),
 # fração de apoio, etc.
 const GAITS := {
+	"stroll": {"v": 0.85, "T": 1.24, "D": 0.66, "bob": 0.01, "run": false, "lift": 0.075, "arm": 0.17, "elbow": 0.24, "lean": 0.025, "yaw": 0.06, "list": 0.045, "sway": 0.022, "width": 0.11, "fist": 0.3, "hs": 0.2, "to": 0.42, "kick": 0.0},
 	"walk": {"v": 1.5, "T": 1.06, "D": 0.62, "bob": 0.018, "run": false, "lift": 0.09, "arm": 0.32, "elbow": 0.28, "lean": 0.05, "yaw": 0.09, "list": 0.05, "sway": 0.018, "width": 0.105, "fist": 0.35, "hs": 0.24, "to": 0.55, "kick": 0.0},
+	"brisk": {"v": 2.2, "T": 0.86, "D": 0.6, "bob": 0.022, "run": false, "lift": 0.1, "arm": 0.42, "elbow": 0.42, "lean": 0.08, "yaw": 0.1, "list": 0.05, "sway": 0.014, "width": 0.1, "fist": 0.45, "hs": 0.26, "to": 0.62, "kick": 0.0},
 	"jog": {"v": 3.6, "T": 0.76, "D": 0.4, "bob": 0.03, "run": true, "lift": 0.2, "arm": 0.45, "elbow": 1.25, "lean": 0.16, "yaw": 0.12, "list": 0.06, "sway": 0.012, "width": 0.08, "fist": 1.1, "hs": 0.12, "to": 0.75, "kick": 0.12},
 	"run": {"v": 5.6, "T": 0.68, "D": 0.33, "bob": 0.04, "run": true, "lift": 0.32, "arm": 0.62, "elbow": 1.45, "lean": 0.26, "yaw": 0.14, "list": 0.06, "sway": 0.01, "width": 0.07, "fist": 1.3, "hs": 0.08, "to": 0.85, "kick": 0.22},
 	"sprint": {"v": 7.4, "T": 0.62, "D": 0.29, "bob": 0.045, "run": true, "lift": 0.42, "arm": 0.8, "elbow": 1.55, "lean": 0.34, "yaw": 0.15, "list": 0.06, "sway": 0.008, "width": 0.065, "fist": 1.4, "hs": 0.06, "to": 0.9, "kick": 0.3},
@@ -115,7 +117,7 @@ static func _stance(gp: Dictionary, q: float, z_contact: float) -> Array:
 	var hs: float = gp["hs"]
 	var to: float = gp["to"]
 	var flat_z := z_contact + v * T * D * q
-	var heel_off := 0.42 if not gp["run"] else 0.3
+	var heel_off := 0.56 if not gp["run"] else 0.3
 	var phi := hs * (1.0 - smoothstep(0.0, 0.16, q)) - to * pow(smoothstep(heel_off, 1.0, q), 1.4)
 	var heel := Vector3(0, -0.095, 0.06)
 	var ball := Vector3(0, -0.075, -0.13)
@@ -158,27 +160,41 @@ static func _loco_pose(gp: Dictionary, ph: float) -> Rig.Pose:
 		var lp := fposmod(ph - float(leg[2]), 1.0)
 		var ankle: Vector3
 		var phi: float
+		var toe := 0.0
 		var stance := lp < D
 		if stance:
 			var st := _stance(gp, lp / D, z_contact)
 			ankle = st[0]
 			phi = st[1]
+			toe = clampf(-phi, 0.0, 0.7)
 		else:
 			var s := (lp - D) / (1.0 - D)
 			var a0: Array = _stance(gp, 1.0, z_contact)
 			var a1: Array = _stance(gp, 0.0, z_contact)
 			var p0: Vector3 = a0[0]
 			var p1: Vector3 = a1[0]
-			var e := s * s * (3.0 - 2.0 * s)
-			ankle = p0.lerp(p1, e)
+			# Hermite com a mesma velocidade do pé apoiado no início e no fim do
+			# balanço: o pé não "dispara" ao sair do chão nem freia ao tocar.
+			var m := v * T * (1.0 - D)
+			var s2 := s * s
+			var s3 := s2 * s
+			ankle = p0 * (2.0 * s3 - 3.0 * s2 + 1.0) + p1 * (3.0 * s2 - 2.0 * s3)
+			ankle.z += m * ((s3 - 2.0 * s2 + s) + (s3 - s2))
 			var lift: float = gp["lift"]
-			ankle.y += lift * pow(sin(PI * pow(s, 0.8)), 1.3)
-			ankle.z += float(gp["kick"]) * pow(sin(PI * s), 2.0) * (1.0 - s) * 1.6
 			var phi0: float = a0[1]
 			var phi1: float = a1[1]
-			phi = lerpf(phi0, phi1, smoothstep(0.0, 0.85, s)) - 0.25 * sin(PI * s) * (1.0 if run else 0.3)
+			if run:
+				ankle.y += lift * pow(sin(PI * pow(s, 0.8)), 1.3)
+				ankle.z += float(gp["kick"]) * pow(sin(PI * s), 2.0) * (1.0 - s) * 1.6
+				phi = lerpf(phi0, phi1, smoothstep(0.0, 0.85, s)) - 0.25 * sin(PI * s)
+			else:
+				# o calcanhar sobe cedo (joelho dobrando), passa baixo no meio
+				# e desce suave até o toque do calcanhar
+				ankle.y += lift * pow(sin(PI * pow(s, 0.62)), 1.5)
+				phi = phi0 * (1.0 - smoothstep(0.0, 0.5, s)) + phi1 * smoothstep(0.45, 0.95, s)
+			toe = lerpf(lerpf(clampf(-phi0, 0.0, 0.7), -0.08, smoothstep(0.0, 0.3, s)), 0.0, smoothstep(0.7, 1.0, s))
 		ankle.x = x * float(gp["width"])
-		feet.append([ankle, phi, stance])
+		feet.append([ankle, phi, stance, toe])
 	# altura máxima do quadril para que as pernas de apoio alcancem o chão
 	var leg_len := r.local[r.b("shin_l")].length() + r.local[r.b("foot_l")].length()
 	var y := y_des
@@ -201,7 +217,7 @@ static func _loco_pose(gp: Dictionary, ph: float) -> Rig.Pose:
 		var foot := Basis(Vector3.UP, toe_out) * Basis(Vector3.RIGHT, phi)
 		var knee_pole := Basis(Vector3.UP, yaw * 0.5 + toe_out) * Vector3(0, 0, -1)
 		_leg_to(r, p, g, s, a, foot, knee_pole)
-		p.rot[r.b("toe" + s)] = Rig.E(clampf(-phi, 0.0, 0.7) if feet[i][2] else -0.1)
+		p.rot[r.b("toe" + s)] = Rig.E(float(feet[i][3]))
 	r.refresh(p, g)
 	# ---- tronco
 	var chest_yaw := float(gp["yaw"]) * 0.9 * cos(w)
@@ -992,22 +1008,27 @@ static func library() -> AnimationLibrary:
 	return lib
 
 
+const GAIT_ORDER := ["stroll", "walk", "brisk", "jog", "run", "sprint"]
+
+
 static func gait_speeds() -> PackedFloat32Array:
-	return PackedFloat32Array([GAITS["walk"]["v"], GAITS["jog"]["v"], GAITS["run"]["v"], GAITS["sprint"]["v"]])
+	var out := PackedFloat32Array()
+	for n: String in GAIT_ORDER:
+		out.append(float(GAITS[n]["v"]))
+	return out
 
 
 ## Ciclos por segundo para uma velocidade (m/s).
 static func cadence(speed: float) -> float:
-	var names := ["walk", "jog", "run", "sprint"]
 	var vs := gait_speeds()
 	if speed <= vs[0]:
-		var f0 := 1.0 / float(GAITS["walk"]["T"])
-		return f0 * lerpf(0.55, 1.0, clampf(speed / vs[0], 0.0, 1.0))
-	for i in 3:
+		var f0 := 1.0 / float(GAITS[GAIT_ORDER[0]]["T"])
+		return f0 * lerpf(0.6, 1.0, clampf(speed / vs[0], 0.0, 1.0))
+	for i in vs.size() - 1:
 		if speed <= vs[i + 1]:
 			var t := (speed - vs[i]) / (vs[i + 1] - vs[i])
-			var a: Dictionary = GAITS[names[i]]
-			var b2: Dictionary = GAITS[names[i + 1]]
+			var a: Dictionary = GAITS[GAIT_ORDER[i]]
+			var b2: Dictionary = GAITS[GAIT_ORDER[i + 1]]
 			# interpola o comprimento da passada, não a frequência
 			var la: float = float(a["v"]) * float(a["T"])
 			var lb: float = float(b2["v"]) * float(b2["T"])

@@ -169,6 +169,18 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - **Praça da Concórdia**, no fim da rua: coreto octogonal com guarda-corpo rendado, telhado vermelho e lanterna, calçamento de pedra, bancos onde os moradores sentam para conversar, canteiros floridos, árvores, bebedouro e postes de luz.
 - **Plantações no Rancho Monteiro**: milharal e trigal em fileiras sobre a terra arada, cercados, com espantalho. Os vaqueiros cuidam das plantações.
 
+**Caminhada natural e jogo mais leve**
+- **Passada nova**: a perna que sai do chão dobra o joelho e levanta o calcanhar logo atrás, passa baixa por baixo do corpo e estica antes do calcanhar tocar o chão. O pé sai e chega na mesma velocidade do apoio, então não "dispara" nem freia de repente, e os dedos dobram e voltam de forma contínua.
+- **Seis andaduras** que se misturam conforme a velocidade: passeio (0,85 m/s), caminhada (1,5), passo apressado (2,2), trote (3,6), corrida (5,6) e disparada (7,4). Andar devagar encurta a passada em vez de deslizar os pés; o andar do jogador (tecla de andar) e o andar mirando usam só passadas de caminhada, sem misturar com corrida.
+- **Moradores andam com suavidade**: aceleram ao sair e freiam antes de parar, arredondam as esquinas da rota, diminuem o passo enquanto viram o corpo e cada um tem o seu ritmo, um pouco mais rápido ou mais lento. O jogador também acelera e freia de forma natural.
+- **Otimizações**:
+  - as animações rodam a cada quadro perto da câmera e menos vezes longe ou atrás dela, com os personagens espalhados entre quadros diferentes;
+  - pessoas muito distantes deixam de ser desenhadas;
+  - moradores parados não rodam a física de colisão;
+  - lampiões e luzes de interior somem suavemente com a distância, e as sombras deles acabam antes;
+  - a busca por objetos interativos, a checagem de portas, a verificação de quem está na frente de cavaleiros e carroças e a do eco de sala rodam poucas vezes por segundo, não mais a cada quadro;
+  - listas de cataventos e chamas ficam guardadas em vez de serem procuradas a cada quadro.
+
 ## Estrutura
 
 ```
@@ -251,6 +263,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b`, `--mane=r,g,b`.
 - `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.
 - `--cam=ângulo,altura,distância,alvo_y[,alvo_z]`, `--t=S --out=arquivo.png`: salva a imagem após S segundos.
+- `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
 
@@ -306,3 +319,7 @@ Clima: tempestade com chuva e céu chumbo, e tempestade de areia:
 A Praça da Concórdia com o coreto, e as plantações do Rancho Monteiro:
 
 ![Praça e plantações](docs/praca_plantacoes.jpg)
+
+A passada antes e depois da correção (ciclo da caminhada em oito quadros):
+
+![Caminhada](docs/caminhada.jpg)

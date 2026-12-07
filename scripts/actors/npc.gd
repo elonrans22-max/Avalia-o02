@@ -50,6 +50,10 @@ var _ray_t := 0.0
 var _step_t := 0.0
 var _lantern_t := 0.0
 var hidden := false
+var _rspd := 0.0
+var _door_t := 0.0
+## ritmo próprio de cada pessoa (uns andam mais depressa que outros)
+var pace := 1.0
 
 
 func setup(r: String, appearance: Dictionary) -> void:
@@ -86,6 +90,7 @@ func _ready() -> void:
 		model.set_holding(weapon_kind)
 	if role == "vendor":
 		state = "idle"
+	pace = 0.9 + 0.2 * float(absi(hash(display_name + str(get_instance_id()))) % 1000) / 1000.0
 	face_yaw = rotation.y
 	rotation.y = 0.0
 	model.rotation.y = face_yaw
@@ -96,6 +101,8 @@ func _ready() -> void:
 func go_route(path: Array[Vector3], cb: Callable) -> void:
 	route = path.duplicate()
 	_route_i = 0
+	# continua do passo em que estava (sem arrancar em velocidade cheia)
+	_rspd = minf(Vector2(velocity.x, velocity.z).length(), 1.6) if state in ["route", "wander"] else 0.0
 	_route_cb = cb
 	state = "route"
 	_gy = global_position.y
@@ -162,15 +169,38 @@ func _route_step(delta: float) -> void:
 			cb.call()
 		return
 	var tgt := route[_route_i]
-	var to := tgt - global_position
+	var pos := global_position
+	var to := tgt - pos
 	to.y = 0.0
 	var dist := to.length()
-	var spd := 1.45
-	if dist < 0.25:
+	var last := _route_i == route.size() - 1
+	var nxt := Vector3.ZERO
+	if not last:
+		nxt = route[_route_i + 1] - tgt
+		nxt.y = 0.0
+	# chegou no ponto (ou já passou dele rumo ao próximo)
+	if dist < (0.12 if last else 0.3) or (not last and dist < 0.8 and nxt.length() > 0.01 and to.dot(nxt) < 0.0):
 		_route_i += 1
+		if last:
+			_rspd = 0.0
 		return
-	var stepv := to / dist * minf(spd * delta, dist)
-	var np := global_position + stepv
+	var dir := to / dist
+	# curvas arredondadas: perto do ponto já vai virando para o próximo
+	if not last and dist < 0.9 and nxt.length() > 0.01:
+		dir = dir.lerp(nxt.normalized(), (1.0 - dist / 0.9) * 0.6).normalized()
+	var cruise := 1.45 * pace
+	var want := cruise
+	if last:
+		# freia antes de parar
+		want = minf(cruise, sqrt(2.0 * 1.4 * dist) + 0.08)
+	# se o corpo ainda está virado para outro lado, diminui o passo e vira
+	var fwd := Vector3(-sin(model.rotation.y), 0.0, -cos(model.rotation.y))
+	var align := fwd.dot(dir)
+	want *= clampf(0.35 + 0.65 * align, 0.25, 1.0)
+	var acc := 2.4 if want > _rspd else 3.2
+	_rspd = move_toward(_rspd, want, acc * delta)
+	var stepv := dir * minf(_rspd * delta, dist)
+	var np := pos + stepv
 	# chão: degraus, calçadas e escadas
 	_ray_t -= delta
 	if _ray_t <= 0.0:
@@ -180,16 +210,20 @@ func _route_step(delta: float) -> void:
 			_gy = g
 		elif g < -1e8 and Game.terrain:
 			_gy = Game.terrain.get_height(np.x, np.z)
-	np.y = lerpf(global_position.y, _gy, 1.0 - exp(-delta * 14.0))
+	np.y = lerpf(pos.y, _gy, 1.0 - exp(-delta * 14.0))
 	velocity = stepv / maxf(delta, 0.0001)
 	global_position = np
-	# portas abrem quando alguém passa
-	for d: Door in Door.all:
-		if d.global_position.distance_squared_to(np) < 4.0:
-			d.pass_through(np)
-	model.rotation.y = lerp_angle(model.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-delta * 8.0))
+	# portas abrem quando alguém passa (verifica poucas vezes por segundo)
+	_door_t -= delta
+	if _door_t <= 0.0:
+		_door_t = 0.15
+		for d: Door in Door.all:
+			if d.global_position.distance_squared_to(np) < 6.0:
+				d.pass_through(np)
+	if dist > 0.05:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-delta * 7.0))
 	model.state = "walk"
-	model.move_speed = spd
+	model.move_speed = _rspd
 
 
 func is_headshot(p: Vector3) -> bool:
@@ -355,7 +389,7 @@ func _physics_process(delta: float) -> void:
 				_wait = randf_range(3.0, 12.0)
 			else:
 				move = to.normalized()
-				speed = 1.4
+				speed = 1.4 * pace
 			if role == "lawman" and Game.wanted > 0 and p and p.global_position.distance_to(global_position) < 60.0:
 				hostile = true
 				state = "combat"
@@ -409,12 +443,24 @@ func _physics_process(delta: float) -> void:
 		"duel", "scripted":
 			face_target = Vector3.INF
 
-	if is_on_floor():
-		velocity.x = move.x * speed
-		velocity.z = move.z * speed
+	var resting := speed == 0.0 and is_on_floor() and Vector2(velocity.x, velocity.z).length_squared() < 0.0004
+	if resting:
+		# parado no chão: não precisa rodar a física de colisão
+		velocity = Vector3.ZERO
+	elif is_on_floor():
+		# acelera e freia aos poucos (sem trancos ao começar ou parar)
+		var tv := Vector2(move.x, move.z) * speed
+		var cv := Vector2(velocity.x, velocity.z)
+		var acc := 9.0 if state in ["flee", "combat"] else 3.0
+		if tv.length() < cv.length():
+			acc *= 1.5
+		cv = cv.move_toward(tv, acc * delta)
+		velocity.x = cv.x
+		velocity.z = cv.y
 	else:
 		velocity.y -= g * delta
-	move_and_slide()
+	if not resting:
+		move_and_slide()
 	# destravar se preso
 	if speed > 0.5:
 		if global_position.distance_to(_last_pos) < speed * delta * 0.2:
@@ -451,7 +497,7 @@ func _physics_process(delta: float) -> void:
 			model.rotation.y = lerp_angle(model.rotation.y, face_yaw, 1.0 - exp(-delta * 3.0))
 	model.move_speed = hv.length()
 	# olha para o jogador quando ele está perto
-	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	var pl := Game.player as Node3D
 	if state == "talk" and is_instance_valid(talk_partner):
 		model.look_target = talk_partner.global_position + Vector3(0, 1.6, 0)
 	elif pl and not hostile and (model.state == "idle" or model.state == "walk") and pl.global_position.distance_squared_to(global_position) < 64.0:

@@ -104,14 +104,27 @@ func apply_quality(q: int) -> void:
 	get_tree().call_group("quality_aware", "apply_quality", q)
 
 
+var _flick_lights: Array[Node] = []
+var _flick_scan := 0.0
+
+
 func _process(delta: float) -> void:
 	# chamas tremulando (forja, velas)
 	_flick_t += delta
 	if _flick_t > 0.06:
 		_flick_t = 0.0
-		for l in get_tree().get_nodes_in_group("interior_lights"):
+		if _flick_scan <= 0.0:
+			_flick_scan = 5.0
+			_flick_lights.clear()
+			for l in get_tree().get_nodes_in_group("interior_lights"):
+				if l.has_meta("flicker"):
+					_flick_lights.append(l)
+		_flick_scan -= 0.06
+		for l in _flick_lights:
+			if not is_instance_valid(l):
+				continue
 			var il := l as Light3D
-			if il.visible and il.has_meta("flicker"):
+			if il.visible:
 				il.light_energy = float(il.get_meta("night_energy", 1.0)) * randf_range(0.75, 1.1)
 	sky_mat.set_shader_parameter("flash", Game.lightning * 0.06)
 	_update_timer -= delta
