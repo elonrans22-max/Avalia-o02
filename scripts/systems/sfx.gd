@@ -9,6 +9,7 @@ const SOUNDS := [
 	"talk_m0", "talk_m1", "talk_m2", "talk_f0", "talk_f1", "talk_f2",
 	"church_bell", "door_open", "door_close", "door_swing", "door_locked",
 	"laugh_m", "laugh_f", "laugh_m2", "laugh_f2", "glass_clink", "thunder",
+	"bone_rattle", "teeth_chatter", "skel_whistle",
 ]
 const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
 	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop",
@@ -24,7 +25,7 @@ const FAR := ["thunder", "church_bell", "train_whistle", "coyote", "station_bell
 ## pouco (o teto é max_db = 0). Sons pequenos usam distâncias curtas.
 const UNIT := {"step": 3.0, "step_dirt": 3.0, "step_dirt_h": 3.0, "step_wood": 3.0, "step_wood_h": 3.0,
 	"spur": 2.0, "cock": 3.0, "lever": 3.0, "gate": 3.0, "casing": 2.0, "whiz": 3.0, "empty": 3.0,
-	"revolver": 10.0, "rifle": 12.0}
+	"revolver": 10.0, "rifle": 12.0, "bone_rattle": 2.5, "teeth_chatter": 2.0, "skel_whistle": 5.0}
 ## Ajuste fino de volume por som (dB), somado ao que quem chama pede.
 const TRIM := {"revolver": -14.0, "rifle": -14.0, "wind_gust": -4.0, "ricochet": -4.0, "hoof": -2.0}
 

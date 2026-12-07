@@ -12,6 +12,8 @@ extends Node
 
 static var inst: TownLife
 static var places := {}                 # id -> Place
+## O pianista está tocando (o esqueleto dança quando ouve).
+static var piano_on := false
 
 const LANE_N := -4.6
 const LANE_S := 4.6
@@ -492,6 +494,7 @@ func _ambience() -> void:
 			busy += 1
 			if s.tag == "pianist":
 				playing = true
+	piano_on = playing
 	var inside := Game.player != null and sal.contains(Game.player.global_position)
 	var piano := get_tree().get_first_node_in_group("saloon_piano") as AudioStreamPlayer3D
 	if piano:

@@ -206,6 +206,13 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - **Cauda longa**: a raiz da cauda continua a linha da garupa e os fios descem até perto dos boletos, com sete mechas mais cheias, levemente onduladas e de pontas desfiadas. No galope o sabugo sobe e os fios caem para trás, em vez de ficarem retos como uma tábua.
 - **Pelagem com brilho de cetim**: o reflexo agora corre de lado aos fios (reflexo anisotrópico calculado na direção do pelo), e o pelo ficou menos lustroso, sem a cara de plástico. O relevo dos fios ficou mais forte. Parte dos cavalos de cor sólida mostra rodelas brilhantes discretas de pelo de verão.
 
+**Peças de base para um personagem esqueleto (o personagem em si ainda não está no jogo)**
+- **Dedos e mandíbula no rig humano**: o esqueleto de animação ganhou um osso de mandíbula e duas falanges do indicador em cada mão. Os dedos fecham junto com a mão, e o indicador pode apontar sozinho. As pessoas atuais não mudam de aparência.
+- **Opções novas nas malhas**: o corpo aceita a opção `skeleton` (sem pescoço, camisa nem mãos de pele) e um lenço próprio para ela. O sobretudo abre um pouco no peito quando essa opção está ligada. A criação das malhas ficou num método separado (`_build_meshes`), que outro modelo pode substituir.
+- **Couro mais fosco**: o shader de couro tem o ajuste `matte`, que tira o brilho de plástico de casacos gastos.
+- **Sons e falas já gerados**: chocalhar de ossos, bater de dentes e assobio (`tools/gen_skeleton_sfx.py`), 22 falas em inglês com voz grave e eco (`skel_*`) e um arquivo de sincronia labial por volume (`audio/voice/lipsync.json`, feito pelo `tools/gen_voices.py`). O jogo ainda não usa essas falas.
+- **Piano do saloon**: `TownLife.piano_on` indica se o piano está tocando.
+
 ## Estrutura
 
 ```
@@ -252,6 +259,7 @@ audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
 tools/gen_audio_real.py tiros, passos (terra e madeira), esporas e vento refeitos com filtros causais
 tools/gen_horse_hair.py gera a textura de pelo de cavalo (16 mil fios, emenda sem costura)
+tools/gen_skeleton_sfx.py sons de ossos chocalhando, dentes batendo e assobio
 tools/gen_voices.py    falas em inglês: síntese de voz offline (flite, festival, pico) + sox
 audio/voice/           as falas (.ogg) e lines.json (texto em inglês e tradução)
 ```

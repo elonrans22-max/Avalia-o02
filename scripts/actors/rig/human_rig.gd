@@ -9,8 +9,8 @@ extends RefCounted
 ## Todos os ciclos de locomoção duram 1 s (uma passada completa) para que
 ## possam ser misturados em fase; a velocidade real ajusta a escala de tempo.
 
-const UPPER := ["spine", "chest", "neck", "head", "clav_l", "upperarm_l", "forearm_l", "hand_l", "fingers_l", "fingertips_l", "thumb_l", "clav_r", "upperarm_r", "forearm_r", "hand_r", "fingers_r", "fingertips_r", "thumb_r"]
-const ARMS := ["clav_l", "upperarm_l", "forearm_l", "hand_l", "fingers_l", "fingertips_l", "thumb_l", "clav_r", "upperarm_r", "forearm_r", "hand_r", "fingers_r", "fingertips_r", "thumb_r"]
+const UPPER := ["spine", "chest", "neck", "head", "clav_l", "upperarm_l", "forearm_l", "hand_l", "fingers_l", "fingertips_l", "thumb_l", "clav_r", "upperarm_r", "forearm_r", "hand_r", "fingers_r", "fingertips_r", "thumb_r", "jaw", "index_l", "indextip_l", "index_r", "indextip_r"]
+const ARMS := ["clav_l", "upperarm_l", "forearm_l", "hand_l", "fingers_l", "fingertips_l", "thumb_l", "clav_r", "upperarm_r", "forearm_r", "hand_r", "fingers_r", "fingertips_r", "thumb_r", "index_l", "indextip_l", "index_r", "indextip_r"]
 
 # Ciclos de locomoção: velocidade de referência (m/s), período da passada (s),
 # fração de apoio, etc.
@@ -65,6 +65,14 @@ static func _make_rig() -> Rig:
 		var x: float = side[1]
 		r.add("skirt_f" + s, "hips", Vector3(0.085 * x, 1.0, -0.06))
 		r.add("skirt_b" + s, "hips", Vector3(0.085 * x, 1.0, 0.07))
+	# Ossos extras (no fim, para não mudar os índices anteriores): mandíbula
+	# e indicador independente, usados pelo esqueleto (apontar, falar).
+	r.add("jaw", "head", Vector3(0, 1.664, -0.004))
+	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+		var s: String = side[0]
+		var x: float = side[1]
+		r.add("index" + s, "hand" + s, Vector3(0.234 * x, 0.8, -0.033))
+		r.add("indextip" + s, "index" + s, Vector3(0.236 * x, 0.755, -0.037))
 	return r
 
 
@@ -80,6 +88,18 @@ static func _set_fingers(r: Rig, p: Rig.Pose, curl: float, thumb: float, spread 
 		p.rot[r.b("fingers" + s)] = Rig.E(0, 0, curl * k) * Rig.E(spread, 0, 0)
 		p.rot[r.b("fingertips" + s)] = Rig.E(0, 0, curl * 1.1 * k)
 		p.rot[r.b("thumb" + s)] = Rig.E(-thumb * 0.6, 0, thumb * 0.5 * k)
+		p.rot[r.b("index" + s)] = Rig.E(0, 0, curl * 0.92 * k) * Rig.E(spread * 1.3, 0, 0)
+		p.rot[r.b("indextip" + s)] = Rig.E(0, 0, curl * 1.05 * k)
+
+
+## Indicador esticado (apontar); os outros dedos seguem fechados.
+static func _point_side(r: Rig, p: Rig.Pose, s: String, amount := 1.0) -> void:
+	var k := 1.0 if s == "_l" else -1.0
+	p.rot[r.b("fingers" + s)] = Rig.E(0, 0, 1.45 * k)
+	p.rot[r.b("fingertips" + s)] = Rig.E(0, 0, 1.5 * k)
+	p.rot[r.b("thumb" + s)] = Rig.E(-0.5, 0, 0.6 * k)
+	p.rot[r.b("index" + s)] = Rig.E(0, 0, 1.4 * (1.0 - amount) * k)
+	p.rot[r.b("indextip" + s)] = Rig.E(0, 0, 1.4 * (1.0 - amount) * k)
 
 
 static func _fingers_side(r: Rig, p: Rig.Pose, s: String, curl: float, thumb: float) -> void:
@@ -87,6 +107,8 @@ static func _fingers_side(r: Rig, p: Rig.Pose, s: String, curl: float, thumb: fl
 	p.rot[r.b("fingers" + s)] = Rig.E(0, 0, curl * k)
 	p.rot[r.b("fingertips" + s)] = Rig.E(0, 0, curl * 1.1 * k)
 	p.rot[r.b("thumb" + s)] = Rig.E(-thumb * 0.6, 0, thumb * 0.5 * k)
+	p.rot[r.b("index" + s)] = Rig.E(0, 0, curl * 0.92 * k)
+	p.rot[r.b("indextip" + s)] = Rig.E(0, 0, curl * 1.05 * k)
 
 
 ## Põe a mão num alvo (espaço do modelo) com uma orientação, por IK.

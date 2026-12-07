@@ -470,5 +470,93 @@
  "table_5": {
   "en": "To your health!",
   "pt": "À sua saúde!"
+ },
+ "skel_greet_0": {
+  "en": "Howdy, partner! Don't mind me, I'm all skin and bones. Mostly bones.",
+  "pt": "Olá, parceiro! Não repare, sou só pele e osso. Mais osso."
+ },
+ "skel_greet_1": {
+  "en": "Well, look who's still breathing! Lucky you.",
+  "pt": "Ora, vejam quem ainda respira! Sorte sua."
+ },
+ "skel_greet_2": {
+  "en": "Evening! Fine night for a stroll, ain't it?",
+  "pt": "Boa noite! Bela noite para um passeio, não é?"
+ },
+ "skel_greet_3": {
+  "en": "Folks call me Bones. Pleased to meet ya.",
+  "pt": "O pessoal me chama de Ossada. Prazer em conhecer."
+ },
+ "skel_joke_0": {
+  "en": "Why don't skeletons fight each other? They ain't got the guts!",
+  "pt": "Por que esqueletos não brigam? Não têm estômago pra isso!"
+ },
+ "skel_joke_1": {
+  "en": "I'd tip my hat, but my head might come off with it.",
+  "pt": "Eu tiraria o chapéu, mas a cabeça podia vir junto."
+ },
+ "skel_joke_2": {
+  "en": "Doc says I need more calcium. Ha!",
+  "pt": "O doutor diz que preciso de mais cálcio. Ha!"
+ },
+ "skel_boo": {
+  "en": "Boo!",
+  "pt": "Buu!"
+ },
+ "skel_prank_0": {
+  "en": "Ha! Gotcha good!",
+  "pt": "Ha! Te peguei direitinho!"
+ },
+ "skel_laugh_0": {
+  "en": "Hah hah hah hah hah!",
+  "pt": "Ha ha ha ha ha!"
+ },
+ "skel_scared_0": {
+  "en": "Whoa! Easy with that iron! I rattle when I'm nervous!",
+  "pt": "Opa! Calma com esse ferro! Eu chacoalho quando fico nervoso!"
+ },
+ "skel_scared_1": {
+  "en": "Lord almighty, not again!",
+  "pt": "Meu Deus do céu, de novo não!"
+ },
+ "skel_angry_0": {
+  "en": "Point that thing somewhere else, mister!",
+  "pt": "Aponte isso pra outro lado, moço!"
+ },
+ "skel_angry_1": {
+  "en": "You lookin' for trouble? I got a bone to pick with you!",
+  "pt": "Tá procurando encrenca? Tenho um osso pra roer com você!"
+ },
+ "skel_susp_0": {
+  "en": "Hmm. I got my eye sockets on you, stranger.",
+  "pt": "Hum. Estou de olho em você, forasteiro. Bom, de órbita."
+ },
+ "skel_drunk_0": {
+  "en": "One more whiskey. It goes right through me anyway.",
+  "pt": "Mais um uísque. Passa direto por mim mesmo."
+ },
+ "skel_drunk_1": {
+  "en": "Who moved the floor?",
+  "pt": "Quem mexeu no chão?"
+ },
+ "skel_revive_0": {
+  "en": "Can't kill what's already dead, friend!",
+  "pt": "Não dá pra matar quem já morreu, amigo!"
+ },
+ "skel_wake_0": {
+  "en": "Mornin'. Ugh, my back. All two hundred and six of 'em.",
+  "pt": "Bom dia. Ai, minhas costas. Todos os duzentos e seis ossos."
+ },
+ "skel_dance_0": {
+  "en": "Yeehaw! Now that's music for old bones!",
+  "pt": "Iuhuu! Isso sim é música pra ossos velhos!"
+ },
+ "skel_pray_0": {
+  "en": "Don't worry, Father. I already know how it ends.",
+  "pt": "Não se preocupe, padre. Eu já sei como termina."
+ },
+ "skel_barber_0": {
+  "en": "Just a little off the top. There ain't much left.",
+  "pt": "Só aparar em cima. Não sobrou muita coisa."
  }
 }

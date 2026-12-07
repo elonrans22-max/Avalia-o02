@@ -119,15 +119,7 @@ func _build() -> void:
 	skeleton = r.make_skeleton()
 	add_child(skeleton)
 
-	# ---- malhas
-	var body_opts := {"female": _female, "dress": dress, "coat_style": coat_style, "build": build, "gunbelt": not dress, "neckerchief": neckerchief.a > 0.0 and bandana.a <= 0.0, "spurs": not _female}
-	var head_opts := {"face": face, "female": _female, "beard": beard, "bandana": bandana.a > 0.0, "hair_style": 1 if _female else 0}
-	var mats := _materials(rng)
-	_add_mesh(HumanMesh.build_body(body_opts), mats)
-	var hm := _add_mesh(HumanMesh.build_head(head_opts), mats)
-	hm.name = "Head"
-	if hat_style != 2:
-		_add_mesh(HumanMesh.build_hat(hat_style, _female), mats)
+	_build_meshes(rng)
 	_skirt = (coat_style == 1 and not dress) or dress
 
 	# ---- pontos de fixação
@@ -163,6 +155,18 @@ func _build() -> void:
 	set_holding(0)
 	_build_tree()
 	_last_pos = global_position
+
+
+## Malhas do corpo, da cabeça e do chapéu (subclasses podem trocar).
+func _build_meshes(rng: RandomNumberGenerator) -> void:
+	var body_opts := {"female": _female, "dress": dress, "coat_style": coat_style, "build": build, "gunbelt": not dress, "neckerchief": neckerchief.a > 0.0 and bandana.a <= 0.0, "spurs": not _female}
+	var head_opts := {"face": face, "female": _female, "beard": beard, "bandana": bandana.a > 0.0, "hair_style": 1 if _female else 0}
+	var mats := _materials(rng)
+	_add_mesh(HumanMesh.build_body(body_opts), mats)
+	var hm := _add_mesh(HumanMesh.build_head(head_opts), mats)
+	hm.name = "Head"
+	if hat_style != 2:
+		_add_mesh(HumanMesh.build_hat(hat_style, _female), mats)
 
 
 func _attach(bone: String) -> BoneAttachment3D:

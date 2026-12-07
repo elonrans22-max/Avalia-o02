@@ -7,6 +7,7 @@ uniform float wear = 0.5;
 uniform float dust = 0.2;
 uniform vec3 dust_color : source_color = vec3(0.6, 0.48, 0.34);
 uniform float tooling = 0.0;    // desenhos gravados (sela, coldre)
+uniform float matte = 0.0;      // couro velho, ressecado: brilha menos
 
 void fragment() {
 	vec2 uv = UV;
@@ -36,7 +37,7 @@ void fragment() {
 	c = mix(c, c * 0.7 + dust_color * 0.3, top * 0.5 * ch_noise(uv * 25.0));
 	ALBEDO = c;
 	// couro ensebado brilha mais onde é mais usado
-	ROUGHNESS = clamp(0.5 + 0.25 * grain + w * 0.25 + dk * 0.4 + top * 0.2 - (1.0 - w) * 0.08, 0.28, 0.95);
+	ROUGHNESS = clamp(0.5 + 0.25 * grain + w * 0.25 + dk * 0.4 + top * 0.2 - (1.0 - w) * 0.08 + matte, 0.28, 0.95);
 	SPECULAR = 0.45;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;

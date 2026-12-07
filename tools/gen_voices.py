@@ -9,6 +9,9 @@ robóticas: equalização, compressão leve, variação de altura e andamento.
   f0  festival "cmu_us_slt_arctic_hts"   (mulher)
   f1  pico2wave en-US                    (mulher)
   f2  festival slt mais grave e lenta    (mulher mais velha)
+  s0  festival "ked_diphone" bem grave, rouca e oca (o esqueleto; só as
+      falas skel_*), com o envelope de volume para a sincronia labial
+      gravado em audio/voice/lipsync.json
 Precisa de: flite, festival (+ festvox-us-slt-hts, festvox-kdlpc16k),
 libttspico-utils e sox.  Uso: python3 tools/gen_voices.py [--only=prefixo]
 """
@@ -146,6 +149,29 @@ LINES = {
     "table_3": ("Full house! Read 'em and weep, boys.", "Full house! Chorem, rapazes."),
     "table_4": ("This stew's better than yesterday.", "Esse ensopado está melhor que ontem."),
     "table_5": ("To your health!", "À sua saúde!"),
+    # Zé Ossada, o esqueleto (só na voz s0)
+    "skel_greet_0": ("Howdy, partner! Don't mind me, I'm all skin and bones. Mostly bones.", "Olá, parceiro! Não repare, sou só pele e osso. Mais osso."),
+    "skel_greet_1": ("Well, look who's still breathing! Lucky you.", "Ora, vejam quem ainda respira! Sorte sua."),
+    "skel_greet_2": ("Evening! Fine night for a stroll, ain't it?", "Boa noite! Bela noite para um passeio, não é?"),
+    "skel_greet_3": ("Folks call me Bones. Pleased to meet ya.", "O pessoal me chama de Ossada. Prazer em conhecer."),
+    "skel_joke_0": ("Why don't skeletons fight each other? They ain't got the guts!", "Por que esqueletos não brigam? Não têm estômago pra isso!"),
+    "skel_joke_1": ("I'd tip my hat, but my head might come off with it.", "Eu tiraria o chapéu, mas a cabeça podia vir junto."),
+    "skel_joke_2": ("Doc says I need more calcium. Ha!", "O doutor diz que preciso de mais cálcio. Ha!"),
+    "skel_boo": ("Boo!", "Buu!"),
+    "skel_prank_0": ("Ha! Gotcha good!", "Ha! Te peguei direitinho!"),
+    "skel_laugh_0": ("Hah hah hah hah hah!", "Ha ha ha ha ha!"),
+    "skel_scared_0": ("Whoa! Easy with that iron! I rattle when I'm nervous!", "Opa! Calma com esse ferro! Eu chacoalho quando fico nervoso!"),
+    "skel_scared_1": ("Lord almighty, not again!", "Meu Deus do céu, de novo não!"),
+    "skel_angry_0": ("Point that thing somewhere else, mister!", "Aponte isso pra outro lado, moço!"),
+    "skel_angry_1": ("You lookin' for trouble? I got a bone to pick with you!", "Tá procurando encrenca? Tenho um osso pra roer com você!"),
+    "skel_susp_0": ("Hmm. I got my eye sockets on you, stranger.", "Hum. Estou de olho em você, forasteiro. Bom, de órbita."),
+    "skel_drunk_0": ("One more whiskey. It goes right through me anyway.", "Mais um uísque. Passa direto por mim mesmo."),
+    "skel_drunk_1": ("Who moved the floor?", "Quem mexeu no chão?"),
+    "skel_revive_0": ("Can't kill what's already dead, friend!", "Não dá pra matar quem já morreu, amigo!"),
+    "skel_wake_0": ("Mornin'. Ugh, my back. All two hundred and six of 'em.", "Bom dia. Ai, minhas costas. Todos os duzentos e seis ossos."),
+    "skel_dance_0": ("Yeehaw! Now that's music for old bones!", "Iuhuu! Isso sim é música pra ossos velhos!"),
+    "skel_pray_0": ("Don't worry, Father. I already know how it ends.", "Não se preocupe, padre. Eu já sei como termina."),
+    "skel_barber_0": ("Just a little off the top. There ain't much left.", "Só aparar em cima. Não sobrou muita coisa."),
 }
 
 VOICES = ["m0", "m1", "m2", "f0", "f1", "f2"]
@@ -166,6 +192,8 @@ def synth(text, voice, wav):
         run(["text2wave", "-eval", "(voice_cmu_us_slt_arctic_hts)", "-o", wav], input=text.encode())
     elif voice == "f1":
         run(["pico2wave", "-l", "en-US", "-w", wav, text])
+    elif voice == "s0":
+        run(["text2wave", "-eval", "(voice_ked_diphone)", "-o", wav], input=text.encode())
 
 
 # tratamento de cada voz: altura (centésimos), andamento e timbre
@@ -176,7 +204,33 @@ POST = {
     "f0": ["tempo", "0.97", "bass", "+2"],
     "f1": ["pitch", "+40", "tempo", "0.95", "treble", "-2"],
     "f2": ["pitch", "-180", "tempo", "0.92", "bass", "+3"],
+    # esqueleto: grave, arrastado, rouco e "oco" (eco curto de caixa vazia)
+    "s0": ["gain", "-5", "pitch", "-300", "tempo", "0.9", "bass", "+6", "overdrive", "4", "echo", "0.8", "0.6", "14", "0.3", "reverb", "18", "channels", "1"],
 }
+
+
+def voices_for(lid):
+    return ["s0"] if lid.startswith("skel_") else VOICES
+
+
+def lipsync(paths):
+    """Envelope de volume (30 por segundo) de cada fala do esqueleto, para a
+    mandíbula acompanhar o áudio: letras de 'a' (fechada) a 'z' (aberta)."""
+    import numpy as np
+    out = {}
+    for key, path in paths:
+        raw = subprocess.run(["sox", path, "-t", "raw", "-e", "signed", "-b", "16", "-c", "1", "-r", "6000", "-"],
+                             check=True, capture_output=True).stdout
+        x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        hop = 200
+        n = max(1, len(x) // hop)
+        rms = np.array([np.sqrt(np.mean(x[i * hop:(i + 1) * hop] ** 2) + 1e-9) for i in range(n)])
+        ref = np.percentile(rms, 95) + 1e-6
+        v = np.clip((rms / ref - 0.12) / 0.88, 0.0, 1.0) ** 0.8
+        # suaviza um quadro para a mandíbula não tremer
+        v = np.convolve(v, [0.25, 0.5, 0.25], mode="same")
+        out[key] = "".join(chr(97 + int(round(min(25, max(0, a * 25))))) for a in v)
+    return out
 
 
 def process(src, voice, dst):
@@ -200,7 +254,7 @@ def main():
         for lid, (en, _pt) in LINES.items():
             if only and not lid.startswith(only):
                 continue
-            for v in VOICES:
+            for v in voices_for(lid):
                 dst = os.path.join(OUT, f"{lid}_{v}.ogg")
                 if os.path.exists(dst) and not only:
                     continue
@@ -209,6 +263,10 @@ def main():
                 process(raw, v, dst)
                 n += 1
         print("falas geradas:", n)
+    paths = [(f"{lid}_s0", os.path.join(OUT, f"{lid}_s0.ogg")) for lid in LINES if lid.startswith("skel_")]
+    paths = [(k, p) for k, p in paths if os.path.exists(p)]
+    with open(os.path.join(OUT, "lipsync.json"), "w", encoding="utf-8") as f:
+        json.dump(lipsync(paths), f, indent=0)
 
 
 if __name__ == "__main__":

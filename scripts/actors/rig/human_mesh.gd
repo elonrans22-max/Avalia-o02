@@ -436,53 +436,56 @@ static func build_body(o: Dictionary) -> ArrayMesh:
 	var dress: bool = o.get("dress", false)
 	var coat: int = o.get("coat_style", 0)
 	var rolled: bool = coat == 0 and not dress and not female
-	# --- pescoço
-	_limb(sm, "skin", PackedVector3Array([Vector3(0, 1.43, 0.012), Vector3(0, 1.66, -0.004)]), Vector3(1, 0, 0), 0.0, 0.23, 8, 18,
-		func(d: float, th: float) -> Vector2:
-			var k := 1.0 - 0.06 * smoothstep(0.05, 0.2, d)
-			var adam := 0.0 if female else 0.006 * exp(-pow((d - 0.1) / 0.02, 2.0)) * maxf(0.0, sin(th + PI)) * maxf(0.0, -sin(th))
-			return Vector2(0.05 * k * (0.92 if female else 1.0), (0.052 + adam) * k * (0.92 if female else 1.0)),
-		func(d: float) -> Dictionary:
-			var y := 1.43 + d
-			var wc := smoothstep(1.5, 1.45, y)
-			var wh := smoothstep(1.59, 1.64, y)
-			return {r.b("chest"): wc, r.b("neck"): 1.0 - wc - wh, r.b("head"): wh})
-	# --- camisa (tronco fechado)
-	var shirt_ys := _ys(0.955, 1.515, 28)
-	_torso_layer(sm, "shirt", o, shirt_ys, 44, true, func(y: float, th: float) -> float:
-		var k := 0.006
-		# dobras da camisa presa na calça
-		k += 0.004 * (1.0 - smoothstep(1.02, 1.12, y)) * (0.5 + 0.5 * sin(th * 13.0))
-		k += 0.0015 * sin(th * 7.0 + y * 40.0)
-		return k)
-	# gola em pé
-	_limb(sm, "shirt", PackedVector3Array([Vector3(0, 1.495, 0.01), Vector3(0, 1.56, 0.0)]), Vector3(1, 0, 0), 0.0, 0.06, 4, 18,
-		func(d: float, _th: float) -> Vector2: return Vector2(0.058 + d * 0.08, 0.06 + d * 0.08),
-		func(_d: float) -> Dictionary: return {r.b("chest"): 0.5, r.b("neck"): 0.5})
-	# carcela e botões
-	for i in 5:
-		var y := 1.14 + i * 0.075
-		var pt := torso_pt(y, PI / 2, 0.009, o)
-		sm.prim("buttons", MF.sphere_mesh(0.0055, 6), Transform3D(Basis().scaled(Vector3(1, 1, 0.5)), pt), w_torso(pt))
-	# mangas
-	for x: float in [-1.0, 1.0]:
-		var s := "_l" if x < 0.0 else "_r"
-		var chain := _arm_chain(x)
-		var end := 0.07 + (0.315 if rolled else 0.548)
-		_limb(sm, "shirt", chain, Vector3(x, 0, 0), 0.034, end, 26 if not rolled else 18, 16,
+	var skel: bool = o.get("skeleton", false)
+	# (esqueleto: sem pescoço, camisa nem mãos de pele)
+	if not skel:
+		# --- pescoço
+		_limb(sm, "skin", PackedVector3Array([Vector3(0, 1.43, 0.012), Vector3(0, 1.66, -0.004)]), Vector3(1, 0, 0), 0.0, 0.23, 8, 18,
 			func(d: float, th: float) -> Vector2:
-				var rr := _arm_radius(d, th, 0.007 + 0.002 * sin(th * 5.0 + d * 60.0), x)
-				if rolled and d > end - 0.04:
-					rr += Vector2.ONE * 0.012 * sin(PI * (d - (end - 0.04)) / 0.04)
-				if not rolled and d > end - 0.03:
-					rr += Vector2.ONE * 0.003
-				return rr,
-			func(d: float) -> Dictionary: return w_arm(d, s), false, false)
-		if rolled:
-			_limb(sm, "skin", chain, Vector3(x, 0, 0), end - 0.05, 0.07 + 0.555, 14, 14,
-				func(d: float, th: float) -> Vector2: return _arm_radius(d, th, 0.0, x),
-				func(d: float) -> Dictionary: return w_arm(d, s))
-		_hand(sm, x, false)
+				var k := 1.0 - 0.06 * smoothstep(0.05, 0.2, d)
+				var adam := 0.0 if female else 0.006 * exp(-pow((d - 0.1) / 0.02, 2.0)) * maxf(0.0, sin(th + PI)) * maxf(0.0, -sin(th))
+				return Vector2(0.05 * k * (0.92 if female else 1.0), (0.052 + adam) * k * (0.92 if female else 1.0)),
+			func(d: float) -> Dictionary:
+				var y := 1.43 + d
+				var wc := smoothstep(1.5, 1.45, y)
+				var wh := smoothstep(1.59, 1.64, y)
+				return {r.b("chest"): wc, r.b("neck"): 1.0 - wc - wh, r.b("head"): wh})
+		# --- camisa (tronco fechado)
+		var shirt_ys := _ys(0.955, 1.515, 28)
+		_torso_layer(sm, "shirt", o, shirt_ys, 44, true, func(y: float, th: float) -> float:
+			var k := 0.006
+			# dobras da camisa presa na calça
+			k += 0.004 * (1.0 - smoothstep(1.02, 1.12, y)) * (0.5 + 0.5 * sin(th * 13.0))
+			k += 0.0015 * sin(th * 7.0 + y * 40.0)
+			return k)
+		# gola em pé
+		_limb(sm, "shirt", PackedVector3Array([Vector3(0, 1.495, 0.01), Vector3(0, 1.56, 0.0)]), Vector3(1, 0, 0), 0.0, 0.06, 4, 18,
+			func(d: float, _th: float) -> Vector2: return Vector2(0.058 + d * 0.08, 0.06 + d * 0.08),
+			func(_d: float) -> Dictionary: return {r.b("chest"): 0.5, r.b("neck"): 0.5})
+		# carcela e botões
+		for i in 5:
+			var y := 1.14 + i * 0.075
+			var pt := torso_pt(y, PI / 2, 0.009, o)
+			sm.prim("buttons", MF.sphere_mesh(0.0055, 6), Transform3D(Basis().scaled(Vector3(1, 1, 0.5)), pt), w_torso(pt))
+		# mangas
+		for x: float in [-1.0, 1.0]:
+			var s := "_l" if x < 0.0 else "_r"
+			var chain := _arm_chain(x)
+			var end := 0.07 + (0.315 if rolled else 0.548)
+			_limb(sm, "shirt", chain, Vector3(x, 0, 0), 0.034, end, 26 if not rolled else 18, 16,
+				func(d: float, th: float) -> Vector2:
+					var rr := _arm_radius(d, th, 0.007 + 0.002 * sin(th * 5.0 + d * 60.0), x)
+					if rolled and d > end - 0.04:
+						rr += Vector2.ONE * 0.012 * sin(PI * (d - (end - 0.04)) / 0.04)
+					if not rolled and d > end - 0.03:
+						rr += Vector2.ONE * 0.003
+					return rr,
+				func(d: float) -> Dictionary: return w_arm(d, s), false, false)
+			if rolled:
+				_limb(sm, "skin", chain, Vector3(x, 0, 0), end - 0.05, 0.07 + 0.555, 14, 14,
+					func(d: float, th: float) -> Vector2: return _arm_radius(d, th, 0.0, x),
+					func(d: float) -> Dictionary: return w_arm(d, s))
+			_hand(sm, x, false)
 	# --- calça ou saia
 	if dress:
 		var skirt_ys := _ys(1.06, 0.03, 26)
@@ -593,10 +596,12 @@ static func build_body(o: Dictionary) -> ArrayMesh:
 	elif coat == 1 and dress:
 		_shawl(sm, o)
 	# --- lenço no pescoço
-	if o.get("neckerchief", false):
+	if o.get("neckerchief", false) and skel:
+		_skel_kerchief(sm)
+	elif o.get("neckerchief", false):
 		_limb(sm, "neckerchief", PackedVector3Array([Vector3(0, 1.47, 0.008), Vector3(0, 1.525, 0.004)]), Vector3(1, 0, 0), 0.0, 0.055, 4, 20,
 			func(d: float, th: float) -> Vector2:
-				var k := 0.066 - d * 0.12 + 0.003 * sin(th * 6.0)
+				var k := (0.044 if skel else 0.066) - d * 0.12 + 0.003 * sin(th * 6.0)
 				return Vector2(k, k * 1.06),
 			func(d: float) -> Dictionary: return {r.b("chest"): 0.6 - d * 4.0, r.b("neck"): 0.4 + d * 4.0})
 		# triângulo caído sobre o peito e nó
@@ -606,14 +611,40 @@ static func build_body(o: Dictionary) -> ArrayMesh:
 			for c in 7:
 				var u := (float(c) / 6.0 - 0.5) * 2.0 * (1.0 - t)
 				var y := lerpf(1.478, 1.405, t)
-				var base := torso_pt(y, PI / 2 - u * 0.36, 0.014 + 0.004 * (1.0 - absf(u)), o)
+				var base := torso_pt(y, PI / 2 - u * 0.36, (-0.026 if skel else 0.014) + 0.004 * (1.0 - absf(u)), o)
 				P.append(base + Vector3(0, -0.004 * absf(sin(u * 3.0)), 0))
 		sm.grid("neckerchief", P, 5, 7, false, func(p: Vector3, _rr: int, _c: int) -> Dictionary: return w_torso(p), PackedVector3Array(), Callable(), func(p: Vector3) -> Vector3: return Vector3(p.x * 0.2, 0, -1))
-		var kp := torso_pt(1.468, PI / 2, 0.022, o)
+		var kp := torso_pt(1.468, PI / 2, -0.012 if skel else 0.022, o)
 		sm.prim("neckerchief", MF.sphere_mesh(0.013, 8), Transform3D(Basis().scaled(Vector3(1.2, 0.9, 0.8)), kp), {r.b("chest"): 0.5, r.b("neck"): 0.5})
 	var mesh := sm.build(AABB_H)
 	_cache[key] = mesh
 	return mesh
+
+
+## Lenço amarrado frouxo em volta das vértebras do pescoço do esqueleto,
+## com a ponta caindo sobre o esterno.
+static func _skel_kerchief(sm: SkinMesh) -> void:
+	var r := HumanRig.rig()
+	var nb := r.b("neck")
+	var cb := r.b("chest")
+	_limb(sm, "neckerchief", PackedVector3Array([Vector3(0, 1.5, 0.02), Vector3(0, 1.545, 0.012)]), Vector3(1, 0, 0), 0.0, 0.045, 4, 20,
+		func(d: float, th: float) -> Vector2:
+			var k := 0.03 - d * 0.1 + 0.003 * sin(th * 6.0)
+			return Vector2(k, k * 1.08),
+		func(_d: float) -> Dictionary: return {nb: 1.0})
+	var P := PackedVector3Array()
+	var rows := 7
+	for ri in rows:
+		var t := float(ri) / float(rows - 1)
+		for c in 7:
+			var u := (float(c) / 6.0 - 0.5) * 2.0
+			var y := lerpf(1.515, 1.4, t)
+			var z := lerpf(-0.012, -0.084, smoothstep(0.0, 0.75, t)) - 0.006 * (1.0 - u * u) * t
+			P.append(Vector3(u * 0.05 * (1.0 - t * 0.92) + 0.004 * sin(t * 9.0), y - 0.006 * absf(sin(u * 3.0)) * t, z))
+	sm.grid("neckerchief", P, rows, 7, false, func(p: Vector3, _rr: int, _c: int) -> Dictionary:
+		var k := smoothstep(1.5, 1.44, p.y)
+		return {nb: 1.0 - k, cb: k}, PackedVector3Array(), Callable(), func(p: Vector3) -> Vector3: return Vector3(p.x * 0.2, 0, -1))
+	sm.prim("neckerchief", MF.sphere_mesh(0.011, 8), Transform3D(Basis().scaled(Vector3(1.3, 0.9, 0.8)), Vector3(0, 1.514, -0.016)), {nb: 1.0})
 
 
 ## Sobretudo longo aberto na frente, com gola, lapelas, mangas e saia.
@@ -630,6 +661,9 @@ static func _duster(sm: SkinMesh, o: Dictionary) -> void:
 		var gap := 0.11 if y > 1.46 else lerpf(0.045, 0.1, smoothstep(1.25, 1.46, y))
 		if y < 1.02:
 			gap = lerpf(0.05, 0.1, smoothstep(1.0, 0.4, y))
+		if o.get("skeleton", false):
+			# no esqueleto o casaco fica bem aberto e mostra as costelas
+			gap += 0.045 * smoothstep(0.9, 1.15, y) * (1.0 - smoothstep(1.44, 1.5, y))
 		var d := torso_dims(clampf(y, 0.97, 1.6), o)
 		var hw: float = d[0]
 		var ga := asin(clampf(gap / (hw + 0.04), 0.0, 0.95))
