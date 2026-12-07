@@ -79,7 +79,7 @@ void fragment() {
 		vec3 c2 = vec3(0.42, 0.36, 0.24);
 		vec3 c3 = vec3(0.22, 0.13, 0.22);
 		vec3 c4 = vec3(0.3, 0.31, 0.32);
-		c = mix(c1, c2, smoothstep(0.5, 0.78, m1) * 0.85);
+		c = mix(c1, c2, smoothstep(0.52, 0.8, m1) * 0.6);
 		c = mix(c, c3, smoothstep(0.55, 0.75, m2) * 0.7);
 		c = mix(c, c4, smoothstep(0.6, 0.8, m1 * m2 * 2.0) * 0.6);
 		c = mix(c, vec3(0.42), worn * 0.35);

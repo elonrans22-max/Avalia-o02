@@ -61,7 +61,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 **Jogabilidade**
 - Câmera em terceira pessoa por cima do ombro, revólver e rifle de alavanca, recarga bala a bala e tiro na cabeça com dano triplo.
-- **Armas detalhadas e com mecanismo**: revólver de ação simples com cano redondo, armação cementada, tambor com estrias e seis câmaras, cão serrilhado, guarda-mato de latão e cabo de nogueira quadriculada; rifle de alavanca com caixa de latão gravada, cano oitavado, tubo do carregador, guarda-mão e coronha de nogueira com soleira de aço. Os materiais são procedurais (aço oxidado com desgaste nas quinas e riscos, cementado em manchas azuis e palha, latão com pátina, nogueira com veios, poros e verniz). Tudo se mexe: o cão arma e gira o tambor, o gatilho recua, a arma dá o coice; cada câmara mostra o cartucho vivo, o estojo deflagrado ou fica vazia; na recarga a portinhola abre, a vareta joga fora os estojos um por um e cada cartucho entra girando o tambor. No rifle a alavanca abre depois do tiro, o ferrolho recua e o estojo salta girando. Os estojos têm física e tilintam no chão.
+- **Armas detalhadas e com mecanismo**: revólver de ação simples com cano redondo, armação cementada recortada de perfil com todas as quinas arredondadas (dorso que contorna o cão, escudo de recuo redondo atrás do tambor), tambor chanfrado com estrias e seis câmaras, cão serrilhado, guarda-mato de latão e cabo de nogueira quadriculada; rifle de alavanca com caixa de latão gravada, cano oitavado, tubo do carregador, guarda-mão e coronha de nogueira com soleira de aço. Os materiais são procedurais (aço oxidado com desgaste nas quinas e riscos, cementado em manchas azuis e palha, latão com pátina, nogueira com veios, poros e verniz). Tudo se mexe: o cão arma e gira o tambor, o gatilho recua, a arma dá o coice; cada câmara mostra o cartucho vivo, o estojo deflagrado ou fica vazia; na recarga a portinhola abre, a vareta joga fora os estojos um por um e cada cartucho entra girando o tambor. No rifle a alavanca abre depois do tiro, o ferrolho recua e o estojo salta girando. Os estojos têm física e tilintam no chão.
 - **Balística simulada**: cada bala sai do cano com a velocidade da arma, cai com a gravidade, perde velocidade com o arrasto do ar e é testada contra o mundo a cada passo (não atravessa nada). As miras são zeradas (25 m no revólver, 100 m no rifle), então de longe é preciso mirar mais alto. Balas que raspam em superfícies duras podem ricochetear, quem está perto da trajetória ouve o estalo da bala passando, e os NPCs calculam o avanço para acertar alvos em movimento. Fumaça de pólvora negra no disparo.
 - **Modo Foco**: o tempo desacelera e você marca alvos para disparar em sequência.
 - Cavalo com andaduras (passo, trote, meio-galope e galope), fôlego, salto e assobio para chamá-lo.
@@ -146,7 +146,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 | ![Catavento na entrada da cidade](docs/catavento_entrada.jpg) | ![Trem parado na estação, com o condutor anunciando a parada](docs/trem_estacao.jpg) |
 | ![Moradores a cavalo na rua principal](docs/cavaleiros.jpg) | ![Conversa entre moradores, com balão e legenda](docs/conversa.jpg) |
 
-Revólver e rifle (no alto, os dois de lado; embaixo, o revólver com o cão armado e o rifle com a alavanca abrindo depois do tiro):
+Revólver e rifle (no alto, os dois de lado; embaixo, o revólver de perto pelos dois lados, com o cão armado, e o rifle com a alavanca abrindo depois do tiro):
 
 ![Armas](docs/armas.jpg)
 

@@ -228,6 +228,160 @@ static func _rev_grip_spine() -> Array:
 	return [pts, w, d]
 
 
+## Arredonda os cantos de um contorno 2D (z, y) com curvas (filetes).
+static func round_poly(pts: PackedVector2Array, r: float, n := 4) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var m := pts.size()
+	for i in m:
+		var p := pts[i]
+		var a := pts[(i - 1 + m) % m]
+		var b := pts[(i + 1) % m]
+		var u := (a - p)
+		var v := (b - p)
+		var lu := u.length()
+		var lv := v.length()
+		u /= lu
+		v /= lv
+		var ang := acos(clampf(u.dot(v), -1.0, 1.0))
+		if ang > PI - 0.05:
+			out.append(p)
+			continue
+		var t := minf(r / tan(ang * 0.5), minf(lu, lv) * 0.45)
+		var p0 := p + u * t
+		var p1 := p + v * t
+		for k in n + 1:
+			var f := float(k) / float(n)
+			out.append(p0.lerp(p, f).lerp(p.lerp(p1, f), f))
+	return out
+
+
+## Peça de metal "recortada" de perfil: o contorno lateral (z, y) é
+## extrudado na largura (eixo X, de -half_w a +half_w) com as quinas
+## arredondadas em toda a volta (chanfro curvo de raio bevel).
+static func slab(key: String, profile: PackedVector2Array, half_w: float, bevel: float, fillet := 0.002, nb := 3) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key]
+	var poly := round_poly(profile, fillet)
+	var m := poly.size()
+	# orientação do contorno (área com sinal) para achar o lado de fora
+	var area := 0.0
+	for i in m:
+		var a := poly[i]
+		var b := poly[(i + 1) % m]
+		area += a.x * b.y - b.x * a.y
+	var ccw := area > 0.0
+	var out_n := PackedVector2Array()   # normal de fora em cada vértice
+	var edge_n := PackedVector2Array()  # normal de fora de cada aresta
+	for i in m:
+		var d := (poly[(i + 1) % m] - poly[i]).normalized()
+		edge_n.append(Vector2(d.y, -d.x) if ccw else Vector2(-d.y, d.x))
+	for i in m:
+		var n0 := edge_n[(i - 1 + m) % m]
+		var n1 := edge_n[i]
+		var nn := (n0 + n1).normalized()
+		var c := maxf(nn.dot(n1), 0.35)
+		out_n.append(nn / c)
+	# camadas ao longo da largura: chanfro curvo nas duas faces
+	var lx := PackedFloat32Array()
+	var lin := PackedFloat32Array()
+	var lnx := PackedFloat32Array()
+	for k in nb + 1:
+		var ph := PI * 0.5 * (1.0 - float(k) / float(nb))
+		lx.append(-(half_w - bevel + bevel * sin(ph)))
+		lin.append(bevel * (1.0 - cos(ph)))
+		lnx.append(-sin(ph))
+	for k in nb + 1:
+		var ph := PI * 0.5 * float(k) / float(nb)
+		lx.append(half_w - bevel + bevel * sin(ph))
+		lin.append(bevel * (1.0 - cos(ph)))
+		lnx.append(sin(ph))
+	var L := lx.size()
+	var ring := func(k: int, i: int) -> Vector3:
+		var q := poly[i] - out_n[i] * lin[k]
+		return Vector3(lx[k], q.y, q.x)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, nout: Vector3) -> void:
+		if (b - a).cross(c - a).dot(nout) > 0.0:
+			var tmp := b
+			b = c
+			c = tmp
+		for v: Vector3 in [a, b, c]:
+			st.set_uv(Vector2(v.z + v.x, v.y))
+			st.add_vertex(v)
+	for k in L - 1:
+		var nx := (lnx[k] + lnx[k + 1]) * 0.5
+		var cs := sqrt(maxf(1.0 - nx * nx, 0.0))
+		for i in m:
+			var j := (i + 1) % m
+			var en := edge_n[i]
+			var nout := Vector3(nx, en.y * cs, en.x * cs)
+			var a: Vector3 = ring.call(k, i)
+			var b: Vector3 = ring.call(k, j)
+			var c: Vector3 = ring.call(k + 1, j)
+			var d: Vector3 = ring.call(k + 1, i)
+			tri.call(a, b, c, nout)
+			tri.call(a, c, d, nout)
+	# faces laterais
+	var inset := PackedVector2Array()
+	for i in m:
+		inset.append(poly[i] - out_n[i] * bevel)
+	var ids := Geometry2D.triangulate_polygon(inset)
+	for side: int in [0, L - 1]:
+		var nout := Vector3(-1.0 if side == 0 else 1.0, 0, 0)
+		for t in range(0, ids.size(), 3):
+			tri.call(ring.call(side, ids[t]), ring.call(side, ids[t + 1]), ring.call(side, ids[t + 2]), nout)
+	st.index()
+	st.generate_normals()
+	var mesh := st.commit()
+	_meshes[key] = mesh
+	return mesh
+
+
+## Cilindro com as bordas chanfradas (tambor, escudo).
+static func round_cyl(r: float, h: float, ch: float, seg := 24) -> Array:
+	return [
+		[MF.cyl_mesh(r, r, h - ch * 2.0, seg), Transform3D()],
+		[MF.cyl_mesh(r - ch, r, ch, seg), Transform3D(Basis(), Vector3(0, h * 0.5 - ch * 0.5, 0))],
+		[MF.cyl_mesh(r, r - ch, ch, seg), Transform3D(Basis(), Vector3(0, -h * 0.5 + ch * 0.5, 0))],
+	]
+
+
+static func _hammer_mesh_parts_static() -> Array:
+	var out := []
+	for hp: Array in _hammer_parts():
+		out.append([hp[0], Transform3D(Basis(), Vector3(0, 0.041, 0.011)) * (hp[1] as Transform3D), hp[2]])
+	return out
+
+
+## Cão: corpo recortado arredondado, crista serrilhada e percussor.
+static func _hammer_mesh() -> ArrayMesh:
+	if _meshes.has("rev_hammer"):
+		return _meshes["rev_hammer"]
+	var m := MF.merge(_hammer_parts())
+	_meshes["rev_hammer"] = m
+	return m
+
+
+static func _hammer_parts() -> Array:
+	var parts := [
+		[slab("rev_hammer_body", _hammer_profile(), 0.0035, 0.0011, 0.0012), Transform3D(), mat(1)],
+		[MF.box_mesh(Vector3(0.0022, 0.0028, 0.0035)), X(Vector3(0, 0.019, -0.0065)), mat(0, {"wear": 0.6})],
+	]
+	for i in 5:
+		var z := 0.0085 + 0.0024 * i
+		var y := 0.0292 + (0.0013 if i > 0 else 0.0) - 0.0002 * i
+		parts.append([MF.box_mesh(Vector3(0.0068, 0.0009, 0.0011)), X(Vector3(0, y + 0.0004, z), Vector3(-0.12, 0, 0)), mat(1)])
+	return parts
+
+
+## Perfil lateral (z, y) do cão, no espaço do pivô, em repouso.
+static func _hammer_profile() -> PackedVector2Array:
+	return PackedVector2Array([Vector2(-0.0045, -0.004), Vector2(0.0045, -0.0045), Vector2(0.0075, 0.008),
+		Vector2(0.0105, 0.0175), Vector2(0.0175, 0.0225), Vector2(0.0215, 0.0265), Vector2(0.0195, 0.0305),
+		Vector2(0.0085, 0.0292), Vector2(0.0015, 0.0262), Vector2(-0.0045, 0.0222), Vector2(-0.0058, 0.008)])
+
+
 func _mi(parent: Node3D, m: Mesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
@@ -260,12 +414,8 @@ static func _rev_frame_parts() -> Array:
 		[MF.cyl_mesh(0.0042, 0.0042, 0.098, 10), X(Vector3(0.004, by - 0.0118, -0.098), Vector3(PI / 2, 0, 0)), blued],
 		[MF.sphere_mesh(0.0046, 8), X(Vector3(0.004, by - 0.0118, -0.142), Vector3.ZERO, Vector3(1, 1, 0.8)), blued],
 		[MF.cyl_mesh(0.0016, 0.0016, 0.02, 6), X(Vector3(0.0075, by - 0.0118, -0.06), Vector3(0, 0, PI / 2)), blued],
-		# armação cementada: ponte superior com entalhe de mira, base e escudo
-		[MF.box_mesh(Vector3(0.0165, 0.0055, 0.068)), X(Vector3(0, 0.0573, -0.012)), ch],
-		[MF.box_mesh(Vector3(0.003, 0.0016, 0.03)), X(Vector3(0, 0.0605, 0.004)), dark],
-		[MF.box_mesh(Vector3(0.022, 0.016, 0.06)), X(Vector3(0, 0.0128, -0.018)), ch],
-		[MF.box_mesh(Vector3(0.026, 0.05, 0.011)), X(Vector3(0, 0.035, 0.004)), ch],
-		[MF.box_mesh(Vector3(0.019, 0.032, 0.013)), X(Vector3(0, 0.038, -0.0465)), ch],
+		# entalhe de mira na ponte e pino do tambor
+		[MF.box_mesh(Vector3(0.0028, 0.0016, 0.022)), X(Vector3(0, 0.0596, 0.0015)), dark],
 		[MF.cyl_mesh(0.0023, 0.0023, 0.024, 8), X(Vector3(0, 0.0355, -0.034), Vector3(PI / 2, 0, 0)), blued],
 		# parafusos da armação
 		[MF.cyl_mesh(0.0022, 0.0022, 0.024, 8), X(Vector3(0, 0.022, -0.035), Vector3(0, 0, PI / 2)), blued],
@@ -281,23 +431,44 @@ static func _rev_frame_parts() -> Array:
 	var hw: PackedFloat32Array = sp[1]
 	var hd: PackedFloat32Array = sp[2]
 	parts.append([loft("rev_grip", pts, hw, hd), Transform3D(), grip])
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var tan := (b - a).normalized()
+	# alça traseira (dorso, aço) e frente do cabo (latão) acompanhando a curva
+	var bp := PackedVector3Array()
+	var bw := PackedFloat32Array()
+	var bd := PackedFloat32Array()
+	var fp := PackedVector3Array()
+	var fw := PackedFloat32Array()
+	var fd := PackedFloat32Array()
+	for i in pts.size():
+		var tan := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
 		var fwd := Vector3.RIGHT.cross(tan).normalized()
-		var bas := Basis(Vector3.RIGHT, tan, fwd)
-		var mid := (a + b) * 0.5
-		var dd := (hd[i] + hd[i + 1]) * 0.5
-		var L := a.distance_to(b) + 0.0015
-		# alça traseira (dorso) e frente do cabo (latão)
-		parts.append([MF.box_mesh(Vector3(0.0105, L, 0.004)), Transform3D(bas, mid - fwd * (dd + 0.0006)), blued])
-		if i < 3:
-			parts.append([MF.box_mesh(Vector3(0.0095, L, 0.0035)), Transform3D(bas, mid + fwd * (dd + 0.0004)), brass])
-	# a alça sobe por trás do cão até a ponte superior
-	parts.append([MF.box_mesh(Vector3(0.0105, 0.042, 0.0045)), X(Vector3(0, 0.0335, 0.0345), Vector3(-0.6, 0, 0)), blued])
-	# rabo da armação onde o cabo encaixa (atrás do escudo, sob o cão)
-	parts.append([MF.box_mesh(Vector3(0.0205, 0.016, 0.032)), X(Vector3(0, 0.0185, 0.025)), mat(1, {"wear": 0.4})])
+		bp.append(pts[i] - fwd * (hd[i] - 0.0006))
+		bw.append(0.0056)
+		bd.append(0.0024)
+		if i < 4:
+			fp.append(pts[i] + fwd * (hd[i] - 0.0004))
+			fw.append(0.005)
+			fd.append(0.0019)
+	parts.append([loft("rev_backstrap", bp, bw, bd, 2.2, 14), Transform3D(), blued])
+	parts.append([loft("rev_frontstrap", fp, fw, fd, 2.2, 14), Transform3D(), brass])
+	# armação cementada recortada de perfil, com as quinas arredondadas:
+	# base sob o tambor + escudo + dorso que contorna o cão até o cabo
+	var frame := PackedVector2Array([
+		Vector2(-0.054, 0.0168), Vector2(-0.054, 0.0058), Vector2(-0.046, 0.0034), Vector2(0.008, 0.0034),
+		Vector2(0.0125, 0.0105), Vector2(0.0465, 0.0122), Vector2(0.0478, 0.0225), Vector2(0.0435, 0.0325),
+		Vector2(0.0335, 0.0415), Vector2(0.0205, 0.0482), Vector2(0.0105, 0.0545), Vector2(-0.0026, 0.0545),
+		Vector2(-0.0026, 0.0168)])
+	parts.append([slab("rev_frame_body", frame, 0.0106, 0.0028, 0.0026), Transform3D(), ch])
+	# ponte superior sobre o tambor, até a frente
+	var strap := PackedVector2Array([Vector2(-0.054, 0.0535), Vector2(0.0125, 0.0535), Vector2(0.0125, 0.0582),
+		Vector2(0.002, 0.0606), Vector2(-0.054, 0.0606)])
+	parts.append([slab("rev_topstrap", strap, 0.0079, 0.0022, 0.0018), Transform3D(), ch])
+	# frente da armação onde o cano rosqueia
+	var front := PackedVector2Array([Vector2(-0.0548, 0.0165), Vector2(-0.0405, 0.0165), Vector2(-0.0405, 0.0606),
+		Vector2(-0.0548, 0.0606)])
+	parts.append([slab("rev_frame_front", front, 0.0097, 0.0028, 0.003), Transform3D(), ch])
+	# escudo de recuo redondo atrás do tambor
+	for rp: Array in round_cyl(0.0198, 0.0085, 0.0018, 28):
+		parts.append([rp[0], Transform3D(Basis(Vector3.RIGHT, PI / 2), CYL_C + Vector3(0, 0, 0.0232)) * (rp[1] as Transform3D), ch])
 	var bot := pts[pts.size() - 1]
 	parts.append([MF.cyl_mesh(0.0022, 0.0022, 0.0285, 8), X(Vector3(0, -0.028, 0.035), Vector3(0, 0, PI / 2)), blued])
 	parts.append([MF.box_mesh(Vector3(0.0255, 0.003, 0.042)), X(bot + Vector3(0, -0.0003, 0.0), Vector3(-0.15, 0, 0)), blued])
@@ -307,8 +478,10 @@ static func _rev_frame_parts() -> Array:
 static func _rev_cylinder_parts() -> Array:
 	var blued := mat(0, {"wear": 0.7})
 	var dark := mat(7)
-	var parts := [
-		[MF.cyl_mesh(0.0185, 0.0185, 0.038, 24), X(Vector3.ZERO, Vector3(PI / 2, 0, 0)), blued],
+	var parts := []
+	for rp: Array in round_cyl(0.0185, 0.038, 0.0016, 32):
+		parts.append([rp[0], Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO) * (rp[1] as Transform3D), blued])
+	parts += [
 		[MF.cyl_mesh(0.0055, 0.0055, 0.008, 10), X(Vector3(0, 0, -0.022), Vector3(PI / 2, 0, 0)), blued],
 	]
 	for i in 6:
@@ -347,13 +520,7 @@ func _build_revolver() -> void:
 	_hammer = _pivot(_body, Vector3(0, 0.041, 0.011))
 	var blued := mat(0, {"wear": 0.6})
 	var ch_mat := mat(1)
-	_mi(_hammer, MF.merge([
-		[MF.box_mesh(Vector3(0.0068, 0.026, 0.009)), X(Vector3(0, 0.012, 0.004), Vector3(-0.25, 0, 0)), ch_mat],
-		[MF.box_mesh(Vector3(0.0075, 0.0045, 0.016)), X(Vector3(0, 0.025, 0.012), Vector3(-0.55, 0, 0)), ch_mat],
-		[MF.box_mesh(Vector3(0.0024, 0.0035, 0.004)), X(Vector3(0, 0.017, -0.004)), blued],
-	]))
-	for i in 4:
-		_mi(_hammer, MF.box_mesh(Vector3(0.0078, 0.0009, 0.0012))).transform = X(Vector3(0, 0.0275, 0.008 + 0.0028 * i), Vector3(-0.55, 0, 0))
+	_mi(_hammer, _hammer_mesh())
 	# gatilho
 	_trigger = _pivot(_body, Vector3(0, 0.0175, -0.005))
 	_mi(_trigger, MF.merge([[MF.box_mesh(Vector3(0.0038, 0.017, 0.0032)), X(Vector3(0, -0.009, 0.002), Vector3(0.35, 0, 0)), blued]]))
@@ -476,7 +643,8 @@ static func static_mesh(k: int) -> ArrayMesh:
 		parts = _rev_frame_parts()
 		for p: Array in _rev_cylinder_parts():
 			parts.append([p[0], Transform3D(Basis(), CYL_C) * (p[1] as Transform3D), p[2]])
-		parts.append([MF.box_mesh(Vector3(0.0068, 0.026, 0.009)), X(Vector3(0, 0.053, 0.015), Vector3(-0.25, 0, 0)), mat(1)])
+		for hp: Array in _hammer_mesh_parts_static():
+			parts.append(hp)
 		parts.append([MF.box_mesh(Vector3(0.0038, 0.017, 0.0032)), X(Vector3(0, 0.009, -0.003), Vector3(0.35, 0, 0)), mat(0)])
 	else:
 		parts = _rifle_parts()
