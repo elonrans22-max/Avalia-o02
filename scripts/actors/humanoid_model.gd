@@ -61,6 +61,7 @@ var _lantern: Node3D
 
 var _female := false
 var _w := {}          # pesos atuais das misturas
+var _pv := {}         # últimos valores mandados para a AnimationTree
 var _acc := 0.0
 var _frame := 0
 var _flinch := Vector3.ZERO
@@ -437,6 +438,9 @@ func _process(delta: float) -> void:
 	if cam:
 		var d := cam.global_position.distance_to(global_position)
 		every = 1 if d < 22.0 else (2 if d < 45.0 else (4 if d < 90.0 else 8))
+		# fora da tela anima menos (a sombra ainda aparece, então não para)
+		if d > 6.0 and every < 4 and not cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)):
+			every = 4
 	if _frame % every != 0:
 		return
 	var dt := minf(_acc, 0.25)
@@ -451,11 +455,33 @@ func _process(delta: float) -> void:
 	_post(dt)
 
 
+## Caminhos dos parâmetros da AnimationTree, montados uma vez (formatar o
+## texto a cada quadro, para cada personagem, custava caro).
+static var _paths := {}
+
+
+static func _amount_path(key: String) -> StringName:
+	var p: Variant = _paths.get(key)
+	if p == null:
+		p = StringName("parameters/%s/blend_amount" % key)
+		_paths[key] = p
+	return p
+
+
 func _blend(key: String, target: float, rate: float, dt: float) -> float:
-	var v: float = move_toward(_w[key], target, rate * dt)
-	_w[key] = v
-	tree.set("parameters/%s/blend_amount" % key, v)
+	var old: float = _w[key]
+	var v := move_toward(old, target, rate * dt)
+	if v != old:
+		_w[key] = v
+		tree.set(_amount_path(key), v)
 	return v
+
+
+## Muda um parâmetro só quando o valor muda.
+func _param(path: StringName, v: float) -> void:
+	if _pv.get(path, INF) != v:
+		_pv[path] = v
+		tree.set(path, v)
 
 
 func _update_params(dt: float) -> void:
@@ -471,25 +497,26 @@ func _update_params(dt: float) -> void:
 	var aiming := state == "aim" or state == "draw"
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
-	tree.set("parameters/loco/blend_position", clampf(spd, _loco_lo, _loco_hi))
 	_update_direction(dt, aiming and not riding)
-	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)) * (-1.0 if _back else 1.0))
+	if float(_w["move"]) > 0.0:
+		_param(&"parameters/loco/blend_position", clampf(spd, _loco_lo, _loco_hi))
+		_param(&"parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)) * (-1.0 if _back else 1.0))
 	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
 	_blend("riding", 1.0 if riding and not acting else 0.0, 6.0, dt)
 	_blend("sitting", 1.0 if sitting else 0.0, 6.0, dt)
 	_blend("act", 1.0 if acting else 0.0, 3.0, dt)
 	if acting:
-		tree.set("parameters/act_bs/blend_position", float(activity))
+		_param(&"parameters/act_bs/blend_position", float(activity))
 	var want := activity if acting and float(_w["act"]) > 0.6 else -1
 	if want != _prop_act:
 		_set_props(want)
-	tree.set("parameters/ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
+	_param(&"parameters/ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
 	_blend("cower", 1.0 if state == "cower" else 0.0, 4.0, dt)
 	var hold := maxi(holding, 1)
 	_blend("carry", 1.0 if holding > 0 and not aiming else 0.0, 6.0, dt)
-	tree.set("parameters/carry_bs/blend_position", float(hold))
+	_param(&"parameters/carry_bs/blend_position", float(hold))
 	_blend("aim", 1.0 if aiming else 0.0, 9.0, dt)
-	tree.set("parameters/aim_bs/blend_position", float(hold))
+	_param(&"parameters/aim_bs/blend_position", float(hold))
 	_blend("reload", 1.0 if reloading and not riding else 0.0, 6.0, dt)
 	_blend("dis", 1.0 if state == "dismount" else 0.0, 20.0, dt)
 

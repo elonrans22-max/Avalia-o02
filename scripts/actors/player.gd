@@ -699,26 +699,32 @@ func _dismount_tick(delta: float) -> void:
 
 func _find_interact() -> void:
 	var best: Node = null
-	var best_d := 3.2
-	if mounted:
-		best_d = 0.0
-	for n in get_tree().get_nodes_in_group("interactable"):
-		if not n is Node3D or not n.has_method("get_interact_text"):
-			continue
-		var t: String = n.call("get_interact_text", self)
-		if t == "":
-			continue
-		var d := (n as Node3D).global_position.distance_to(global_position)
-		if d < best_d:
-			best_d = d
+	var best_txt := ""
+	if not mounted:
+		# a distância vem primeiro: montar o texto de cada objeto do mundo a
+		# cada quadro custava caro
+		var best_d2 := 3.2 * 3.2
+		var pos := global_position
+		for n in get_tree().get_nodes_in_group("interactable"):
+			var n3 := n as Node3D
+			if n3 == null:
+				continue
+			var d2 := n3.global_position.distance_squared_to(pos)
+			if d2 >= best_d2 or not n.has_method("get_interact_text"):
+				continue
+			var t: String = n.call("get_interact_text", self)
+			if t == "":
+				continue
+			best_d2 = d2
 			best = n
+			best_txt = t
 	_interact_target = best
 	if Game.hud:
 		var txt := ""
 		if mounted:
 			txt = "[E] Desmontar"
 		elif best:
-			txt = "[E] " + best.call("get_interact_text", self)
+			txt = "[E] " + best_txt
 		Game.hud.call("set_prompt", txt)
 
 
