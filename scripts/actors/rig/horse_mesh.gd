@@ -41,8 +41,8 @@ const FRONT_LEG := [
 	[5.0, 0.046, 0.05, 0.05],
 ]
 const HIND_LEG := [
-	[0.0, 0.05, 0.1, 0.12], [1.0, 0.1, 0.14, 0.22], [1.5, 0.125, 0.13, 0.22], [2.0, 0.1, 0.07, 0.16],
-	[2.3, 0.075, 0.05, 0.1], [2.8, 0.05, 0.035, 0.055], [3.0, 0.048, 0.04, 0.075], [3.15, 0.037, 0.033, 0.05],
+	[0.0, 0.05, 0.1, 0.13], [0.6, 0.09, 0.12, 0.2], [1.0, 0.11, 0.13, 0.27], [1.5, 0.125, 0.12, 0.33], [1.8, 0.115, 0.09, 0.28], [2.0, 0.105, 0.07, 0.22],
+	[2.3, 0.085, 0.055, 0.15], [2.6, 0.065, 0.042, 0.1], [2.85, 0.05, 0.036, 0.062], [3.0, 0.05, 0.042, 0.085], [3.15, 0.038, 0.034, 0.052],
 	[3.85, 0.035, 0.033, 0.05], [4.0, 0.044, 0.042, 0.062], [4.35, 0.033, 0.034, 0.038], [5.0, 0.045, 0.05, 0.05],
 ]
 # k, lateral, ventral (garganta), dorsal (crista)
@@ -165,8 +165,10 @@ static func _loft(sm: SkinMesh, slot: String, chain: PackedVector3Array, k0: flo
 		K.append(k)
 		for ci in cols:
 			P.append(_sec_pt(chain, k, TAU * float(ci) / float(cols), rad_fn, 0.0, lat))
+	# wfn(k) ou wfn(k, th) quando o peso também depende do lado da seção
+	var by_th := wfn.get_argument_count() >= 2
 	sm.grid(slot, P, rows, cols, true,
-		func(_p: Vector3, r: int, _c: int) -> Dictionary: return wfn.call(K[r]), C,
+		func(_p: Vector3, r: int, c: int) -> Dictionary: return wfn.call(K[r], TAU * float(c) / float(cols)) if by_th else wfn.call(K[r]), C,
 		func(p: Vector3, r: int, c: int) -> Color: return cfn.call(p, K[r], TAU * float(c) / float(cols)))
 	for end in 2:
 		if (end == 0 and not close_top) or (end == 1 and not close_bot):
@@ -176,7 +178,7 @@ static func _loft(sm: SkinMesh, slot: String, chain: PackedVector3Array, k0: flo
 		var ring := PackedVector3Array()
 		for ci in cols:
 			ring.append(P[r * cols + ci])
-		sm.cap(slot, ring, C[r], (C[r] - C[r2]).normalized(), wfn.call(K[r]), cfn.call(C[r], K[r], 0.0))
+		sm.cap(slot, ring, C[r], (C[r] - C[r2]).normalized(), wfn.call(K[r], 0.0) if by_th else wfn.call(K[r]), cfn.call(C[r], K[r], 0.0))
 
 
 ## Tira (couro, crina) apoiada sobre pontos com normais.
@@ -316,7 +318,7 @@ static func leg_chain(leg: String) -> PackedVector3Array:
 	var x := -1.0 if s == "l" else 1.0
 	if leg[0] == "f":
 		return PackedVector3Array([Vector3(0.12 * x, 1.42, -0.38), r.rest[r.b("humerus_f" + s)], r.rest[r.b("forearm_f" + s)], r.rest[r.b("cannon_f" + s)], r.rest[r.b("pastern_f" + s)], r.rest[r.b("hoof_f" + s)]])
-	return PackedVector3Array([Vector3(0.12 * x, 1.38, 0.56), r.rest[r.b("femur_h" + s)], r.rest[r.b("tibia_h" + s)], r.rest[r.b("cannon_h" + s)], r.rest[r.b("pastern_h" + s)], r.rest[r.b("hoof_h" + s)]])
+	return PackedVector3Array([Vector3(0.12 * x, 1.4, 0.68), r.rest[r.b("femur_h" + s)], r.rest[r.b("tibia_h" + s)], r.rest[r.b("cannon_h" + s)], r.rest[r.b("pastern_h" + s)], r.rest[r.b("hoof_h" + s)]])
 
 
 static func _leg(sm: SkinMesh, leg: String, leg_id: int) -> void:
@@ -337,11 +339,25 @@ static func _leg(sm: SkinMesh, leg: String, leg_id: int) -> void:
 		if sin(th) > 0.0 and k > 3.1 and k < 3.9:
 			lat *= 1.0 - 0.3 * pow(sin(th), 4.0)
 		return Vector2(lat, v)
-	var wfn := func(k: float) -> Dictionary: return _w_chain(k, joints, 0.13)
+	# a soldra dobra muito no galope: transição mais larga evita o pinçamento
+	var bw := 0.13 if front else 0.2
+	var wfn := func(k: float) -> Dictionary: return _w_chain(k, joints, bw)
+	var pel := r.b("pelvis")
+	var fem := r.b("femur_h" + s)
+	# atrás da coxa os músculos (semitendinoso) saem da ponta da nádega: essa
+	# parte segue mais a pelve, e a garupa não "salta" quando a perna estica
+	var wfn_h := func(k: float, th: float) -> Dictionary:
+		var w: Dictionary = _w_chain(k, joints, bw)
+		var f := 0.6 * pow(maxf(0.0, sin(th)), 1.5) * smoothstep(0.3, 0.9, k) * (1.0 - smoothstep(1.2, 1.9, k))
+		if f > 0.0 and w.has(fem):
+			var moved: float = float(w[fem]) * f
+			w[fem] = float(w[fem]) - moved
+			w[pel] = float(w.get(pel, 0.0)) + moved
+		return w
 	var cfn := func(p: Vector3, _k: float, _th: float) -> Color:
 		var pts := smoothstep(0.62, 0.44, p.y) if front else smoothstep(0.6, 0.48, p.y)
 		return Color(pts, 0.0, clampf(p.y / 0.6, 0.0, 1.0), (float(leg_id) + 0.5) / 4.0)
-	_loft(sm, "coat", chain, 0.0, 5.0, 46, 16, rad, wfn, cfn)
+	_loft(sm, "coat", chain, 0.0, 5.0, 46, 16, rad, wfn if front else wfn_h, cfn)
 	# castanha (calo na face interna) e esporão
 	var x := -1.0 if s == "l" else 1.0
 	var hb := r.b("hoof_" + leg[0] + s)
@@ -352,6 +368,26 @@ static func _leg(sm: SkinMesh, leg: String, leg_id: int) -> void:
 	# casco
 	_hoof(sm, hc, hb, x, leg_id)
 	sm.prim("hoof", MF.sphere_mesh(0.012, 6), MF.xf(r.rest[r.b("pastern_" + leg[0] + s)] + Vector3(0, -0.02, 0.055)), wh)
+
+
+## Músculos de trás da coxa (semitendinoso e semimembranoso): descem da
+## ponta da nádega até o gastrocnêmio, enchendo o vão entre a garupa e a perna,
+## e quase se tocam por dentro como num cavalo de verdade.
+const HAM := [
+	[0.0, 0.06, 0.07], [0.5, 0.11, 0.115], [1.0, 0.13, 0.135], [2.0, 0.11, 0.11], [2.6, 0.08, 0.08], [3.0, 0.05, 0.05],
+]
+
+
+static func _ham(sm: SkinMesh, s: String) -> void:
+	var r := _rig()
+	var x := -1.0 if s == "l" else 1.0
+	var chain := PackedVector3Array([Vector3(0.1 * x, 1.33, 0.78), Vector3(0.145 * x, 1.12, 0.8), Vector3(0.17 * x, 0.92, 0.72), Vector3(0.19 * x, 0.76, 0.62)])
+	# presos no ísquio (pelve) e na tíbia: não giram com o fêmur
+	var joints := [[0.0, r.b("pelvis")], [1.7, r.b("tibia_h" + s)]]
+	_loft(sm, "coat", chain, 0.0, 3.0, 26, 18,
+		func(k: float, _th: float) -> Vector2: return Vector2(_cr(HAM, k, 1), _cr(HAM, k, 2)),
+		func(k: float) -> Dictionary: return _w_chain(k, joints, 1.0),
+		func(_p: Vector3, _k: float, _th: float) -> Color: return Color(0, 0, 1, 0), true, true)
 
 
 static func _hoof(sm: SkinMesh, c: Vector3, bone: int, _x: float, _leg_id: int) -> void:
@@ -537,7 +573,8 @@ static func _mane(sm: SkinMesh) -> void:
 static func tail_chain() -> PackedVector3Array:
 	var r := _rig()
 	var t4 := r.rest[r.b("tail4")]
-	return PackedVector3Array([r.rest[r.b("tail1")], r.rest[r.b("tail2")], r.rest[r.b("tail3")], t4, t4 + Vector3(0, -0.3, 0.015)])
+	# o sabugo termina em tail4; a crina da cauda desce até perto dos boletos
+	return PackedVector3Array([r.rest[r.b("tail1")], r.rest[r.b("tail2")], r.rest[r.b("tail3")], t4, t4 + Vector3(0, -0.3, 0.03), t4 + Vector3(0, -0.6, 0.035)])
 
 
 static func _w_tail(k: float) -> Dictionary:
@@ -548,29 +585,33 @@ static func _w_tail(k: float) -> Dictionary:
 static func _tail(sm: SkinMesh) -> void:
 	var chain := tail_chain()
 	# sabugo (raiz da cauda)
-	var start := PackedVector3Array([chain[0] + Vector3(0, 0.03, -0.12), chain[0], chain[1], chain[2]])
+	var start := PackedVector3Array([chain[0] + Vector3(0, 0.02, -0.1), chain[0], chain[1], chain[2]])
 	var r := _rig()
 	_loft(sm, "coat", start, 0.0, 2.3, 10, 10,
 		func(k: float, _th: float) -> Vector2: return Vector2(0.05 - 0.008 * k, 0.05 - 0.008 * k),
 		func(k: float) -> Dictionary: return _w_chain(k, [[0.0, r.b("pelvis")], [1.0, r.b("tail1")], [2.0, r.b("tail2")]], 0.3),
 		func(_p: Vector3, _k: float, _th: float) -> Color: return Color(0.4, 0, 1, 0), false, true)
 	# mechas: várias lâminas em volta do eixo, abrindo para baixo
-	for i in 5:
-		var phi := PI * float(i) / 5.0
-		var rows := 18
-		var cols := 7
+	var n_sheets := 7
+	for i in n_sheets:
+		var phi := PI * float(i) / float(n_sheets)
+		var rows := 26
+		var cols := 8
 		var P := PackedVector3Array()
 		var K := PackedFloat32Array()
 		for ri in rows:
 			var s := float(ri) / float(rows - 1)
-			var k := lerpf(0.15, 4.0, s)
+			var k := lerpf(0.15, 5.0, s)
 			var cd := _chain_at(chain, k)
 			var c: Vector3 = cd[0]
 			var dir: Vector3 = cd[1]
 			var u := (Vector3.RIGHT - dir * dir.x).normalized()
 			var v := dir.cross(u)
 			var ax := u * cos(phi) + v * sin(phi)
-			var wdt := 0.04 + 0.13 * smoothstep(0.0, 0.75, s) - 0.05 * smoothstep(0.85, 1.0, s)
+			# cheia logo abaixo do sabugo, afinando um pouco nas pontas
+			var wdt := 0.04 + 0.085 * smoothstep(0.0, 0.45, s) - 0.03 * smoothstep(0.8, 1.0, s)
+			# leve ondulação das mechas, diferente em cada lâmina
+			c += u * 0.012 * sin(s * 9.0 + float(i) * 1.7) * s
 			K.append(k)
 			for ci in cols:
 				var a := (float(ci) / float(cols - 1) - 0.5) * 2.0
@@ -578,7 +619,7 @@ static func _tail(sm: SkinMesh) -> void:
 				P.append(c + ax * a * wdt + (v * cos(phi) - u * sin(phi)) * 0.03 * a * a + Vector3(0, 0, 0.012 * float(i % 2)))
 		_hair_sheet(sm, P, rows, cols,
 			func(_p: Vector3, row: int, _c: int) -> Dictionary: return _w_tail(K[row]),
-			func(s: float, c: float) -> float: return (1.0 - 0.7 * pow(s, 3.0)) * (1.0 - 0.7 * pow(absf(c - 0.5) * 2.0, 2.0)) * smoothstep(0.0, 0.05, s))
+			func(s: float, c: float) -> float: return (1.0 - 0.5 * smoothstep(0.72, 1.0, s)) * (1.0 - 0.6 * pow(absf(c - 0.5) * 2.0, 2.0)) * smoothstep(0.0, 0.04, s))
 
 
 # ============================================================ arreios

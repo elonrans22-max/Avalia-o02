@@ -26,6 +26,7 @@ uniform float body_top = 1.45;     // altura do lombo no modelo (m)
 uniform sampler2D hair_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float hair_tile = 4.5;     // repetições por metro
 uniform float hair_strength = 0.0;  // 0 sem a textura de fios
+uniform float sheen = 0.45;        // reflexo esticado de lado aos fios (cetim)
 
 varying vec3 mpos;
 varying vec3 mnrm;
@@ -121,9 +122,25 @@ void fragment() {
 	c = mix(c, dust_color, clamp(dk, 0.0, 0.8));
 	ALBEDO = c * (0.95 + 0.08 * hairs);
 	// pelo curto e liso brilha como cetim; as mechas quebram o reflexo
-	ROUGHNESS = mix(0.5, 0.3, sweat) - 0.1 * ht.a * hair_strength + 0.06 * hairs + dk * 0.3;
-	SPECULAR = 0.5;
-	NORMAL = ch_bump(NORMAL, VERTEX, ht.g * 0.0005 * hair_strength + hairs * 0.0001 + n * 0.0006);
+	// os fios quebram o reflexo em faixas finas; poeira e pelo seco o apagam
+	ROUGHNESS = mix(0.6, 0.38, sweat) - 0.16 * (ht.a - 0.5) * hair_strength + 0.06 * hairs + dk * 0.3;
+	SPECULAR = 0.4;
+	NORMAL = ch_bump(NORMAL, VERTEX, ht.g * 0.0008 * hair_strength + hairs * 0.0001 + n * 0.0006);
+	// direção dos fios (UV.y) a partir das derivadas: reflexo anisotrópico
+	vec3 dpx = dFdx(VERTEX);
+	vec3 dpy = dFdy(VERTEX);
+	vec2 dtx = dFdx(UV);
+	vec2 dty = dFdy(UV);
+	float det = dtx.x * dty.y - dtx.y * dty.x;
+	if (abs(det) > 1e-12) {
+		vec3 hdir = (dpy * dtx.x - dpx * dty.x) / det;
+		hdir = hdir - NORMAL * dot(hdir, NORMAL);
+		if (dot(hdir, hdir) > 1e-12) {
+			TANGENT = normalize(hdir);
+			BINORMAL = normalize(cross(NORMAL, TANGENT));
+			ANISOTROPY = sheen * (1.0 - dk) * (1.0 - smoothstep(0.0, 0.25, length(dpx) + length(dpy)));
+		}
+	}
 	RIM = 0.35;
 	RIM_TINT = 0.7;
 }

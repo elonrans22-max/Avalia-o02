@@ -200,6 +200,12 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - **Textura de pelo**: a pele usa uma textura de 16 mil fios curtos penteados no sentido do corpo (`textures/horse_hair.png`, gerada por `tools/gen_horse_hair.py`). Cada fio muda um pouco o tom, o relevo e o brilho, então o pelo reflete a luz em faixas e não parece plástico. De longe a textura se suaviza sozinha, sem cintilar.
 - **Cavalos da cidade com pelagens diferentes**: os cavalos amarrados nos palanques, os dos cavaleiros da estrada e as parelhas das carroças ganham pelagens variadas (os dois de uma parelha são da mesma cor). O mapa e as posições da cidade continuam iguais.
 
+**Anca, esqueleto traseiro e cauda do cavalo**
+- **Pernas de trás no lugar certo**: o quadril foi para o terço de trás da garupa, a soldra fica à frente na altura da barriga e o jarrete fica atrás, quase embaixo da ponta da nádega. Parado, o casco de trás pisa sob a anca, e não mais sob a barriga. No meio-galope e no galope os posteriores pisam mais à frente, como num cavalo de verdade.
+- **Anca musculosa**: a parte de trás da coxa ficou bem mais cheia e desce da nádega até a perna, sem o vão que deixava a garupa pequena e redonda. Esses músculos acompanham em parte a bacia, então a garupa não "salta" quando a perna estica para trás e não forma bolsa quando a perna dobra. A transição na soldra ficou mais suave, sem pinçar no galope.
+- **Cauda longa**: a raiz da cauda continua a linha da garupa e os fios descem até perto dos boletos, com sete mechas mais cheias, levemente onduladas e de pontas desfiadas. No galope o sabugo sobe e os fios caem para trás, em vez de ficarem retos como uma tábua.
+- **Pelagem com brilho de cetim**: o reflexo agora corre de lado aos fios (reflexo anisotrópico calculado na direção do pelo), e o pelo ficou menos lustroso, sem a cara de plástico. O relevo dos fios ficou mais forte. Parte dos cavalos de cor sólida mostra rodelas brilhantes discretas de pelo de verão.
+
 ## Estrutura
 
 ```
@@ -287,6 +293,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.
 - `--cam=ângulo,altura,distância,alvo_y[,alvo_z]`, `--t=S --out=arquivo.png`: salva a imagem após S segundos.
 - Jogo: `--autowalk` faz o jogador andar para a frente; com `--report`, o relatório mostra quantos passos (e quantos em madeira) e tiros tocaram.
+- `--what=horsestrip --speed=V --n=5 --gap=3.0`: N quadros de um ciclo da andadura do cavalo lado a lado (16,5 galope, 5,5 trote), para conferir a anca, as pernas e a cauda em movimento.
 - `--what=horses --coats=castanho,tordilho,pampa_preto`: vários cavalos parados lado a lado, um de cada pelagem (`--gap=2.6` muda o espaço, `--saddle=1` põe a sela). No cavalo único, `--coat=` também aceita o nome de uma pelagem.
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 

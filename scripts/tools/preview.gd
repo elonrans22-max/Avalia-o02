@@ -191,6 +191,25 @@ func _ready() -> void:
 			var f := float(k) / nq
 			m.tree.advance(f / cad)
 			m.position = Vector3(k * float(args.get("gap", "1.0")) + v * f / cad, 0, 0)
+	elif what == "horsestrip":
+		# --what=horsestrip --speed=V [--n=6 --gap=2.4]: N quadros de um ciclo
+		# da andadura do cavalo lado a lado, para conferir a anca e a cauda.
+		var v := float(args.get("speed", "16.5"))
+		var nq := int(args.get("n", "6"))
+		var cad := HorseRig.cadence(v)
+		for k in nq:
+			var h := HorseModel.new()
+			h.saddle = args.get("saddle", "0") == "1"
+			h.set_coat(str(args.get("coat", "castanho")))
+			h.rotation.y = PI / 2.0
+			h.position = Vector3(k * float(args.get("gap", "2.4")), 0, 0)
+			add_child(h)
+			h.speed = v
+			h.set_process(false)
+			for i in 30:
+				h.call("_update_params", 0.05)
+				h.tree.advance(0.05)
+			h.tree.advance(float(k) / nq / cad)
 	elif what == "horses":
 		# --what=horses --coats=castanho,alazao,... [--gap=2.6]: cavalos de
 		# lado, um ao lado do outro, para comparar as pelagens.

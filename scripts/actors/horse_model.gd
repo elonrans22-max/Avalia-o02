@@ -95,6 +95,11 @@ func set_coat(name: String) -> void:
 		blaze = 0.0
 	if pinto > 0.0:
 		blaze = 0.05
+	# pelo de verão bem tratado: rodelas brilhantes discretas em parte dos
+	# cavalos de cor sólida
+	var solid: bool = not d.get("grey", false) and roan == 0.0 and pinto == 0.0 and dun == 0.0
+	if solid and r.randf() < 0.35:
+		dapple = r.randf_range(0.12, 0.22)
 
 var skeleton: Skeleton3D
 var tree: AnimationTree

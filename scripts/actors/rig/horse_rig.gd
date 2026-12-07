@@ -15,15 +15,15 @@ extends RefCounted
 
 const LEGS := ["fl", "fr", "hl", "hr"]
 const FRONT_HOME := -0.56
-const HIND_HOME := 0.5
+const HIND_HOME := 0.66
 
 # v: velocidade de referência, T: período, D: fração de apoio,
 # off: início do apoio de cada pata [AE, AD, PE, PD]
 const GAITS := {
-	"walk": {"v": 2.2, "T": 1.0, "D": 0.62, "off": [0.25, 0.75, 0.0, 0.5], "bob": 0.018, "bob2": true, "pitch": 0.012, "lift_f": 0.1, "lift_h": 0.08, "fold_f": 1.0, "fold_h": 0.55, "neck": 0.06, "neck2": true, "neck_base": 0.0, "tail": 0.0},
-	"trot": {"v": 5.5, "T": 0.62, "D": 0.4, "off": [0.0, 0.5, 0.5, 0.0], "bob": 0.04, "bob2": true, "pitch": 0.01, "lift_f": 0.2, "lift_h": 0.14, "fold_f": 1.75, "fold_h": 0.95, "neck": 0.03, "neck2": true, "neck_base": 0.04, "tail": 0.25},
-	"canter": {"v": 10.0, "T": 0.52, "D": 0.27, "off": [0.27, 0.5, 0.0, 0.25], "bob": 0.07, "bob2": false, "pitch": 0.09, "lift_f": 0.24, "lift_h": 0.17, "fold_f": 1.9, "fold_h": 1.1, "neck": 0.14, "neck2": false, "neck_base": -0.06, "tail": 0.45},
-	"gallop": {"v": 16.5, "T": 0.4, "D": 0.21, "off": [0.36, 0.48, 0.0, 0.11], "bob": 0.08, "bob2": false, "pitch": 0.08, "lift_f": 0.28, "lift_h": 0.2, "fold_f": 2.05, "fold_h": 1.25, "neck": 0.17, "neck2": false, "neck_base": -0.2, "tail": 0.75},
+	"walk": {"hind_shift": 0.0, "v": 2.2, "T": 1.0, "D": 0.62, "off": [0.25, 0.75, 0.0, 0.5], "bob": 0.018, "bob2": true, "pitch": 0.012, "lift_f": 0.1, "lift_h": 0.08, "fold_f": 1.0, "fold_h": 0.55, "neck": 0.06, "neck2": true, "neck_base": 0.0, "tail": 0.0},
+	"trot": {"hind_shift": -0.05, "v": 5.5, "T": 0.62, "D": 0.4, "off": [0.0, 0.5, 0.5, 0.0], "bob": 0.04, "bob2": true, "pitch": 0.01, "lift_f": 0.2, "lift_h": 0.14, "fold_f": 1.75, "fold_h": 0.95, "neck": 0.03, "neck2": true, "neck_base": 0.04, "tail": 0.25},
+	"canter": {"hind_shift": -0.13, "v": 10.0, "T": 0.52, "D": 0.27, "off": [0.27, 0.5, 0.0, 0.25], "bob": 0.07, "bob2": false, "pitch": 0.09, "lift_f": 0.24, "lift_h": 0.17, "fold_f": 1.9, "fold_h": 1.1, "neck": 0.14, "neck2": false, "neck_base": -0.06, "tail": 0.45},
+	"gallop": {"hind_shift": -0.18, "v": 16.5, "T": 0.4, "D": 0.21, "off": [0.36, 0.48, 0.0, 0.11], "bob": 0.08, "bob2": false, "pitch": 0.08, "lift_f": 0.28, "lift_h": 0.2, "fold_f": 2.05, "fold_h": 1.25, "neck": 0.17, "neck2": false, "neck_base": -0.2, "tail": 0.75},
 }
 
 static var _rig: Rig
@@ -47,10 +47,10 @@ static func _make_rig() -> Rig:
 	r.add("head", "neck3", Vector3(0, 1.9, -1.06))
 	r.add("ear_l", "head", Vector3(-0.055, 1.97, -1.055))
 	r.add("ear_r", "head", Vector3(0.055, 1.97, -1.055))
-	r.add("tail1", "pelvis", Vector3(0, 1.42, 0.8))
-	r.add("tail2", "tail1", Vector3(0, 1.3, 0.9))
-	r.add("tail3", "tail2", Vector3(0, 1.08, 0.95))
-	r.add("tail4", "tail3", Vector3(0, 0.82, 0.97))
+	r.add("tail1", "pelvis", Vector3(0, 1.4, 0.85))
+	r.add("tail2", "tail1", Vector3(0, 1.33, 0.95))
+	r.add("tail3", "tail2", Vector3(0, 1.14, 1.0))
+	r.add("tail4", "tail3", Vector3(0, 0.93, 1.02))
 	for side: Array in [["l", -1.0], ["r", 1.0]]:
 		var s: String = side[0]
 		var x: float = side[1]
@@ -63,11 +63,13 @@ static func _make_rig() -> Rig:
 	for side: Array in [["l", -1.0], ["r", 1.0]]:
 		var s: String = side[0]
 		var x: float = side[1]
-		r.add("femur_h" + s, "pelvis", Vector3(0.19 * x, 1.2, 0.5))
-		r.add("tibia_h" + s, "femur_h" + s, Vector3(0.21 * x, 0.86, 0.3))
-		r.add("cannon_h" + s, "tibia_h" + s, Vector3(0.18 * x, 0.56, 0.6))
-		r.add("pastern_h" + s, "cannon_h" + s, Vector3(0.17 * x, 0.22, 0.56))
-		r.add("hoof_h" + s, "pastern_h" + s, Vector3(0.17 * x, 0.09, 0.5))
+		# quadril no terço de trás da garupa, soldra à frente na altura da
+		# barriga, jarrete atrás (sob a ponta da nádega) e canela quase a prumo
+		r.add("femur_h" + s, "pelvis", Vector3(0.19 * x, 1.24, 0.62))
+		r.add("tibia_h" + s, "femur_h" + s, Vector3(0.22 * x, 0.93, 0.4))
+		r.add("cannon_h" + s, "tibia_h" + s, Vector3(0.18 * x, 0.58, 0.75))
+		r.add("pastern_h" + s, "cannon_h" + s, Vector3(0.17 * x, 0.22, 0.72))
+		r.add("hoof_h" + s, "pastern_h" + s, Vector3(0.17 * x, 0.09, 0.66))
 	return r
 
 
@@ -154,7 +156,8 @@ static func _gait_pose(gp: Dictionary, ph: float) -> Rig.Pose:
 	for i in 4:
 		var front := i < 2
 		var x := (-1.0 if i % 2 == 0 else 1.0) * (0.16 if front else 0.17)
-		var home := FRONT_HOME if front else HIND_HOME
+		# nas andaduras rápidas os posteriores pisam mais à frente, sob a barriga
+		var home := FRONT_HOME if front else HIND_HOME + float(gp["hind_shift"])
 		var lp := fposmod(ph - float(offs[i]), 1.0)
 		var z_on := home - L * 0.5
 		if lp < D:
@@ -228,10 +231,11 @@ static func _gait_pose(gp: Dictionary, ph: float) -> Rig.Pose:
 	p.rot[r.b("ear_r")] = Rig.E(ears, 0.0, 0.1)
 	var tl: float = gp["tail"]
 	var sw := 0.12 * sin(w + 0.5) * (1.0 - tl)
-	p.rot[r.b("tail1")] = Rig.E(-tl * 0.9 + 0.08 * sin(w * (2.0 if gp["bob2"] else 1.0)), 0, sw)
-	p.rot[r.b("tail2")] = Rig.E(-tl * 0.45, 0, sw * 1.2)
-	p.rot[r.b("tail3")] = Rig.E(-tl * 0.35 + 0.05 * sin(w - 1.0), 0, sw * 1.4)
-	p.rot[r.b("tail4")] = Rig.E(-tl * 0.2 + 0.08 * sin(w - 2.0), 0, sw * 1.6)
+	p.rot[r.b("tail1")] = Rig.E(-tl * 0.8 + 0.08 * sin(w * (2.0 if gp["bob2"] else 1.0)), 0, sw)
+	p.rot[r.b("tail2")] = Rig.E(-tl * 0.3, 0, sw * 1.2)
+	# a crina longa da cauda pesa: o sabugo sobe e os fios caem para trás
+	p.rot[r.b("tail3")] = Rig.E(-tl * 0.05 + 0.05 * sin(w - 1.0), 0, sw * 1.4)
+	p.rot[r.b("tail4")] = Rig.E(tl * 0.1 + 0.08 * sin(w - 2.0), 0, sw * 1.6)
 	return p
 
 
@@ -291,8 +295,8 @@ static func _air_pose() -> Rig.Pose:
 	var g := r.fk(p)
 	_solve_leg(r, p, g, "fl", Vector3(-0.16, 0.55, -0.72), -1.6, 0.6, Basis(Vector3.RIGHT, -2.1) * Vector3(0, -1, 0))
 	_solve_leg(r, p, g, "fr", Vector3(0.16, 0.5, -0.76), -1.5, 0.6, Basis(Vector3.RIGHT, -1.9) * Vector3(0, -1, 0))
-	_solve_leg(r, p, g, "hl", Vector3(-0.17, 0.3, 0.62), -0.5, 0.3, Vector3(0, -1, -0.5))
-	_solve_leg(r, p, g, "hr", Vector3(0.17, 0.28, 0.66), -0.5, 0.3, Vector3(0, -1, -0.45))
+	_solve_leg(r, p, g, "hl", Vector3(-0.17, 0.3, 0.76), -0.5, 0.3, Vector3(0, -1, -0.5))
+	_solve_leg(r, p, g, "hr", Vector3(0.17, 0.28, 0.8), -0.5, 0.3, Vector3(0, -1, -0.45))
 	p.rot[r.b("neck1")] = Rig.E(-0.15)
 	p.rot[r.b("head")] = Rig.E(0.1)
 	p.rot[r.b("tail1")] = Rig.E(-0.7)
