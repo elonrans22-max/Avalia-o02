@@ -48,6 +48,16 @@ var _fade := 0.0
 var _focus_vis := 0.0
 var waypoint := Vector3.INF
 var map_image_ready := false
+var map_texture: ImageTexture
+# radar (bússola redonda com mapa) e anéis de vida/fôlego/foco
+const RADAR_R := 110.0
+const RADAR_WORLD := 150.0       # metros do centro até a borda
+const RADAR_C := Vector2(130.0, 232.0)
+var radar_map: ColorRect
+var radar_mat: ShaderMaterial
+var radar_over: Control
+var _blips: Array = []
+var _blip_t := 0.0
 
 
 func _ready() -> void:
@@ -151,14 +161,27 @@ func _set_bar(name: String, v: float, visible_bar := true) -> void:
 
 
 func _build_hud() -> void:
-	# bússola
+	# bússola redonda com mapa (canto inferior esquerdo)
 	compass = Control.new()
-	compass.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	compass.position = Vector2(-300, 14)
-	compass.size = Vector2(600, 44)
+	compass.anchor_top = 1.0
+	compass.anchor_bottom = 1.0
+	compass.position = Vector2(14, -372)
+	compass.size = Vector2(300, 360)
 	compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	compass.draw.connect(_draw_compass)
 	root.add_child(compass)
+	radar_map = ColorRect.new()
+	radar_map.position = RADAR_C - Vector2(RADAR_R, RADAR_R)
+	radar_map.size = Vector2(RADAR_R, RADAR_R) * 2.0
+	radar_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar_mat = ShaderMaterial.new()
+	radar_mat.shader = load("res://shaders/radar.gdshader")
+	radar_map.material = radar_mat
+	compass.add_child(radar_map)
+	radar_over = Control.new()
+	radar_over.size = compass.size
+	radar_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar_over.draw.connect(_draw_radar)
+	compass.add_child(radar_over)
 
 	objective_lbl = _label("", 19)
 	objective_lbl.position = Vector2(28, 84)
@@ -174,15 +197,11 @@ func _build_hud() -> void:
 	honor_lbl.position = Vector2(-260, 46)
 	root.add_child(honor_lbl)
 
-	# barras (canto inferior esquerdo)
-	_bar("VIDA", Color(0.72, 0.15, 0.1), Vector2(32, -110), 240)
-	_bar("FÔLEGO", Color(0.88, 0.85, 0.78), Vector2(32, -76), 240)
-	_bar("FOCO", Color(0.95, 0.65, 0.15), Vector2(32, -42), 240)
-	_bar("CAVALO", Color(0.55, 0.38, 0.2), Vector2(300, -42), 160)
+	# vida, fôlego e foco são anéis desenhados junto com o radar
 	gait_lbl = _label("", 15, Color(0.85, 0.75, 0.55))
 	gait_lbl.anchor_top = 1.0
 	gait_lbl.anchor_bottom = 1.0
-	gait_lbl.position = Vector2(300, -84)
+	gait_lbl.position = Vector2(300, -50)
 	root.add_child(gait_lbl)
 
 	# arma e dinheiro (canto inferior direito)
@@ -503,11 +522,20 @@ func toggle_map() -> void:
 		return
 	var v := not map_panel.visible
 	if v and not map_image_ready and Game.terrain:
-		map_tex.texture = ImageTexture.create_from_image(Game.terrain.make_map_image(512))
-		map_image_ready = true
+		prepare_map()
 	map_panel.visible = v
 	get_tree().paused = v
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if v else Input.MOUSE_MODE_CAPTURED)
+
+
+## Desenha o mapa do vale uma vez (usado pelo radar e pelo mapa grande).
+func prepare_map() -> void:
+	if map_image_ready or Game.terrain == null:
+		return
+	map_texture = ImageTexture.create_from_image(Game.terrain.make_map_image(512))
+	map_tex.texture = map_texture
+	radar_mat.set_shader_parameter("map_tex", map_texture)
+	map_image_ready = true
 
 
 func open_menu(title: String, options: Array) -> void:
@@ -635,51 +663,198 @@ func duel_text(t: String) -> void:
 
 
 # ============================================================ desenho
-func _draw_compass() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var w := compass.size.x
+## Direção da câmera em radianos, 0 = norte (-Z), sentido horário.
+func _cam_heading(cam: Camera3D) -> float:
 	var fwd := -cam.global_transform.basis.z
-	var heading := atan2(fwd.x, -fwd.z)   # 0 = norte (-Z)
-	var bg := Color(0.08, 0.05, 0.03, 0.55)
-	compass.draw_rect(Rect2(0, 8, w, 26), bg)
-	compass.draw_line(Vector2(0, 8), Vector2(w, 8), Color(0.7, 0.55, 0.32, 0.8), 1.0)
-	compass.draw_line(Vector2(0, 34), Vector2(w, 34), Color(0.7, 0.55, 0.32, 0.8), 1.0)
-	var span := PI * 0.75
-	var labels := {0: "N", 45: "NE", 90: "L", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO"}
+	return atan2(fwd.x, -fwd.z)
+
+
+## Ponto do mundo -> posição no radar (o alto do radar é para onde a câmera olha).
+func _radar_pos(from: Vector3, to: Vector3, heading: float, clamp_rim := false) -> Array:
+	var d := Vector2(to.x - from.x, to.z - from.z)
+	var dist := d.length()
+	var a := atan2(d.x, -d.y) - heading
+	var r := dist / RADAR_WORLD * RADAR_R
+	var inside := r <= RADAR_R - 6.0
+	if not inside:
+		if not clamp_rim:
+			return [Vector2.ZERO, false, dist]
+		r = RADAR_R - 8.0
+	return [RADAR_C + Vector2(sin(a), -cos(a)) * r, inside, dist]
+
+
+func _update_radar(cam: Camera3D) -> void:
+	var p: Node3D = Game.player
+	if p == null or radar_mat == null:
+		return
+	var gp := p.global_position
+	radar_mat.set_shader_parameter("center_uv", Vector2((gp.x - Terrain.ORIGIN.x) / Terrain.SIZE, (gp.z - Terrain.ORIGIN.y) / Terrain.SIZE))
+	radar_mat.set_shader_parameter("radius_uv", RADAR_WORLD / Terrain.SIZE)
+	radar_mat.set_shader_parameter("heading", _cam_heading(cam))
+	radar_mat.set_shader_parameter("night", 1.0 if Game.is_night() else 0.0)
+
+
+func _ring(c: Vector2, v: float, col: Color, icon: int) -> void:
+	var ro := radar_over
+	ro.draw_circle(c, 23.0, Color(0.06, 0.04, 0.03, 0.72))
+	ro.draw_arc(c, 19.0, 0.0, TAU, 40, Color(0.25, 0.2, 0.16, 0.9), 5.0, true)
+	if v > 0.001:
+		ro.draw_arc(c, 19.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(v, 0.0, 1.0), 40, col, 5.0, true)
+	var ic := Color(0.97, 0.93, 0.85)
+	match icon:
+		0:  # coração
+			var pts := PackedVector2Array()
+			for i in 24:
+				var t := TAU * float(i) / 24.0
+				pts.append(c + Vector2(16.0 * pow(sin(t), 3.0), -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))) * 0.52 + Vector2(0, -1))
+			ro.draw_colored_polygon(pts, ic)
+		1:  # fôlego: rajadas de ar
+			for k in 3:
+				var y := -6.0 + 6.0 * k
+				var w := 14.0 - absf(k - 1.0) * 4.0
+				ro.draw_line(c + Vector2(-w * 0.5, y), c + Vector2(w * 0.35, y), ic, 2.0, true)
+				ro.draw_arc(c + Vector2(w * 0.35, y - 2.5), 2.5, PI / 2.0, PI * 2.0, 8, ic, 2.0, true)
+		2:  # foco: olho
+			var eye := PackedVector2Array()
+			for i in 20:
+				var t := TAU * float(i) / 20.0
+				eye.append(c + Vector2(cos(t) * 10.0, sin(t) * 5.5 * (1.0 if sin(t) > 0.0 else 1.0)))
+			ro.draw_polyline(eye + PackedVector2Array([eye[0]]), ic, 2.0, true)
+			ro.draw_circle(c, 3.6, ic)
+		3:  # cavalo: ferradura
+			ro.draw_arc(c + Vector2(0, -1), 7.5, PI * 0.0, PI * 1.0, 16, ic, 3.0, true)
+			ro.draw_arc(c + Vector2(0, -1), 7.5, PI * 1.0, PI * 2.0, 16, Color(ic, 0.0), 3.0, true)
+			ro.draw_line(c + Vector2(-7.5, -1), c + Vector2(-7.5, -8), ic, 3.0)
+			ro.draw_line(c + Vector2(7.5, -1), c + Vector2(7.5, -8), ic, 3.0)
+
+
+func _draw_radar() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var p: Node3D = Game.player
+	if cam == null or p == null:
+		return
+	var ro := radar_over
+	var heading := _cam_heading(cam)
+	var gp := p.global_position
+	# anéis de vida, fôlego e foco (e o cavalo, montado)
+	var rc := Vector2(RADAR_C.x - RADAR_R + 24.0, RADAR_C.y - RADAR_R - 34.0)
+	_ring(rc, float(p.get("health")) / 100.0, Color(0.78, 0.16, 0.1), 0)
+	_ring(rc + Vector2(56, 0), float(p.get("stamina")) / 100.0, Color(0.93, 0.9, 0.82), 1)
+	_ring(rc + Vector2(112, 0), float(p.get("focus")) / 100.0, Color(0.96, 0.68, 0.16), 2)
+	var h: Node = Game.horse
+	if p.get("mounted") and h:
+		_ring(rc + Vector2(168, 0), float(h.get("stamina")) / 100.0, Color(0.62, 0.42, 0.22), 3)
+	# moldura
+	ro.draw_arc(RADAR_C, RADAR_R + 2.0, 0.0, TAU, 96, Color(0.1, 0.07, 0.05, 0.95), 5.0, true)
+	ro.draw_arc(RADAR_C, RADAR_R + 6.0, 0.0, TAU, 96, Color(0.78, 0.62, 0.38, 0.85), 1.5, true)
+	# marcas de 15 em 15 graus
 	for deg in range(0, 360, 15):
-		var a := deg_to_rad(deg)
-		var d := wrapf(a - heading, -PI, PI)
-		if absf(d) > span * 0.5:
+		var a := deg_to_rad(deg) - heading
+		var dir := Vector2(sin(a), -cos(a))
+		var l := 9.0 if deg % 90 == 0 else (6.0 if deg % 45 == 0 else 3.5)
+		ro.draw_line(RADAR_C + dir * (RADAR_R - 1.0), RADAR_C + dir * (RADAR_R - 1.0 - l), Color(0.18, 0.12, 0.08, 0.85), 1.5, true)
+	# prédios da cidade (planta baixa de cada casa e loja)
+	for k: String in TownLife.places:
+		var pl: TownLife.Place = TownLife.places[k]
+		if pl.root == null or pl.kind == "plaza" or not is_instance_valid(pl.root):
 			continue
-		var x := w * 0.5 + d / span * w
-		var alpha := 1.0 - absf(d) / (span * 0.5)
-		if labels.has(deg):
-			var s: String = labels[deg]
-			var fs := 20 if s.length() == 1 else 15
-			compass.draw_string(font, Vector2(x - fs * 0.3 * s.length(), 29), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.92, 0.75, alpha))
-		else:
-			compass.draw_line(Vector2(x, 14), Vector2(x, 22), Color(0.9, 0.8, 0.6, alpha * 0.7), 1.0)
-	compass.draw_line(Vector2(w * 0.5, 4), Vector2(w * 0.5, 38), Color(0.95, 0.75, 0.4), 2.0)
-	# objetivo e destino
+		var xf := pl.root.global_transform
+		if xf.origin.distance_squared_to(gp) > (RADAR_WORLD + 30.0) * (RADAR_WORLD + 30.0):
+			continue
+		var poly := PackedVector2Array()
+		var ok := true
+		for c2: Vector2 in [Vector2(-pl.w * 0.5, 0.0), Vector2(pl.w * 0.5, 0.0), Vector2(pl.w * 0.5, -pl.d), Vector2(-pl.w * 0.5, -pl.d)]:
+			var rp3: Array = _radar_pos(gp, xf * Vector3(c2.x, 0.0, c2.y), heading, true)
+			if not rp3[1]:
+				ok = false
+				break
+			poly.append(rp3[0])
+		if ok:
+			ro.draw_colored_polygon(poly, Color(0.36, 0.24, 0.15, 0.78))
+			ro.draw_polyline(poly + PackedVector2Array([poly[0]]), Color(0.2, 0.12, 0.07, 0.9), 1.0, true)
+	# cone de visão
+	var cone := PackedVector2Array([RADAR_C])
+	for i in 13:
+		var a2 := deg_to_rad(-24.0 + 4.0 * i)
+		cone.append(RADAR_C + Vector2(sin(a2), -cos(a2)) * (RADAR_R - 3.0))
+	ro.draw_colored_polygon(cone, Color(0.72, 0.1, 0.06, 0.22))
+	ro.draw_line(RADAR_C, cone[1], Color(0.72, 0.1, 0.06, 0.35), 1.0, true)
+	ro.draw_line(RADAR_C, cone[cone.size() - 1], Color(0.72, 0.1, 0.06, 0.35), 1.0, true)
+	# pessoas e animais por perto
+	for b in _blips:
+		var n := b[0] as Node3D
+		if not is_instance_valid(n):
+			continue
+		var rp: Array = _radar_pos(gp, n.global_position, heading)
+		if not rp[1]:
+			continue
+		var col: Color = b[1]
+		ro.draw_circle(rp[0], float(b[2]) + 1.2, Color(0.1, 0.06, 0.04, col.a * 0.8))
+		ro.draw_circle(rp[0], float(b[2]), col)
+	# objetivo e destino marcado no mapa
 	var targets: Array = []
 	if Game.missions:
 		var op: Vector3 = Game.missions.call("objective_pos")
 		if op != Vector3.INF:
-			targets.append([op, Color(1.0, 0.78, 0.2)])
+			targets.append([op, Color(1.0, 0.76, 0.18)])
 	if waypoint != Vector3.INF:
-		targets.append([waypoint, Color(0.6, 0.85, 1.0)])
+		targets.append([waypoint, Color(0.55, 0.82, 1.0)])
 	for t in targets:
-		var tp: Vector3 = t[0]
-		var to := tp - cam.global_position
-		var ta := atan2(to.x, -to.z)
-		var d2 := clampf(wrapf(ta - heading, -PI, PI), -span * 0.5, span * 0.5)
-		var x2 := w * 0.5 + d2 / span * w
-		var pts := PackedVector2Array([Vector2(x2, 36), Vector2(x2 - 7, 44), Vector2(x2, 52), Vector2(x2 + 7, 44)])
-		compass.draw_colored_polygon(pts, t[1])
-		var dist := int(Vector2(to.x, to.z).length())
-		compass.draw_string(font_body, Vector2(x2 - 20, 68), "%dm" % dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, t[1])
+		var rp2: Array = _radar_pos(gp, t[0], heading, true)
+		var m: Vector2 = rp2[0]
+		var dm := PackedVector2Array([m + Vector2(0, -8), m + Vector2(6, 0), m + Vector2(0, 8), m + Vector2(-6, 0)])
+		ro.draw_colored_polygon(dm, Color(0.1, 0.06, 0.03))
+		ro.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -6), m + Vector2(4.5, 0), m + Vector2(0, 6), m + Vector2(-4.5, 0)]), t[1])
+		if not rp2[1]:
+			var txt := "%dm" % int(rp2[2])
+			var off := (m - RADAR_C).normalized() * 24.0
+			ro.draw_string(font_body, m + off + Vector2(-14, 5) + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0, 0.8))
+			ro.draw_string(font_body, m + off + Vector2(-14, 5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, t[1])
+	# pontos cardeais na borda (giram com a câmera)
+	var cards := {0: "N", 90: "L", 180: "S", 270: "O"}
+	for deg: int in cards:
+		var a3 := deg_to_rad(deg) - heading
+		var cp := RADAR_C + Vector2(sin(a3), -cos(a3)) * (RADAR_R + 0.0)
+		var s: String = cards[deg]
+		var fs := 19 if deg == 0 else 16
+		ro.draw_circle(cp, 11.0, Color(0.08, 0.05, 0.03, 0.9))
+		var tc := Color(0.86, 0.2, 0.12) if deg == 0 else Color(0.97, 0.92, 0.82)
+		ro.draw_string(font, cp + Vector2(-fs * 0.34, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
+	# seta do jogador (para onde ele está virado)
+	var model: Node3D = p.get("model")
+	var pa := 0.0
+	if model:
+		var f := model.global_transform.basis.z
+		pa = atan2(f.x, -f.z) - heading + PI
+	var fw := Vector2(sin(pa), -cos(pa))
+	var rt := Vector2(-fw.y, fw.x)
+	var tri := PackedVector2Array([RADAR_C + fw * 10.0, RADAR_C - fw * 6.0 + rt * 6.5, RADAR_C - fw * 3.0, RADAR_C - fw * 6.0 - rt * 6.5])
+	ro.draw_colored_polygon(tri, Color(0.97, 0.95, 0.9))
+	ro.draw_polyline(tri + PackedVector2Array([tri[0]]), Color(0.08, 0.05, 0.03), 1.5, true)
+
+
+## Lista de quem aparece no radar (refeita poucas vezes por segundo).
+func _refresh_blips() -> void:
+	_blips.clear()
+	var p: Node3D = Game.player
+	if p == null:
+		return
+	var r2 := RADAR_WORLD * RADAR_WORLD
+	for n in get_tree().get_nodes_in_group("npcs"):
+		var nn := n as Node3D
+		if nn == null or not nn.visible or n.get("state") == "dead":
+			continue
+		if nn.global_position.distance_squared_to(p.global_position) > r2:
+			continue
+		if n.get("hostile"):
+			_blips.append([nn, Color(0.85, 0.12, 0.08), 3.6])
+		elif n.get("role") == "lawman":
+			_blips.append([nn, Color(0.25, 0.4, 0.75, 0.95), 2.8])
+		else:
+			_blips.append([nn, Color(0.22, 0.16, 0.11, 0.75), 2.3])
+	var h: Node3D = Game.horse
+	if h and is_instance_valid(h) and not p.get("mounted") and h.global_position.distance_squared_to(p.global_position) < r2:
+		_blips.append([h, Color(0.55, 0.33, 0.15), 3.4])
 
 
 func _draw_crosshair() -> void:
@@ -794,19 +969,21 @@ func _process(delta: float) -> void:
 	if not Game.started or p == null:
 		return
 	clock_lbl.text = Game.clock_text()
-	var hp: float = p.get("health")
-	_set_bar("VIDA", hp / 100.0)
-	_set_bar("FÔLEGO", float(p.get("stamina")) / 100.0)
-	_set_bar("FOCO", float(p.get("focus")) / 100.0)
 	var mounted: bool = p.get("mounted")
 	var h: Node = Game.horse
-	_set_bar("CAVALO", float(h.get("stamina")) / 100.0 if h else 0.0, mounted)
 	gait_lbl.text = (Horse.GAIT_NAMES[h.get("gait")] if mounted and h else "")
 	var wd: Dictionary = p.call("weapon")
 	weapon_lbl.text = wd.name + ("  (recarregando)" if p.get("_reloading") else "")
 	ammo_lbl.text = "%d / %d" % [wd.clip, Game.ammo_reserve[p.get("current")]]
 	weapon_lbl.modulate.a = 1.0 if _weapon_flash > 0.0 or p.get("aiming") else 0.75
-	compass.queue_redraw()
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_update_radar(cam)
+	_blip_t -= rd
+	if _blip_t <= 0.0:
+		_blip_t = 0.25
+		_refresh_blips()
+	radar_over.queue_redraw()
 	crosshair.queue_redraw()
 	marks_layer.queue_redraw()
 	if map_panel.visible:

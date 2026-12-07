@@ -110,6 +110,7 @@ func _ready() -> void:
 	title_cam.far = 6000.0
 	add_child(title_cam)
 	title_cam.current = true
+	hud.prepare_map()
 	hud.hide_loading()
 	hud.show_title()
 	Sfx.play_music("music_theme", -6.0)

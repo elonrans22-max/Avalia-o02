@@ -127,7 +127,8 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - Fauna: coiotes atacam à noite e cervos fogem. As peles dos animais abatidos podem ser vendidas.
 - Sistemas de honra, procurado/recompensa e economia (lojas, bar, médico), além de salvar e carregar.
 - História em várias etapas: o xerife, a Gangue Varga, o baú da gangue, um **duelo** ao som do sino, o Bando do Lobo e, por fim, mundo livre com cartazes de recompensa aleatórios e emboscadas na estrada.
-- Bússola com marcador de objetivo, mapa com relevo, legendas e notificações.
+- **Bússola redonda com mapa** no canto inferior esquerdo: o mapa do vale em tom de papel envelhecido gira com a câmera, com N, L, S e O na borda (o N em vermelho), cone de visão, seta mostrando para onde o personagem está virado, as plantas dos prédios da cidade, pontos para moradores (azul para a lei, vermelho para inimigos) e para o seu cavalo, e o losango do objetivo ou do destino marcado (na borda, com a distância, quando está longe).
+- Acima dela, **anéis de Vida, Fôlego e Foco** (e do cavalo, montado) que se esvaziam como relógios. Mapa grande com relevo (M), legendas e notificações.
 
 **Vida no Velho Oeste: Pedra Seca viva**
 - **Todos os prédios da rua têm interior** e uma **porta de verdade**. A porta gira na dobradiça quando você ou um morador chega perto, range ao abrir e bate ao fechar. O saloon tem portas vaivém que balançam e voltam com mola. Fora do horário a loja fica trancada: a porta não abre, a maçaneta chacoalha e aparece "Fechado (abre às 8h)".
@@ -332,3 +333,7 @@ A Praça da Concórdia com o coreto, e as plantações do Rancho Monteiro:
 A passada antes e depois da correção (ciclo da caminhada em oito quadros):
 
 ![Caminhada](docs/caminhada.jpg)
+
+O HUD com a bússola redonda (câmera virada para o oeste: o O fica no alto e o N à direita):
+
+![HUD com bússola](docs/hud_bussola.jpg)
