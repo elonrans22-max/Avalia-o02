@@ -638,6 +638,39 @@ def duel_theme():
     return reverb(x, 0.9, 2.0)[: len(t)]
 
 
+# ---------------------------------------------------------------- carroça
+def wagon_loop(dur=4.0):
+    """Carroça andando: rodas com aro de ferro no chão de terra, cascalho,
+    rangido da madeira do leito, solavancos e o tilintar das correntes."""
+    t = t_axis(dur)
+    n = rng.standard_normal(len(t))
+    # rolar: ronco grave com batidas das juntas do aro (rodas giram ~1 volta/s)
+    roll = lowpass_fast(n, 180) * (0.75 + 0.25 * np.sin(2 * np.pi * t * 4 / dur))
+    x = roll * 0.9
+    grit = bandpass_fast(rng.standard_normal(len(t)), 1500, 6000) * 0.08
+    x += grit * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * t * 2 / dur)))
+    # pedrinhas esmagadas pelo aro
+    for _ in range(int(dur * 14)):
+        k = rng.uniform(0, dur - 0.05)
+        place_at(x, bandpass_fast(rng.standard_normal(400), 1200, 5000) * np.exp(-np.arange(400) / 60) * rng.uniform(0.1, 0.35), k)
+    # solavancos: baque surdo da madeira
+    for k in range(5):
+        tt = t_axis(0.3)
+        thud = np.sin(2 * np.pi * (70 + 20 * rng.random()) * tt) * env_exp(tt, 18) + lowpass_fast(rng.standard_normal(len(tt)), 400) * env_exp(tt, 25) * 0.6
+        place_at(x, thud * rng.uniform(0.4, 0.8), k * dur / 5 + rng.uniform(0, 0.4))
+    # rangidos da madeira (atrito "stick-slip")
+    for k in range(3):
+        d = rng.uniform(0.35, 0.6)
+        tt = t_axis(d)
+        f = rng.uniform(180, 320) + 60 * np.sin(np.pi * tt / d) + 15 * np.sin(2 * np.pi * 13 * tt)
+        stick = np.sign(np.sin(np.cumsum(2 * np.pi * f / SR))) * (0.5 + 0.5 * (rng.random(len(tt)) > 0.4))
+        place_at(x, bandpass_fast(stick, 250, 2200) * np.sin(np.pi * tt / d) ** 2 * 0.22, k * dur / 3 + rng.uniform(0.2, 0.9))
+    # correntes e argolas do arreio
+    for _ in range(int(dur * 5)):
+        place_at(x, metal_click(rng.uniform(1800, 3200), 0.08, 90, 0.6) * rng.uniform(0.05, 0.14), rng.uniform(0, dur - 0.1))
+    return x
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     write("revolver", gunshot(False))
@@ -683,6 +716,7 @@ def main():
         write("talk_m%d" % i, babble(False, 2.0 + 0.3 * i, False, 10 + i))
         write("talk_f%d" % i, babble(True, 1.9 + 0.3 * i, False, 20 + i))
     write("conductor", babble(False, 1.8, True, 31))
+    write("wagon_loop", wagon_loop())
 
 
 if __name__ == "__main__":

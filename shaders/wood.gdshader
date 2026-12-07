@@ -9,14 +9,15 @@ uniform float plank_width = 0.22;
 uniform int plank_axis = 0;
 uniform float paint_amount = 0.0;
 uniform vec3 paint_color : source_color = vec3(0.6, 0.2, 0.15);
+uniform bool local_space = false;   // objetos que se movem (carroça)
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 
 varying vec3 wpos;
 varying vec3 wnorm;
 
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	wpos = local_space ? VERTEX : (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = local_space ? NORMAL : normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }

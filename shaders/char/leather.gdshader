@@ -26,8 +26,17 @@ void fragment() {
 	float h = wp.y - NODE_POSITION_WORLD.y;
 	float dk = dust * (1.0 - smoothstep(0.0, 0.5, h)) * (0.5 + 0.5 * ch_noise(uv * 50.0));
 	c = mix(c, c * 0.6 + dust_color * 0.4, clamp(dk, 0.0, 0.6));
+	// arranhões finos e claros
+	float sc = smoothstep(0.985, 1.0, sin(uv.x * 230.0 + ch_noise(uv * 14.0) * 9.0) * ch_noise(uv * 18.0 + 2.0) * 1.4);
+	c = mix(c, c * 1.7 + vec3(0.05, 0.035, 0.02), sc * 0.5 * wear);
+	// vincos de dobra escurecem; poeira assenta no que está virado para cima
+	c *= 0.86 + 0.18 * smoothstep(0.2, 0.8, crease);
+	vec3 wn = ch_world_n(INV_VIEW_MATRIX, NORMAL);
+	float top = smoothstep(0.5, 0.95, wn.y) * dust;
+	c = mix(c, c * 0.7 + dust_color * 0.3, top * 0.5 * ch_noise(uv * 25.0));
 	ALBEDO = c;
-	ROUGHNESS = clamp(0.5 + 0.25 * grain + w * 0.25 + dk * 0.4, 0.3, 0.95);
+	// couro ensebado brilha mais onde é mais usado
+	ROUGHNESS = clamp(0.5 + 0.25 * grain + w * 0.25 + dk * 0.4 + top * 0.2 - (1.0 - w) * 0.08, 0.28, 0.95);
 	SPECULAR = 0.45;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;

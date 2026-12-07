@@ -46,3 +46,19 @@ float ch_fade(vec2 uv, float scale) {
 	vec2 w = fwidth(uv * scale);
 	return clamp(1.5 - max(w.x, w.y) * 2.0, 0.0, 1.0);
 }
+
+// normal no mundo a partir da normal da câmera
+vec3 ch_world_n(mat4 inv_view, vec3 n) {
+	return normalize((inv_view * vec4(n, 0.0)).xyz);
+}
+
+// respingos: manchas pequenas e irregulares (lama, gotas)
+float ch_spots(vec2 p, float density) {
+	vec2 i = floor(p);
+	vec2 f = fract(p) - 0.5;
+	float h = ch_hash(i);
+	vec2 o = vec2(ch_hash(i + 7.3), ch_hash(i + 3.1)) - 0.5;
+	float r = 0.12 + 0.2 * ch_hash(i + 1.7);
+	float d = length(f - o * 0.5) - r * (0.75 + 0.5 * ch_noise(p * 6.0));
+	return step(1.0 - density, h) * smoothstep(0.03, -0.03, d);
+}

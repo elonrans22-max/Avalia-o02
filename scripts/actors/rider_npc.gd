@@ -234,6 +234,15 @@ func _blocked(dir: Vector3) -> float:
 		var d := to.length()
 		if d < 9.0 and to.dot(dir) > d * 0.7:
 			limit = minf(limit, maxf(float(r.get("speed")) - 0.3, 0.0) if d < 6.0 else float(r.get("speed")) + 0.5)
+	# carroça na frente, na mesma mão: vai atrás dela
+	for w in get_tree().get_nodes_in_group("wagons"):
+		var wn := w as WagonNPC
+		var to := wn.global_position - me
+		to.y = 0.0
+		var d := to.length()
+		var wd := (WagonNPC.sample(wn.s + 2.0) - WagonNPC.sample(wn.s)).normalized()
+		if d < 10.0 and to.dot(dir) > d * 0.8 and wd.dot(dir) > 0.3:
+			limit = minf(limit, maxf(wn.speed - 0.3, 0.0) if d < 5.0 else wn.speed + 0.5)
 	return limit
 
 

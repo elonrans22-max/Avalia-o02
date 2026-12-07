@@ -36,6 +36,9 @@ var aiming := false
 var mounted := false
 var horse: Node3D = null
 var locked := false
+var cinematic := false     # cinemática: só acompanha o cavalo e as animações
+var dismounting := 0.0     # > 0 enquanto desce do cavalo (animação)
+var _dis_horse: Node3D
 var force_aim := false
 var dead := false
 var _fire_cd := 0.0
@@ -116,6 +119,8 @@ func weapon() -> Dictionary:
 
 # ------------------------------------------------------------ entrada
 func _unhandled_input(event: InputEvent) -> void:
+	if cinematic:
+		return
 	if not Game.started or get_tree().paused or dead:
 		return
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
@@ -178,6 +183,12 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		_update_camera(delta)
 		return
+	if cinematic:
+		if dismounting > 0.0:
+			_dismount_tick(delta)
+		elif mounted:
+			_ride(delta)
+		return
 
 	aiming = (Input.is_action_pressed("aim") or force_aim or in_focus) and not get_tree().paused
 	if _reloading:
@@ -208,7 +219,9 @@ func _physics_process(delta: float) -> void:
 	if in_focus and not aiming:
 		exit_focus()
 
-	if mounted:
+	if dismounting > 0.0:
+		_dismount_tick(delta)
+	elif mounted:
 		_ride(delta)
 	else:
 		_walk(delta)
@@ -387,6 +400,8 @@ func muzzle_position() -> Vector3:
 
 
 func try_fire() -> void:
+	if dismounting > 0.0:
+		return
 	if _fire_cd > 0.0 or mounted and not aiming and false:
 		return
 	var wd := weapon()
@@ -623,8 +638,20 @@ func mount(h: Node3D) -> void:
 	Sfx.play_3d("neigh", h.global_position, -8.0, 0.1)
 
 
-func dismount() -> void:
+## Desce do cavalo. Com animated (cavalo parado ou quase), a descida é
+## animada pelo lado esquerdo; senão o personagem pula para o lado.
+func dismount(animated := false) -> void:
 	if not mounted:
+		return
+	if animated and horse and is_instance_valid(horse) and (horse as CharacterBody3D).velocity.length() < 1.5:
+		mounted = false
+		_dis_horse = horse
+		horse = null
+		_dis_horse.call("set_rider", null)
+		dismounting = HumanRig.DISMOUNT_LEN
+		aiming = false
+		model.set_holding(0)
+		model.play_dismount()
 		return
 	mounted = false
 	collision_layer = 2
@@ -639,6 +666,34 @@ func dismount() -> void:
 			p.y = Game.terrain.get_height(p.x, p.z) + 0.1
 		global_position = p
 	model.rotation.x = 0.0
+	velocity = Vector3.ZERO
+
+
+func _dismount_tick(delta: float) -> void:
+	dismounting -= delta
+	var h := _dis_horse
+	if h == null or not is_instance_valid(h):
+		dismounting = 0.0
+	if dismounting > 0.0:
+		# continua preso à sela enquanto a animação desce
+		var sp: Transform3D = h.call("saddle_transform")
+		global_transform = Transform3D(Basis(), sp.origin - Vector3(0, 0.88, 0))
+		velocity = Vector3.ZERO
+		model.rotation.y = h.rotation.y
+		model.rotation.x = lerpf(model.rotation.x, 0.0, minf(1.0, delta * 4.0))
+		return
+	# fim: o personagem fica de pé onde a animação terminou
+	var end := global_position
+	if h and is_instance_valid(h):
+		end = model.global_transform * (HumanRig.DISMOUNT_END + Vector3(0, HumanRig.ride_ground(), 0))
+	if Game.terrain:
+		end.y = Game.terrain.get_height(end.x, end.z) + 0.02
+	global_position = end
+	model.rotation.x = 0.0
+	model.state = "idle"
+	collision_layer = 2
+	collision_mask = 1 | 4 | 16
+	_dis_horse = null
 	velocity = Vector3.ZERO
 
 
@@ -668,8 +723,10 @@ func _find_interact() -> void:
 
 
 func do_interact() -> void:
+	if dismounting > 0.0:
+		return
 	if mounted:
-		dismount()
+		dismount(true)
 		return
 	if _interact_target and is_instance_valid(_interact_target):
 		_interact_target.call("interact", self)

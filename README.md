@@ -34,11 +34,33 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 ## O que tem no jogo
 
+**Abertura**
+- Ao começar, uma **cinemática** mostra a chegada de Elias a Pedra Seca. Ele vem a trote pela estrada do oeste, numa grua que desce enquanto ele se aproxima. Depois vem um travelling baixo ao lado do cavalo, com cascos, poeira e o letreiro da cidade passando, e o nome do lugar aparece na tela. Na entrada ele diminui para o passo, e a câmera passa por cima do ombro, com a rua se abrindo à frente.
+- No close do rosto ele vira a cabeça e o tronco para os moradores na calçada. O contraplano, por trás do ombro de quem o observa, mostra o morador olhando de volta e comentando: "Mais um forasteiro...". Num plano geral da rua, ele cruza com uma carroça. Por fim para na frente da cadeia e **desce do cavalo**: firma a mão no arreio, fica de pé no estribo esquerdo, passa a perna por cima da garupa, apoia o pé direito no chão, tira o esquerdo do estribo e se ajeita ao lado do cavalo.
+- A cena tem barras de cinema, cortes secos entre os planos e saltos de montagem na rua, como num filme. No fim, a câmera da cena desliza até a câmera do jogo. Espaço, Enter ou E pulam a cinemática.
+- O cavalo da cena é conduzido pela mesma física do jogo, então andaduras, cascos e terreno se comportam igual.
+
 **Mundo**
 - Mapa de 1,6 × 1,6 km com planícies desérticas, mesas e torres de arenito com estratos de rocha, um cânion com rio e montanhas no horizonte. O terreno tem dois níveis de detalhe.
 - A cidade de **Pedra Seca**: fachadas falsas, varandas de tábuas, saloon com interior (balcão, garrafas, piano, mesas de pôquer e lustres), xerife, armazém, armeiro, médico, funerária, hotel, igreja com campanário, estábulo, caixa d'água, forca, cavalos amarrados, carroças e lampiões.
 - **Cataventos** de fazenda nas duas entradas da cidade, no rancho e atrás das casas: torre treliçada com escada e plataforma, roda de pás de chapa galvanizada com ferrugem, leme que vira a roda contra o vento, manivela e vara da bomba subindo e descendo, caixa d'água de aduelas e cocho. A roda tem inércia: acelera nas rajadas, desacelera na calmaria e, quando o vento passa do limite, o leme dobra e tira a roda do vento. O rangido acompanha a velocidade.
 - Ferrovia com dormentes, ponte de cavaletes sobre o rio, estação, postes de telégrafo e um **trem a vapor** que passa de tempos em tempos e **para na estação de Pedra Seca**: apita de longe, o agente toca a sineta da plataforma, o sino da locomotiva badala enquanto ela freia (frenagem calculada para os vagões de passageiros pararem na plataforma), os freios guincham nos últimos metros e o vapor escapa ao parar. Parado, o motor fica em marcha lenta; o condutor anuncia a parada e depois chama "todos a bordo", o trem apita e sai acelerando, soltando baforadas grossas. O ritmo do "tchuc-tchuc" e as rodas acompanham a velocidade.
+- **Poço Fundo**, vilarejo de adobe na estrada oeste, a uns 470 m da cidade, que continua igual. Tem:
+  - capela de Santa Luzia, com espadanha, sino de bronze, contrafortes e porta em arco;
+  - poço com sarilho, telhadinho e cocho no meio da praça;
+  - Cantina do Poço, com frontão escalonado, mesas na ramada e réstias de pimenta;
+  - dez casas de adobe com vigas aparentes, fornos de barro e ramadas;
+  - curral com cavalos, moinho e carroça parada;
+  - oito aldeões com rotina própria.
+- As paredes usam um shader de reboco de barro com caiação que descasca, tijolos de adobe onde o reboco caiu, rachaduras, barra de terra junto ao chão e escorridos.
+- **Carroças** vão e voltam entre a ponta leste de Pedra Seca e Poço Fundo, pela mão direita. Andam a passo dentro dos povoados e a trote na estrada, e fazem uma volta larga nas pontas.
+  - Construção: leito de tábuas pintadas com fueiros e ferragens, banco com encosto e estribo, freio de alavanca com sapatas, barril d'água e lampião.
+  - Rodas raiadas com aro de ferro, as dianteiras menores. Elas giram conforme a velocidade, e o jogo dianteiro esterça na direção da parelha.
+  - Variantes: toldo de lona sobre arcos ou leito aberto com caixotes, sacos e barris.
+  - A parelha usa arreio de tração: coalheira acolchoada, cangalhas com bolas de latão, tirantes até os balancins, selote com passadores, retranca em volta da garupa e antolhos.
+  - O cocheiro vai sentado segurando as guias, que vão dos passadores até as mãos dele. Ele balança com o banco, olha em volta e de vez em quando sacode as guias.
+  - A carroça para quando há alguém na frente. Os cavaleiros andam atrás dela, e o som acompanha a velocidade: rodas no cascalho, rangido da madeira, correntes e cascos.
+  - Se o cocheiro é baleado, ele cai do banco e a parelha dispara até cansar.
 - Outros lugares: Rancho Monteiro (curral, celeiro, poço), acampamento da gangue (barracas, fogueira, torre de vigia), Mina Esperança, cemitério e o velho mirante.
 - Cactos saguaro, capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, bolas de feno rolando, poeira no ar e urubus voando em círculos.
 - **Vento e poeira**: o vento tem rajadas. Nelas o capim deita mais, a poeira no ar engrossa, lençóis de poeira rasteira varrem o chão e o som do vento sobe, com uivos e lufadas vindas de lados diferentes. De tempos em tempos um **redemoinho de poeira** aparece a barlavento, anda serpenteando com o vento (coluna em espiral, mais larga no alto, com saia de poeira girando no chão e chiado próprio) e arrasta as bolas de feno que encontra.
@@ -53,10 +75,22 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 **Personagens e cavalos**
 - Pessoas e cavalos têm **esqueleto de verdade** (Skeleton3D) e malhas com pesos de pele, geradas por código. As animações são gravadas como clipes do Godot e misturadas por uma AnimationTree.
 - Rostos esculpidos por campo de distância, com malha mais densa (120 × 92 pontos): crânio, arco das maçãs do rosto, mandíbula com ângulo marcado, queixo, nariz com dorso, ponta, columela, asas e narinas, lábios com arco do cupido, filtro e sulco do queixo, pálpebras que envolvem o globo do olho e dobra sob a arcada. Olhos com íris e seis tipos de rosto. Nos dois femininos a mandíbula é mais alta e estreita, com ossos mais finos, e afina suavemente até o queixo, sem saliência no encontro dos dois; o sulco entre o lábio e o queixo é mais raso, sem covinhas sob os cantos da boca. Pele com tom avermelhado nas bochechas e no nariz, barba por fazer, sobrancelhas e sujeira.
-- Roupas em camadas: camisa (lisa, xadrez ou listrada), calça de brim, sobretudo longo com aba que balança, colete com corrente de relógio, vestido, xale, lenço, bandana, cinturão com balas e coldre, botas com esporas e chapéus de feltro amassados. Tecido, couro e cabelo têm shaders próprios (trama, desgaste, poeira perto do chão, fios).
-- Animações humanas: quatro jeitos de esperar parado (respirando, mudando o peso, polegares no cinto, braços cruzados), andar, trotar, correr e disparar com o pé apoiado no chão sem deslizar, mirar revólver e rifle (a mão de apoio segura a telha do rifle), recarregar, saltar, cavalgar, encolher-se de medo e quedas para frente e para trás. Por cima delas: inclinação da mira, coice da arma, tremor ao levar tiro e a cabeça que acompanha o jogador.
+- Roupas em camadas: camisa (lisa, xadrez ou listrada), calça de brim, sobretudo longo com aba que balança, colete com corrente de relógio, vestido, xale, lenço, bandana, cinturão com balas e coldre, botas com esporas e chapéus de feltro amassados. Tecido, couro e cabelo têm shaders próprios. Os detalhes são todos procedurais:
+  - **tecido**: trama, desgaste, poeira perto do chão, sombra no fundo das dobras, respingos de lama na barra, manchas de suor e desbotado de sol no que fica virado para cima (ombros, copa do chapéu);
+  - **couro**: arranhões finos e claros, vincos escuros, poeira assentada e brilho de sebo onde é mais usado;
+  - **pele**: sardas e pintas, variação de tom e manchas de suor que brilham.
+- Animações humanas: quatro jeitos de esperar parado (respirando, mudando o peso, polegares no cinto, braços cruzados), andar, trotar, correr e disparar com o pé apoiado no chão sem deslizar, mirar revólver e rifle (a mão de apoio segura a telha do rifle), recarregar, saltar, cavalgar, encolher-se de medo e quedas para frente e para trás. Por cima delas, uma camada procedural:
+  - inclinação da mira, coice da arma e tremor ao levar tiro;
+  - a cabeça acompanha pontos de interesse, também a cavalo, quando o tronco gira junto;
+  - o corpo se inclina para dentro das curvas, para a frente ao acelerar e para trás ao frear;
+  - quando não há nada para olhar, a cabeça dá olhadas rápidas em volta e segura o olhar;
+  - depois de correr, o peito e os ombros arfam e o fôlego volta aos poucos.
+- Duas animações novas:
+  - **descer do cavalo**: estribo esquerdo, perna por cima da garupa e pés no chão. É usada no jogo quando o cavalo está parado e na abertura;
+  - **cocheiro sentado** com as guias nas mãos.
 - O cavalo tem anatomia de cavalo: cernelha, garupa, escápula, cotovelo, joelho, jarrete, canela com tendões, boleto, quartela e casco, crina, topete e cauda em mechas, pelagens baias com canelas pretas, meias brancas, listra na cara e tordilho.
 - Andaduras com a sequência real dos cascos: **passo** em quatro tempos (lateral), **trote** em pares diagonais, **meio-galope** em três tempos e **galope** em quatro tempos com fase de suspensão. Cada casco apoiado fica parado no chão (cinemática inversa), o corpo sobe e desce, o pescoço acompanha o ritmo e a cauda se levanta na velocidade. Parado, ele descansa uma pata traseira, mexe as orelhas, espanta moscas e pasta.
+- Arreio de tração para os cavalos de carroça. A malha é skinnada junto com o corpo, então tudo acompanha o andar.
 - Arreios completos: manta, sela de vaqueiro com santo-antônio e patilha, loros e estribos de madeira, barrigueira, alforjes, cobertor enrolado, cabeçada, focinheira, freio e rédeas.
 
 **Jogabilidade**
@@ -88,7 +122,10 @@ scripts/
                        train.gd, birds.gd, mesh_factory.gd (malhas e materiais procedurais),
                        windmill.gd (catavento), dust_devil.gd (redemoinho de poeira)
   actors/              player.gd, horse.gd, npc.gd, rider_npc.gd (moradores a cavalo),
+                       wagon_npc.gd e wagon_model.gd (carroças e parelhas),
                        animal.gd e os modelos procedurais
+  systems/intro_cinematic.gd  cinemática de abertura (planos, letreiro, descida do cavalo)
+  world/village.gd     vilarejo de Poço Fundo (capela, poço, cantina, casas de adobe)
   actors/weapons/      gun_model.gd: revólver e rifle com peças móveis e estojos
   actors/rig/          esqueleto e animações (rig.gd, human_rig.gd, horse_rig.gd),
                        malhas com pesos de pele (skin_mesh.gd, human_mesh.gd,
@@ -99,6 +136,7 @@ shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e p
 shaders/char/          pele, olhos, cabelo, tecido, couro e pelagem de cavalo
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
+shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
 ```
@@ -111,7 +149,8 @@ Para regenerar os sons, rode `python3 tools/gen_audio.py`.
 godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --quality=3
 ```
 
-- `--autostart`: pula a tela de título.
+- `--autostart`: pula a tela de título (e a cinemática).
+- `--intro`: com `--autostart`, começa pela cinemática de abertura. `--intro-log` imprime o plano e a posição do cavalo a cada segundo.
 - `--time=H`: define a hora do dia.
 - `--stage=N`: pula para a etapa N da história.
 - `--at=x,z[,yaw[,pitch]]`: posiciona o jogador.
@@ -128,11 +167,12 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --cam=1.57,1.6,4.6,1.3
 ```
 
-- `--what=human|horse|lineup|guns|windmill|devil|faces`: uma pessoa, um cavalo, a fila com seis visuais, as armas ampliadas, o catavento, o redemoinho ou os seis rostos sem chapéu (`--only=N` mostra só um).
+- `--what=human|horse|lineup|guns|windmill|devil|faces|wagon`: uma pessoa, um cavalo, a fila com seis visuais, as armas ampliadas, o catavento, o redemoinho, os seis rostos sem chapéu (`--only=N` mostra só um) ou a carroça com a parelha (`--covered=0` para o leito aberto, `--turn=X` para esterçar).
 - Armas: `--gunact=cock|fire|reload|spent` e `--firedt=S` (o disparo acontece S segundos antes da captura).
 - `--look=N`, `--style=N`: visual e jeito de esperar parado.
-- `--state=idle|walk|aim|cower`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
-- Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--coat=r,g,b`, `--mane=r,g,b`.
+- `--state=idle|walk|aim|cower|sit`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
+- Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b`, `--mane=r,g,b`.
+- `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.
 - `--cam=ângulo,altura,distância,alvo_y[,alvo_z]`, `--t=S --out=arquivo.png`: salva a imagem após S segundos.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
@@ -145,6 +185,22 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 | ![Personagens](docs/personagens.jpg) | ![Cavalo e cavaleiro](docs/cavalo_e_cavaleiro.jpg) |
 | ![Catavento na entrada da cidade](docs/catavento_entrada.jpg) | ![Trem parado na estação, com o condutor anunciando a parada](docs/trem_estacao.jpg) |
 | ![Moradores a cavalo na rua principal](docs/cavaleiros.jpg) | ![Conversa entre moradores, com balão e legenda](docs/conversa.jpg) |
+
+Cinemática de abertura (da esquerda para a direita, de cima para baixo): a grua na estrada, o travelling com o letreiro, a entrada na rua por cima do ombro, o close olhando os moradores, o contraplano do morador, o plano geral da rua e a parada na frente da cadeia:
+
+![Cinemática de abertura](docs/cinematica.jpg)
+
+Descendo do cavalo (seis momentos da animação):
+
+![Desmontar](docs/desmontar.jpg)
+
+Carroças: de toldo e de leito aberto, com a parelha no arreio de tração e o cocheiro segurando as guias:
+
+![Carroça](docs/carroca.jpg)
+
+O vilarejo de Poço Fundo, com o poço e a capela:
+
+![Vilarejo](docs/vilarejo.jpg)
 
 Revólver e rifle (no alto, os dois de lado; embaixo, o revólver de perto pelos dois lados, com o cão armado, e o rifle com a alavanca abrindo depois do tiro):
 

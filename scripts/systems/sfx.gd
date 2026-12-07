@@ -10,7 +10,7 @@ const SOUNDS := [
 ]
 const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
 	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop",
-	"music_theme", "music_saloon", "music_duel"]
+	"music_theme", "music_saloon", "music_duel", "wagon_loop"]
 
 var streams := {}
 var pool3d: Array[AudioStreamPlayer3D] = []

@@ -29,10 +29,17 @@ void fragment() {
 	float brow = (1.0 - COLOR.a) * brows;
 	float strands = ch_noise(vec2(uv.x * 900.0, uv.y * 120.0));
 	base = mix(base, hair_color * 0.75, clamp(brow * (0.55 + 0.6 * strands), 0.0, 1.0));
+	// variação de tom: sardas e pintas, vasinhos e sombra de veias finas
+	float freck = ch_spots(uv * 160.0, 0.18) * (0.35 + 0.65 * smoothstep(0.4, 0.7, n_low));
+	base = mix(base, base * vec3(0.78, 0.62, 0.52), freck * 0.35);
+	float mottle = ch_fbm(uv * 45.0 + 4.0);
+	base *= vec3(1.0 + 0.04 * (mottle - 0.5), 1.0 - 0.03 * (mottle - 0.5), 1.0 - 0.05 * (mottle - 0.5));
 	// poeira do caminho
 	base = mix(base, base * vec3(0.92, 0.85, 0.75), dirt * smoothstep(0.45, 0.8, ch_fbm(uv * 30.0)));
 	ALBEDO = base;
-	float oil = COLOR.r * 0.25;
+	// pele oleosa no nariz e nas maçãs; suor em manchas que brilham
+	float sweat = smoothstep(0.62, 0.8, ch_fbm(uv * 22.0 + 8.0)) * 0.12;
+	float oil = COLOR.r * 0.25 + sweat;
 	ROUGHNESS = clamp(0.58 - oil - 0.1 * COLOR.b + 0.15 * pores + brow * 0.25, 0.25, 0.95);
 	SPECULAR = 0.42;
 	NORMAL = ch_bump(NORMAL, VERTEX, (pores * 0.00012 + fine * 0.00004 - n_low * 0.0003 * age));

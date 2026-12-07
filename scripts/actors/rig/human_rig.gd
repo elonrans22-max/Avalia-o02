@@ -416,6 +416,42 @@ static func _ride_pose(gallop: float, t: float) -> Rig.Pose:
 	return p
 
 
+## Sentado no banco da carroça segurando as guias com as duas mãos sobre os
+## joelhos. Ciclo de 6 s: balança com o banco, respira, olha em volta e de
+## vez em quando sacode as guias.
+## No espaço do modelo o assento fica em y = 0.45 e os pés em y = 0.
+static func _sit_pose(t: float) -> Rig.Pose:
+	var r := rig()
+	var p := r.pose()
+	var w := TAU * t
+	var bump := 0.006 * sin(w * 6.0) + 0.003 * sin(w * 11.0 + 1.0)
+	var breath := 0.5 + 0.5 * sin(w * 2.0)
+	p.root = Vector3(0.004 * sin(w * 3.0), 0.555 + bump, 0.06)
+	p.rot[0] = Rig.E(0.16, 0.0, 0.01 * sin(w * 3.0))
+	var g := r.fk(p)
+	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+		var s: String = side[0]
+		var x: float = side[1]
+		var ankle := Vector3(x * 0.16, 0.095, -0.4 - (0.04 if x > 0.0 else 0.0))
+		_leg_to(r, p, g, s, ankle, Basis(Vector3.UP, -x * 0.16), Vector3(x * 0.25, 0.4, -1))
+	r.refresh(p, g)
+	p.rot[r.b("spine")] = Rig.E(-0.24 - breath * 0.01, 0, 0)
+	p.rot[r.b("chest")] = Rig.E(-0.1 - breath * 0.015, 0, 0)
+	r.refresh(p, g)
+	# olha a estrada, às vezes para um lado e para o outro
+	var look := 0.45 * smoothstep(0.25, 0.32, t) * smoothstep(0.45, 0.38, t) - 0.35 * smoothstep(0.62, 0.7, t) * smoothstep(0.84, 0.77, t)
+	_stabilize_head(r, p, g, Rig.EB(0.08, look, 0.0))
+	# sacudida das guias perto do fim do ciclo
+	var flick := sin(PI * clampf((t - 0.9) / 0.08, 0.0, 1.0))
+	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+		var s: String = side[0]
+		var x: float = side[1]
+		var hand := Vector3(x * 0.11, 0.74 + bump * 0.5 + flick * 0.09, -0.4 - flick * 0.08)
+		_arm_to(r, p, g, s, hand, _hand_basis(Vector3(-x * 0.25, -0.35, -0.9).normalized(), Vector3(-x * 0.3, 1, 0)), Vector3(x, -0.5, 0.5))
+		_fingers_side(r, p, s, 1.35, 0.75)
+	return p
+
+
 static func _air_pose() -> Rig.Pose:
 	var r := rig()
 	var p := r.pose()
@@ -513,6 +549,104 @@ static func _death_keys(back: bool) -> Array:
 	return [[0.0, k0], [0.18, k1], [0.5, k2], [0.78, k3], [0.9, k4], [1.05, k3], [1.4, k3]]
 
 
+# ------------------------------------------------------------ desmontar
+const DISMOUNT_LEN := 3.0
+## Onde o cavaleiro termina, no espaço do modelo montado (o chão fica em y).
+const DISMOUNT_END := Vector3(-0.7, 0.0, 0.02)
+
+
+## Altura do chão no espaço do modelo do cavaleiro (que fica 0.88 abaixo
+## do ponto da sela).
+static func ride_ground() -> float:
+	return -(HorseMesh.seat_point().y - 0.88)
+
+
+## Chaves da descida pelo lado esquerdo: [t, raiz, giro, inclinação,
+## tornozelo E, tornozelo D, mão E, mão D, olhar].
+static func _dismount_keys() -> Array:
+	var G := ride_ground()
+	var st_l := Vector3(-0.4, 0.33, -0.08)
+	var horn := Vector3(-0.02, 1.0, -0.25)
+	var seat := Vector3(0.04, 0.95, 0.12)
+	var mane := Vector3(-0.08, 1.04, -0.4)
+	return [
+		[0.0, Vector3(0, 0.98, 0.02), 0.0, 0.05, st_l, Vector3(0.4, 0.33, -0.08), Vector3(-0.04, 1.13, -0.34), Vector3(0.18, 1.02, -0.2), 0.0],
+		[0.45, Vector3(-0.04, 1.0, 0.02), -0.1, 0.12, st_l, Vector3(0.44, 0.4, -0.02), horn, Vector3(0.12, 1.0, -0.05), -0.45],
+		[1.0, Vector3(-0.16, 1.2, 0.06), -0.55, 0.45, st_l, Vector3(0.34, 1.12, 0.5), mane, seat, -0.2],
+		[1.45, Vector3(-0.3, 1.16, 0.08), -1.15, 0.38, st_l, Vector3(-0.2, 1.08, 0.55), mane, seat, 0.1],
+		[1.9, Vector3(-0.52, G + 1.02, 0.08), -1.45, 0.2, st_l + Vector3(-0.03, -0.02, 0.02), Vector3(-0.74, G + 0.095, 0.24), horn + Vector3(-0.05, 0, 0), seat + Vector3(-0.08, 0, 0), 0.2],
+		[2.35, Vector3(-0.66, G + 0.95, 0.06), -1.5, 0.08, Vector3(-0.6, G + 0.095, -0.14), Vector3(-0.74, G + 0.095, 0.22), horn + Vector3(-0.1, -0.02, 0), Vector3(-0.42, G + 0.98, 0.3), 0.0],
+		[DISMOUNT_LEN, Vector3(-0.7, G + 0.968, 0.02), -0.2, 0.0, Vector3(-0.815, G + 0.095, 0.0), Vector3(-0.58, G + 0.095, 0.04), Vector3(-0.95, G + 0.9, 0.02), Vector3(-0.47, G + 0.9, 0.04), -0.3],
+	]
+
+
+static func _key_val(keys: Array, idx: int, t: float):
+	var k := 0
+	while k < keys.size() - 2 and t > float(keys[k + 1][0]):
+		k += 1
+	var a: Array = keys[k]
+	var b: Array = keys[k + 1]
+	var pre: Array = keys[maxi(k - 1, 0)]
+	var post: Array = keys[mini(k + 2, keys.size() - 1)]
+	var u := clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
+	if a[idx] is Vector3:
+		var va: Vector3 = a[idx]
+		return va.cubic_interpolate(b[idx], pre[idx], post[idx], u)
+	return cubic_interpolate(float(a[idx]), float(b[idx]), float(pre[idx]), float(post[idx]), u)
+
+
+## Desmontar: firma a mão esquerda no arreio e a direita na sela, fica de pé
+## no estribo esquerdo, passa a perna direita por cima da garupa, desce com
+## o pé direito, tira o esquerdo do estribo e se ajeita de pé ao lado do
+## cavalo, olhando para a frente.
+static func _dismount_pose(tn: float) -> Rig.Pose:
+	var r := rig()
+	var keys := _dismount_keys()
+	var t := tn * DISMOUNT_LEN
+	if t < 0.03:
+		return _ride_pose(0.0, 0.0)
+	var root: Vector3 = _key_val(keys, 1, t)
+	var yaw: float = _key_val(keys, 2, t)
+	var lean: float = _key_val(keys, 3, t)
+	var la: Vector3 = _key_val(keys, 4, t)
+	var ra: Vector3 = _key_val(keys, 5, t)
+	var lh: Vector3 = _key_val(keys, 6, t)
+	var rh: Vector3 = _key_val(keys, 7, t)
+	var look: float = _key_val(keys, 8, t)
+	var p := r.pose()
+	p.root = root
+	var by := Basis(Vector3.UP, yaw)
+	p.rot[0] = Quaternion(by) * Rig.E(-lean * 0.35)
+	var g := r.fk(p)
+	var fwd := by * Vector3(0, 0, -1)
+	var rt := by * Vector3(1, 0, 0)
+	# pé esquerdo no estribo (virado para fora) até sair dele
+	var in_stirrup := 1.0 - smoothstep(1.95, 2.3, t)
+	var fl := Basis(Vector3.UP, lerpf(0.35, yaw - 0.14, smoothstep(1.5, 2.3, t))) * Basis(Vector3.RIGHT, 0.15 * in_stirrup)
+	var fr := Basis(Vector3.UP, lerpf(-0.35, yaw + 0.18, smoothstep(0.6, 1.8, t))) * Basis(Vector3.RIGHT, 0.25 * (1.0 - smoothstep(1.6, 1.9, t)))
+	_leg_to(r, p, g, "_l", la, fl, (fwd - rt * 0.4).normalized())
+	# a perna direita sobe esticada por cima da garupa (joelho para trás e fora)
+	var over := smoothstep(0.5, 1.0, t) * (1.0 - smoothstep(1.5, 1.9, t))
+	_leg_to(r, p, g, "_r", ra, fr, (fwd * (1.0 - over * 1.4) + rt * 0.3 + Vector3.UP * over * 0.8).normalized())
+	r.refresh(p, g)
+	p.rot[r.b("spine")] = Rig.E(-lean * 0.35, 0, 0)
+	p.rot[r.b("chest")] = Rig.E(-lean * 0.3, 0, 0)
+	r.refresh(p, g)
+	_stabilize_head(r, p, g, by * Rig.EB(0.12 + lean * 0.3, look, 0.0))
+	var grip := 1.0 - smoothstep(2.4, 2.9, t)
+	_arm_to(r, p, g, "_l", lh, _hand_basis((Vector3.DOWN * 0.8 + fwd * 0.3).normalized(), (fwd + rt * 0.2).normalized()).slerp(by * Basis(Vector3.UP, -0.2), 1.0 - grip), (-rt + Vector3.DOWN * 0.4 + fwd * 0.3).normalized())
+	_arm_to(r, p, g, "_r", rh, _hand_basis((Vector3.DOWN * 0.9 + rt * 0.1).normalized(), fwd).slerp(by * Basis(Vector3.UP, 0.2), 1.0 - grip), (rt + Vector3.DOWN * 0.4 + fwd * 0.2).normalized())
+	_fingers_side(r, p, "_l", lerpf(0.45, 1.2, grip), 0.5)
+	_fingers_side(r, p, "_r", lerpf(0.45, 0.9, grip), 0.4)
+	# os últimos instantes assentam na pose parada (a mesma do jogo)
+	var settle := smoothstep(2.55, DISMOUNT_LEN, t)
+	if settle > 0.0:
+		var sp: Rig.Pose = _stand()[0]
+		sp.root += DISMOUNT_END + Vector3(0, ride_ground(), 0)
+		p = Rig.pose_lerp(p, sp, settle)
+	return p
+
+
 # ------------------------------------------------------------ biblioteca
 static func library() -> AnimationLibrary:
 	if _lib != null:
@@ -531,6 +665,8 @@ static func library() -> AnimationLibrary:
 	lib.add_animation("reload", r.bake_cycle(_reload_pose, 0.75, 16))
 	lib.add_animation("ride_walk", r.bake_cycle(func(t: float) -> Rig.Pose: return _ride_pose(0.0, t), 1.0, 12))
 	lib.add_animation("ride_gallop", r.bake_cycle(func(t: float) -> Rig.Pose: return _ride_pose(1.0, t), 1.0, 12))
+	lib.add_animation("dismount", r.bake_cycle(_dismount_pose, DISMOUNT_LEN, 90, false))
+	lib.add_animation("sit_drive", r.bake_cycle(_sit_pose, 6.0, 48))
 	lib.add_animation("air", r.static_anim(_air_pose()))
 	lib.add_animation("cower", r.bake_cycle(_cower_pose, 1.0, 12))
 	lib.add_animation("death_back", r.bake_keys(_death_keys(true)))

@@ -695,7 +695,7 @@ static func bit_point(x: float) -> Vector3:
 	return head_pt(0.875, 0.32 if x > 0.0 else PI - 0.32, 0.006)
 
 
-static func _bridle(sm: SkinMesh) -> void:
+static func _bridle(sm: SkinMesh, driving := false) -> void:
 	var hb := _bi("head")
 	for x: float in [-1.0, 1.0]:
 		var path := []
@@ -743,7 +743,10 @@ static func _bridle(sm: SkinMesh) -> void:
 			p.y -= 0.03 * sag
 			pts.append(p)
 			wts.append(_w_neck(k))
-		pts.append(horn + Vector3(x * 0.035, -0.01, 0.0))
+		if driving:
+			pts.append(terret_point(x))
+		else:
+			pts.append(horn + Vector3(x * 0.035, -0.01, 0.0))
 		wts.append(w_body(body_pt(-0.37, PI * 0.5)))
 		# suaviza a curva
 		var sm_pts := PackedVector3Array()
@@ -771,6 +774,186 @@ static func _bridle(sm: SkinMesh) -> void:
 	var _unused := r
 
 
+
+# ============================================================ arreio de tração
+## Coalheira (colar acolchoado) no pé do pescoço, cangalhas de madeira com
+## bolas de latão, tirantes ao longo do corpo até o balancim atrás do cavalo,
+## selote com passadores das rédeas, barrigueira, retranca em volta da garupa
+## e antolhos no cabeçado.
+const TRACE_END_Z := 1.5
+
+
+## Ponta do tirante (onde engata no balancim), em espaço do modelo.
+static func trace_end(x: float) -> Vector3:
+	return Vector3(x * 0.3, 1.02, TRACE_END_Z)
+
+
+## Passador da rédea em cima do selote.
+static func terret_point(x: float) -> Vector3:
+	return body_pt(-0.22, PI * 0.5, 0.075) + Vector3(x * 0.055, 0.035, 0)
+
+
+## Ponto de baixo da coalheira, onde a canga de pescoço se prende.
+static func collar_bottom() -> Vector3:
+	return _collar_c(PI * 0.5, 0.11)
+
+
+static func _collar_k(th: float) -> float:
+	# inclinado: em cima encosta na cernelha, embaixo desce sobre o peito
+	return lerpf(0.55, 0.95, 0.5 + 0.5 * sin(th))
+
+
+static func _collar_c(th: float, infl: float) -> Vector3:
+	return neck_pt(_collar_k(th), th, infl)
+
+
+static func _harness(sm: SkinMesh) -> void:
+	# --- coalheira: tubo acolchoado em anel, mais grosso embaixo
+	var ring_n := 36
+	var sec_n := 12
+	var P := PackedVector3Array()
+	var N := PackedVector3Array()
+	var W := []
+	for si in sec_n + 1:
+		var a := TAU * float(si) / float(sec_n)
+		for ri in ring_n:
+			var th := TAU * float(ri) / float(ring_n)
+			var c := _collar_c(th, 0.055)
+			var t := (_collar_c(th + 0.05, 0.055) - _collar_c(th - 0.05, 0.055)).normalized()
+			var k := _collar_k(th)
+			var axis := _chain_at(neck_chain(), k)[1] as Vector3
+			var o := (c - (_chain_at(neck_chain(), k)[0] as Vector3))
+			o = (o - t * o.dot(t)).normalized()
+			var b := t.cross(o).normalized()
+			if b.dot(axis) < 0.0:
+				b = -b
+			var thick := 0.045 + 0.02 * maxf(0.0, sin(th))
+			var ln := 0.07 + 0.015 * maxf(0.0, sin(th))
+			var d := o * cos(a) * thick + b * sin(a) * ln
+			P.append(c + d)
+			N.append((o * cos(a) / thick + b * sin(a) / ln).normalized())
+			W.append(_w_neck(k))
+	sm.grid("collar", P, sec_n + 1, ring_n, true, func(_p: Vector3, r: int, c: int) -> Dictionary: return W[r * ring_n + c], PackedVector3Array(), Callable(), Callable(), N)
+	# --- cangalhas: duas varas curvas na frente da coalheira, bolas e argolas
+	for x: float in [-1.0, 1.0]:
+		var pts := PackedVector3Array()
+		var wts := []
+		for i in 11:
+			var u := float(i) / 10.0
+			var th := lerpf(-PI * 0.5 - 0.5, PI * 0.5 - 0.25, u)
+			if x < 0.0:
+				th = PI - th
+			var k := _collar_k(th)
+			var p := _collar_c(th, 0.1)
+			p += (_chain_at(neck_chain(), k)[1] as Vector3) * 0.07
+			pts.append(p)
+			wts.append(_w_neck(k))
+		_tube(sm, "hame", pts, 0.016, wts, 7)
+		var topk := _collar_k(-PI * 0.5 - 0.5)
+		sm.prim("brass", MF.sphere_mesh(0.03, 10), MF.xf(pts[0] + Vector3(0, 0.03, 0.0)), _w_neck(topk))
+		# argola dos tirantes (na altura da ponta do ombro)
+		var th_t := 0.15 if x > 0.0 else PI - 0.15
+		var tp := _collar_c(th_t, 0.12) + (_chain_at(neck_chain(), _collar_k(th_t))[1] as Vector3) * 0.07
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.02
+		ring.outer_radius = 0.03
+		ring.rings = 12
+		ring.ring_segments = 6
+		sm.prim("brass", ring, MF.xf(tp, Vector3(0, 0, PI * 0.5)), _w_neck(_collar_k(th_t)))
+		# --- tirante: da cangalha ao longo do corpo até o balancim
+		var tr := PackedVector3Array()
+		var tn := PackedVector3Array()
+		var tw := []
+		tr.append(tp + Vector3(x * 0.01, 0, 0.03))
+		tn.append(Vector3(x, 0, 0))
+		tw.append(_w_neck(_collar_k(th_t)))
+		var side := 0.02 if x > 0.0 else PI - 0.02
+		for i in 9:
+			var z := lerpf(-0.55, 0.62, float(i) / 8.0)
+			var q := body_pt(z, side, 0.03 + 0.012 * sin(PI * float(i) / 8.0))
+			q.y = lerpf(tp.y, 1.08, float(i + 1) / 10.0) - 0.035 * sin(PI * float(i + 1) / 10.0)
+			tr.append(q)
+			tn.append(Vector3(x, 0, 0))
+			tw.append(w_body(body_pt(z, side)))
+		var last := tr[tr.size() - 1]
+		var endp := trace_end(x)
+		for i in 5:
+			var u := float(i + 1) / 5.0
+			var q := last.lerp(endp, u)
+			q.y -= 0.03 * sin(PI * u)
+			tr.append(q)
+			tn.append(Vector3(x, 0.3, 0).normalized())
+			tw.append(w_body(body_pt(0.62, side)))
+		_strap(sm, "tack", tr, tn, 0.042, tw)
+	# --- selote (com almofadas) e barrigueira
+	var top := PI * 0.5
+	_patch(sm, "tack", 8, 12, func(u: float, v: float) -> Array:
+		var z := lerpf(-0.31, -0.13, u)
+		var th := top + (v - 0.5) * 1.5
+		var pad := 0.03 + 0.03 * pow(sin(PI * u), 0.5) * (1.0 - pow(absf(v - 0.5) * 2.0, 4.0))
+		return [body_pt(z, th, pad), body_pt(z, th)])
+	_patch(sm, "cinch", 3, 30, func(u: float, v: float) -> Array:
+		var z := -0.22 + (u - 0.5) * 0.07
+		var th := top + 0.7 + v * (TAU - 1.4)
+		return [body_pt(z, th, 0.012), body_pt(z, th)])
+	var wpad := w_body(body_pt(-0.22, top))
+	for x: float in [-1.0, 1.0]:
+		var tring := TorusMesh.new()
+		tring.inner_radius = 0.022
+		tring.outer_radius = 0.03
+		tring.rings = 12
+		tring.ring_segments = 6
+		sm.prim("brass", tring, MF.xf(terret_point(x) + Vector3(0, 0.01, 0), Vector3(0, PI * 0.5, 0)), wpad)
+	# --- retranca: correia sobre a garupa e em volta das nádegas
+	_patch(sm, "tack", 3, 26, func(u: float, v: float) -> Array:
+		var z := 0.5 + (u - 0.5) * 0.05
+		var th := top + (v - 0.5) * 2.6
+		return [body_pt(z, th, 0.012), body_pt(z, th)])
+	var br := PackedVector3Array()
+	var bn := PackedVector3Array()
+	var bw := []
+	var lvl := -0.3
+	for i in 25:
+		var a := PI * float(i) / 24.0        # 0 = lado direito, PI = esquerdo
+		var q: Vector3
+		var nq: Vector3
+		var zz := 0.5 + 0.38 * sin(a)
+		var thq := lvl if a < PI * 0.5 else PI - lvl
+		q = body_pt(minf(zz, 0.86), thq, 0.03)
+		if zz > 0.86:
+			q.z += (zz - 0.86) * 1.6
+			q.x *= 1.0 - (zz - 0.86) * 4.0
+		nq = Vector3(cos(a), 0, sin(a) * 1.3).normalized()
+		br.append(q)
+		bn.append(nq)
+		bw.append(w_body(body_pt(minf(zz, 0.86), thq)))
+	_strap(sm, "tack", br, bn, 0.055, bw)
+	# alças que ligam a retranca à correia da garupa
+	for x: float in [-1.0, 1.0]:
+		var sp := PackedVector3Array()
+		var sn := PackedVector3Array()
+		var sw := []
+		for i in 6:
+			var u := float(i) / 5.0
+			var th := lerpf(top - 1.25, lvl, u) if x > 0.0 else lerpf(top + 1.25, PI - lvl, u)
+			var z := lerpf(0.5, 0.55, u)
+			var q := body_pt(z, th, 0.014)
+			sp.append(q)
+			sn.append((q - Vector3(0, 1.25, z)).normalized())
+			sw.append(w_body(body_pt(z, th)))
+		_strap(sm, "tack", sp, sn, 0.028, sw)
+	# --- antolhos
+	var hb := _bi("head")
+	for x: float in [-1.0, 1.0]:
+		var th := -0.5 if x > 0.0 else PI + 0.5
+		var p := head_pt(0.25, th, 0.045)
+		var out := (p - _chain_at(head_chain(), 0.25)[0] as Vector3).normalized()
+		var b := Rig.aim(Vector3(0, 0, -1), Vector3.UP, out, HEAD_DIR)
+		sm.prim("tack", MF.box_mesh(Vector3(0.012, 0.085, 0.11)), Transform3D(b, p), {hb: 1.0})
+		_head_strap(sm, [Vector2(0.06, th - 0.4 * x), Vector2(0.16, th - 0.1 * x), Vector2(0.24, th)], 0.016, 0.01)
+	_bridle(sm, true)
+
+
 # ============================================================ montagem
 static func build(o: Dictionary) -> ArrayMesh:
 	var key := str(o)
@@ -786,6 +969,8 @@ static func build(o: Dictionary) -> ArrayMesh:
 	_tail(sm)
 	if o.get("saddle", false):
 		_tack(sm)
+	elif o.get("harness", false):
+		_harness(sm)
 	var m := sm.build(AABB_H)
 	_cache[key] = m
 	return m

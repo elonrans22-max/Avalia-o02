@@ -65,6 +65,16 @@ var _skirt_vel: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vect
 var _last_pos := Vector3.ZERO
 var _vel := Vector3.ZERO
 var _B := {}          # índices dos ossos
+# camada de vida (ajustes procedurais depois da AnimationTree)
+var _yaw_last := 0.0
+var _turn_lean := 0.0
+var _acc_lean := 0.0
+var _spd_last := 0.0
+var _glance := Vector2.ZERO
+var _glance_to := Vector2.ZERO
+var _glance_t := 2.0
+var _exert := 0.0
+var _life_t := 0.0
 
 
 func _ready() -> void:
@@ -252,6 +262,8 @@ func _build_tree() -> void:
 	bt.add_node("air", AnimationNodeBlend2.new())
 	bt.add_node("ride", _bs([["ride_walk", 0.0], ["ride_gallop", 1.0]]))
 	bt.add_node("riding", AnimationNodeBlend2.new())
+	bt.add_node("sit_a", _anim("sit_drive"))
+	bt.add_node("sitting", AnimationNodeBlend2.new())
 	bt.add_node("cower_a", _anim("cower"))
 	bt.add_node("cower", AnimationNodeBlend2.new())
 	bt.add_node("carry_bs", _bs([["hold_pistol", 1.0], ["carry_rifle", 2.0]], true))
@@ -260,6 +272,9 @@ func _build_tree() -> void:
 	bt.add_node("aim", _filtered(HumanRig.UPPER))
 	bt.add_node("reload_a", _anim("reload"))
 	bt.add_node("reload", _filtered(HumanRig.ARMS + ["chest", "neck", "head"]))
+	bt.add_node("dis_a", _anim("dismount"))
+	bt.add_node("dis_seek", AnimationNodeTimeSeek.new())
+	bt.add_node("dis", AnimationNodeBlend2.new())
 	bt.add_node("death_bs", _bs([["death_back", 0.0], ["death_front", 1.0]], true))
 	bt.add_node("seek", AnimationNodeTimeSeek.new())
 	bt.add_node("death", AnimationNodeBlend2.new())
@@ -270,7 +285,9 @@ func _build_tree() -> void:
 	bt.connect_node("air", 1, "air_a")
 	bt.connect_node("riding", 0, "air")
 	bt.connect_node("riding", 1, "ride")
-	bt.connect_node("cower", 0, "riding")
+	bt.connect_node("sitting", 0, "riding")
+	bt.connect_node("sitting", 1, "sit_a")
+	bt.connect_node("cower", 0, "sitting")
 	bt.connect_node("cower", 1, "cower_a")
 	bt.connect_node("carry", 0, "cower")
 	bt.connect_node("carry", 1, "carry_bs")
@@ -279,7 +296,10 @@ func _build_tree() -> void:
 	bt.connect_node("reload", 0, "aim")
 	bt.connect_node("reload", 1, "reload_a")
 	bt.connect_node("seek", 0, "death_bs")
-	bt.connect_node("death", 0, "reload")
+	bt.connect_node("dis_seek", 0, "dis_a")
+	bt.connect_node("dis", 0, "reload")
+	bt.connect_node("dis", 1, "dis_seek")
+	bt.connect_node("death", 0, "dis")
 	bt.connect_node("death", 1, "seek")
 	bt.connect_node("output", 0, "death")
 	tree.tree_root = bt
@@ -287,7 +307,7 @@ func _build_tree() -> void:
 	add_child(tree)
 	tree.active = true
 	tree.set("parameters/idle/blend_position", float(idle_style))
-	for k: String in ["move", "air", "riding", "cower", "carry", "aim", "reload", "death"]:
+	for k: String in ["move", "air", "riding", "sitting", "cower", "carry", "aim", "reload", "dis", "death"]:
 		_w[k] = 0.0
 	# começa já posado
 	_frame = randi() % 8
@@ -295,6 +315,11 @@ func _build_tree() -> void:
 
 
 # ------------------------------------------------------------ interface
+## Posição de um osso no mundo (para prender rédeas, guias etc.).
+func bone_world(bone: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(_B[bone]).origin
+
+
 func set_holding(h: int) -> void:
 	holding = h
 	if revolver_hand == null:
@@ -355,6 +380,16 @@ func play_death(push_dir: Vector3) -> void:
 	reloading = false
 
 
+## Toca a descida do cavalo (estado "dismount"; quem chama volta para
+## "idle" ao fim de HumanRig.DISMOUNT_LEN).
+func play_dismount() -> void:
+	state = "dismount"
+	if tree:
+		tree.set("parameters/dis_seek/seek_request", 0.0)
+		_w["dis"] = 1.0
+		tree.set("parameters/dis/blend_amount", 1.0)
+
+
 # ------------------------------------------------------------ atualização
 func _process(delta: float) -> void:
 	if tree == null:
@@ -396,7 +431,8 @@ func _update_params(dt: float) -> void:
 		_death_t += dt
 		_blend("death", 1.0, 8.0, dt)
 		return
-	var riding := state == "ride"
+	var sitting := state == "sit"
+	var riding := state == "ride" or sitting
 	var aiming := state == "aim" or state == "draw"
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
@@ -404,6 +440,7 @@ func _update_params(dt: float) -> void:
 	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)))
 	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
 	_blend("riding", 1.0 if riding else 0.0, 6.0, dt)
+	_blend("sitting", 1.0 if sitting else 0.0, 6.0, dt)
 	tree.set("parameters/ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
 	_blend("cower", 1.0 if state == "cower" else 0.0, 4.0, dt)
 	var hold := maxi(holding, 1)
@@ -412,6 +449,7 @@ func _update_params(dt: float) -> void:
 	_blend("aim", 1.0 if aiming else 0.0, 9.0, dt)
 	tree.set("parameters/aim_bs/blend_position", float(hold))
 	_blend("reload", 1.0 if reloading and not riding else 0.0, 6.0, dt)
+	_blend("dis", 1.0 if state == "dismount" else 0.0, 20.0, dt)
 
 
 func _rot_global(b: int, r: Basis) -> void:
@@ -444,7 +482,7 @@ func _post(dt: float) -> void:
 			_rot_global(_B["chest"], Rig.EB(_flinch.x, _flinch.y, _flinch.z))
 		# cabeça acompanha um ponto de interesse
 		var tgt := Vector2.ZERO
-		if look_target != Vector3.INF and aw < 0.1 and state != "ride" and state != "cower":
+		if look_target != Vector3.INF and aw < 0.1 and state != "cower":
 			var hp := skeleton.get_bone_global_pose(_B["head"]).origin
 			var to := (skeleton.global_transform.affine_inverse() * look_target) - hp
 			var yaw := atan2(-to.x, -to.z)
@@ -452,10 +490,57 @@ func _post(dt: float) -> void:
 				tgt = Vector2(clampf(yaw, -1.0, 1.0), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.4, 0.35))
 		_look = _look.lerp(tgt, clampf(dt * 3.0, 0.0, 1.0))
 		if _look.length_squared() > 0.0001:
+			if state == "ride" or state == "sit":
+				# montado ou sentado o tronco também gira um pouco
+				_rot_global(_B["chest"], Basis(Vector3.UP, _look.x * 0.25))
 			_rot_global(_B["neck"], Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, -_look.y * 0.4))
 			_rot_global(_B["head"], Basis(Vector3.UP, _look.x * 0.6) * Basis(Vector3.RIGHT, -_look.y * 0.6))
+		_life(dt)
 	if _skirt:
 		_update_skirt(dt)
+
+
+## Pequenos movimentos que dão vida: inclina o corpo para dentro das curvas e
+## para a frente ao acelerar (para trás ao frear), olhares espontâneos quando
+## não há nada para olhar, e fôlego mais forte depois de correr.
+func _life(dt: float) -> void:
+	_life_t += dt
+	var ground := state == "idle" or state == "walk" or state == "run"
+	var yaw := global_rotation.y
+	var yr := wrapf(yaw - _yaw_last, -PI, PI) / dt
+	_yaw_last = yaw
+	var hv := Vector2(_vel.x, _vel.z).length()
+	var turn := clampf(yr * hv * 0.035, -0.22, 0.22) if ground else 0.0
+	_turn_lean = lerpf(_turn_lean, turn, clampf(dt * 6.0, 0.0, 1.0))
+	var acc := (hv - _spd_last) / dt
+	_spd_last = hv
+	_acc_lean = lerpf(_acc_lean, clampf(acc * 0.03, -0.12, 0.12) if ground else 0.0, clampf(dt * 4.0, 0.0, 1.0))
+	if absf(_turn_lean) > 0.002 or absf(_acc_lean) > 0.002:
+		var fwd := Vector3(0, 0, -1)
+		_rot_global(_B["hips"], Basis(fwd, -_turn_lean * 0.6))
+		_rot_global(_B["spine"], Basis(Vector3.RIGHT, -_acc_lean * 0.6) * Basis(fwd, -_turn_lean * 0.3))
+		_rot_global(_B["chest"], Basis(Vector3.RIGHT, -_acc_lean * 0.4))
+	# fôlego: sobe com a corrida e volta devagar
+	_exert = clampf(_exert + (dt * 0.25 if hv > 4.5 else -dt * 0.06), 0.0, 1.0)
+	if _exert > 0.02 and float(_w["aim"]) < 0.5:
+		var br := sin(_life_t * lerpf(2.2, 6.5, _exert)) * _exert
+		_rot_global(_B["chest"], Basis(Vector3.RIGHT, br * 0.035))
+		_rot_global(_B["clav_l"], Basis(Vector3(0, 0, 1), br * 0.03))
+		_rot_global(_B["clav_r"], Basis(Vector3(0, 0, 1), -br * 0.03))
+	# olhares: de tempos em tempos a cabeça procura alguma coisa em volta
+	var free: bool = look_target == Vector3.INF and float(_w["aim"]) < 0.1 and (state == "idle" or state == "walk" or state == "ride" or state == "sit")
+	_glance_t -= dt
+	if _glance_t <= 0.0:
+		_glance_t = randf_range(1.8, 5.5)
+		_glance_to = Vector2(randf_range(-0.55, 0.55), randf_range(-0.15, 0.12)) if randf() < 0.6 else Vector2.ZERO
+	if not free:
+		_glance_to = Vector2.ZERO
+	# sacada rápida e depois segura
+	var g := _glance.move_toward(_glance_to, dt * 2.6)
+	_glance = _glance.lerp(g, 0.6)
+	if _glance.length_squared() > 0.0001:
+		_rot_global(_B["neck"], Basis(Vector3.UP, _glance.x * 0.35) * Basis(Vector3.RIGHT, -_glance.y * 0.4))
+		_rot_global(_B["head"], Basis(Vector3.UP, _glance.x * 0.45) * Basis(Vector3.RIGHT, -_glance.y * 0.5))
 
 
 func _update_skirt(dt: float) -> void:

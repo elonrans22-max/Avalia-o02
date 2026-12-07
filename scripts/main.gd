@@ -80,6 +80,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_town_people()
 	_spawn_riders()
+	_spawn_wagons()
 	_spawn_interactables()
 	for i in 26:
 		_spawn_random_animal(true)
@@ -109,7 +110,7 @@ func _ready() -> void:
 
 
 ## Opções de linha de comando para testes:
-##   godot -- --autostart --time=18.5 --stage=1 --at=x,z,yaw --shot=user://shot.png --quit=8
+##   godot -- --autostart [--intro] --time=18.5 --stage=1 --at=x,z,yaw --shot=user://shot.png --quit=8
 func _debug_args() -> void:
 	var args := OS.get_cmdline_user_args()
 	var shot := ""
@@ -118,7 +119,7 @@ func _debug_args() -> void:
 		if a.begins_with("--time="):
 			Game.time_of_day = float(a.substr(7))
 		elif a == "--autostart":
-			start_game()
+			start_game("--intro" in args)
 		elif a.begins_with("--stage="):
 			missions.set_stage(int(a.substr(8)))
 		elif a.begins_with("--at="):
@@ -500,6 +501,47 @@ func _keep_riders() -> void:
 			return
 
 
+const WAGON_COUNT := 2
+const WAGON_NAMES := ["Carroceiro", "Mascate", "Colono", "Fretista"]
+const WAGON_PAINTS := [Color(0.25, 0.38, 0.3), Color(0.27, 0.33, 0.45), Color(0.5, 0.2, 0.14), Color(0.42, 0.36, 0.26)]
+
+
+## Carroças indo e voltando entre a cidade e o vilarejo de Poço Fundo.
+func _spawn_wagons() -> void:
+	WagonNPC.build_route()
+	var L := WagonNPC.total_len()
+	# uma chega à cidade logo no começo, a outra está do lado do vilarejo
+	_spawn_wagon(L * 0.24, true)
+	_spawn_wagon(L * 0.9, false)
+
+
+func _spawn_wagon(at: float, covered: bool) -> void:
+	var w := WagonNPC.new()
+	var look := _random_look()
+	look["coat_style"] = [0, 2][rng.randi() % 2]
+	w.look = look
+	w.covered = covered
+	w.display_name = WAGON_NAMES[rng.randi() % WAGON_NAMES.size()]
+	w.paint = WAGON_PAINTS[rng.randi() % WAGON_PAINTS.size()]
+	var coats := [Color(0.42, 0.24, 0.12), Color(0.18, 0.12, 0.08), Color(0.55, 0.53, 0.5), Color(0.3, 0.17, 0.1), Color(0.5, 0.33, 0.18)]
+	var c0: Color = coats[rng.randi() % coats.size()]
+	# parelha parecida, mas não idêntica
+	w.coats = [c0, c0.lerp(coats[rng.randi() % coats.size()], 0.3)]
+	w.s = at
+	add_child(w)
+
+
+func _keep_wagons() -> void:
+	if get_tree().get_nodes_in_group("wagons").size() >= WAGON_COUNT or player == null:
+		return
+	var L := WagonNPC.total_len()
+	for k in 12:
+		var at := rng.randf() * L
+		if WagonNPC.sample(at).distance_to(player.global_position * Vector3(1, 0, 1)) > 160.0:
+			_spawn_wagon(at, rng.randf() < 0.5)
+			return
+
+
 func _process(delta: float) -> void:
 	if title_cam == null:
 		return
@@ -510,12 +552,13 @@ func _process(delta: float) -> void:
 		title_cam.global_position = c + Vector3(cos(a) * 95.0, 26.0 + sin(_title_t * 0.1) * 4.0, sin(a) * 95.0)
 		title_cam.look_at(c + Vector3(0, 6, 0), Vector3.UP)
 		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("interact"):
-			start_game()
+			start_game(true)
 		return
 	_rider_t -= delta
 	if _rider_t <= 0.0:
 		_rider_t = 30.0
 		_keep_riders()
+		_keep_wagons()
 	# manter população de animais
 	_animal_t -= delta
 	if _animal_t <= 0.0:
@@ -528,13 +571,28 @@ func _process(delta: float) -> void:
 			_spawn_random_animal(false)
 
 
-func start_game() -> void:
+## Começa o jogo. Com intro, passa antes a cinemática de chegada à cidade.
+func start_game(intro := false) -> void:
+	if Game.started:
+		return
 	Game.started = true
-	player.camera.current = true
 	title_cam.current = false
 	hud.hide_title()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	Sfx.start_ambience()
+	if intro:
+		hud._set_game_hud(false)
+		Sfx.play_music("music_theme", -12.0)
+		var ic := IntroCinematic.new()
+		ic.name = "Intro"
+		add_child(ic)
+		ic.start(self)
+		ic.finished.connect(func() -> void:
+			hud._set_game_hud(true)
+			Sfx.stop_music()
+			missions.start())
+		return
+	player.camera.current = true
 	Sfx.stop_music()
 	missions.start()
 	Game.subtitle.emit("Elias Ventura", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)

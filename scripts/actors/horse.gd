@@ -19,6 +19,10 @@ var _step_t := 0.0
 var _spur_cd := 0.0
 var _hold_w := 0.0
 var _neigh_t := 8.0
+# conduzido por roteiro (cinemática): vai para script_target em script_speed
+var scripted := false
+var script_target := Vector3.ZERO
+var script_speed := 0.0
 
 
 func _ready() -> void:
@@ -102,7 +106,13 @@ func _physics_process(delta: float) -> void:
 	var desired := Vector3.ZERO
 	var target_speed := 0.0
 	_spur_cd -= delta
-	if rider and Game.started and not get_tree().paused and not rider.get("locked"):
+	if scripted:
+		var to := script_target - global_position
+		to.y = 0.0
+		if to.length() > 0.3:
+			desired = to.normalized()
+		target_speed = script_speed
+	elif rider and Game.started and not get_tree().paused and not rider.get("locked"):
 		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var yaw: float = rider.get("yaw")
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)

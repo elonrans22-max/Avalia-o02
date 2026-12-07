@@ -19,6 +19,7 @@ var _t := 0.0
 var _shot := false
 var guns: Array = []
 var _gun_done := {}
+var wagon: WagonModel
 
 
 func _ready() -> void:
@@ -120,9 +121,15 @@ func _ready() -> void:
 		rf.rotation.y = PI / 2
 		add_child(rf)
 		guns = [rv, rf]
+	elif what == "wagon":
+		wagon = WagonModel.new()
+		wagon.covered = args.get("covered", "1") == "1"
+		wagon.driver_look = _looks()[int(args.get("look", "1"))]
+		add_child(wagon)
 	elif what == "horse":
 		var h := HorseModel.new()
 		h.saddle = args.get("saddle", "1") == "1"
+		h.harness = args.get("harness", "0") == "1"
 		if args.has("coat"):
 			var cc: PackedStringArray = str(args["coat"]).split(",")
 			h.coat = Color(float(cc[0]), float(cc[1]), float(cc[2]))
@@ -210,6 +217,13 @@ func _process(delta: float) -> void:
 				var horse: Node3D = h.get_meta("rider_of")
 				var sp: Transform3D = (horse as HorseModel).saddle_point.global_transform
 				h.global_position = sp.origin - Vector3(0, 0.88, 0)
+				if args.has("dismount"):
+					if h.state != "dismount":
+						h.play_dismount()
+						h.set_process(false)
+						h.tree.advance(0.0)
+						h.tree.advance(float(args["dismount"]))
+					continue
 				h.state = "ride"
 				h.lean = clampf(float(args.get("speed", "0")) / 16.0, 0.0, 1.0)
 			else:
@@ -227,6 +241,9 @@ func _process(delta: float) -> void:
 			(m as HorseModel).speed = float(args.get("speed", "0"))
 			if args.has("death") and _t > t_total - 2.0:
 				(m as HorseModel).play_death()
+	if wagon:
+		var tx := float(args.get("turn", "0"))
+		wagon.pose(Vector3(0, 0, 2.0), Vector3(0, 0, 2.0 - WagonModel.WB), Vector3(tx, 0, 2.0 - WagonModel.WB - 2.35), Vector3(tx * 0.3, 0, -1).normalized(), float(args.get("speed", "0")), delta)
 	_gun_actions()
 	var tgt := Vector3(0, cam_ty, cam_tz)
 	if args.has("follow") and models.size() > 0:

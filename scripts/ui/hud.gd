@@ -16,6 +16,7 @@ var ammo_lbl: Label
 var weapon_lbl: Label
 var prompt_lbl: Label
 var subtitle_lbl: RichTextLabel
+var _hud_off := false
 var notify_box: VBoxContainer
 var wanted_lbl: Label
 var honor_lbl: Label
@@ -145,7 +146,7 @@ func _set_bar(name: String, v: float, visible_bar := true) -> void:
 	if not bars.has(name):
 		return
 	var b: Array = bars[name]
-	b[0].visible = visible_bar
+	b[0].visible = visible_bar and not _hud_off
 	(b[1] as ColorRect).size.x = float(b[2]) * clampf(v, 0.0, 1.0)
 
 
@@ -482,6 +483,7 @@ func hide_title() -> void:
 
 
 func _set_game_hud(v: bool) -> void:
+	_hud_off = not v
 	for n in [compass, objective_lbl, clock_lbl, money_lbl, ammo_lbl, weapon_lbl, honor_lbl, crosshair]:
 		n.visible = v
 	for k in bars:

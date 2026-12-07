@@ -40,6 +40,8 @@ void fragment() {
 		c = mix(c, pattern_color, step(0.5, fract(uv.y * pattern_scale * 0.5)));
 	}
 	c *= 0.86 + 0.2 * n + 0.08 * weave;
+	// sombra no fundo das dobras e dos vincos
+	c *= 0.84 + 0.2 * smoothstep(0.15, 0.75, wrink);
 	// desgaste: fibras claras
 	float w = smoothstep(0.62, 0.85, ch_fbm(uv * 18.0 + 3.0)) * wear;
 	c = mix(c, c * 1.35 + vec3(0.04), w * 0.6);
@@ -49,8 +51,17 @@ void fragment() {
 	float dk = dust * (1.0 - smoothstep(0.0, 0.42, h)) * (0.45 + 0.55 * ch_noise(uv * 40.0));
 	dk += dust * 0.18 * smoothstep(0.55, 0.85, ch_fbm(uv * 6.0 + 9.0));
 	c = mix(c, c * 0.5 + dust_color * 0.5, clamp(dk, 0.0, 0.7));
+	// respingos de lama na barra
+	float mud = ch_spots(uv * 70.0, 0.35) * dust * (1.0 - smoothstep(0.05, 0.55, h));
+	c = mix(c, dust_color * 0.42, mud * 0.8);
+	// sol: o que fica virado para cima (ombros, copa do chapéu) desbota
+	vec3 wn = ch_world_n(INV_VIEW_MATRIX, NORMAL);
+	float sun = smoothstep(0.35, 0.9, wn.y) * (0.6 + 0.4 * n);
+	c = mix(c, c * 1.18 + vec3(0.035, 0.03, 0.02), sun * 0.35 * (kind == 4 ? 0.3 : 1.0));
+	// suor e sujeira escurecendo o tecido em manchas grandes
+	c *= 1.0 - 0.1 * smoothstep(0.6, 0.85, ch_fbm(uv * 3.0 + 17.0)) * (1.0 - float(kind == 4));
 	ALBEDO = c;
-	ROUGHNESS = kind == 4 ? 0.55 : (kind == 3 ? 0.9 : 0.93);
+	ROUGHNESS = (kind == 4 ? 0.55 : (kind == 3 ? 0.9 : 0.93)) - mud * 0.15;
 	SPECULAR = kind == 4 ? 0.5 : 0.3;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;

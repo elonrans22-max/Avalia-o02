@@ -32,6 +32,7 @@ const REPLIES := ["Bom dia pra você também!", "Tudo em paz, graças a Deus.", 
 const RIDER_TO_PLAYER := ["Licença, forasteiro.", "Abre caminho, amigo!", "Bonito cavalo o seu... ah, você está a pé.", "Bom dia. A estrada tá tranquila pro leste?", "Cuidado na estrada norte, tem gente estranha por lá."]
 
 var _cd := 6.0
+var quiet := false          # sem legendas (durante a cinemática)
 var _talks: Array = []     # [a, b, lines, idx, timer]
 var _bubbles := {}         # speaker -> Label3D
 
@@ -70,7 +71,7 @@ func say(who: Node3D, speaker_name: String, text: String, female := false, dur :
 	var voice := "talk_%s%d" % ["f" if female else "m", randi() % 3]
 	Sfx.play_3d(voice, who.global_position + Vector3(0, 1.6, 0), -6.0, 0.12, 30.0)
 	var p: Node3D = Game.player
-	if p and p.global_position.distance_to(who.global_position) < 13.0:
+	if p and not quiet and p.global_position.distance_to(who.global_position) < 13.0:
 		Game.subtitle.emit(speaker_name, text, dur)
 
 

@@ -11,6 +11,7 @@ extends Node3D
 var coat := Color(0.4, 0.25, 0.13)
 var mane_color := Color(0.1, 0.08, 0.06)
 var saddle := false
+var harness := false   # arreio de tração (carroça)
 var idle_variation := 0.0
 var speed := 0.0
 var dead := false
@@ -47,7 +48,7 @@ func _ready() -> void:
 
 func _rng() -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(coat) + str(mane_color) + str(position.snapped(Vector3.ONE * 0.1)) + str(saddle))
+	rng.seed = hash(str(coat) + str(mane_color) + str(position.snapped(Vector3.ONE * 0.1)) + str(saddle) + str(harness))
 	return rng
 
 
@@ -59,7 +60,7 @@ func _build() -> void:
 	skeleton = r.make_skeleton()
 	add_child(skeleton)
 	var mi := MeshInstance3D.new()
-	mi.mesh = HorseMesh.build({"saddle": saddle})
+	mi.mesh = HorseMesh.build({"saddle": saddle, "harness": harness and not saddle})
 	skeleton.add_child(mi)
 	mi.skeleton = NodePath("..")
 	var mats := _materials(rng)
@@ -74,6 +75,12 @@ func _build() -> void:
 	body.add_child(saddle_point)
 	_build_tree()
 	_yaw_prev = global_rotation.y if is_inside_tree() else rotation.y
+
+
+## Ponto do modelo em repouso (como HorseMesh o descreve) acompanhando o
+## osso do corpo: tirantes, passadores das rédeas, peito.
+func body_point(p: Vector3) -> Vector3:
+	return body.global_transform * (p - HorseRig.rig().rest[_B["body"]])
 
 
 func _attach(bone: String) -> BoneAttachment3D:
@@ -135,6 +142,13 @@ func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	m["cinch"] = _shader_mat("res://shaders/char/fabric.gdshader", {"color": Color(0.36, 0.3, 0.22), "kind": 1, "pattern": 2, "pattern_color": Color(0.35, 0.28, 0.2), "pattern_scale": 60.0})
 	m["bedroll"] = _shader_mat("res://shaders/char/fabric.gdshader", {"color": Color(0.38, 0.33, 0.25), "kind": 2, "pattern": 1, "pattern_color": Color(0.25, 0.2, 0.15), "pattern_scale": 10.0, "wear": 0.5})
 	m["metal"] = MF.metal_mat(Color(0.55, 0.53, 0.5))
+	m["collar"] = _shader_mat("res://shaders/char/leather.gdshader", {"color": Color(0.13, 0.09, 0.06), "wear": 0.6, "dust": 0.35})
+	m["hame"] = _shader_mat("res://shaders/char/leather.gdshader", {"color": Color(0.32, 0.2, 0.11), "wear": 0.9, "dust": 0.25})
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color(0.62, 0.47, 0.22)
+	brass.metallic = 0.85
+	brass.roughness = 0.38
+	m["brass"] = brass
 	return m
 
 
