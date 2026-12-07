@@ -11,8 +11,8 @@ const AIM_SPEED := 2.4
 const JUMP := 7.0
 
 var weapons := {
-	"revolver": {"name": "Revólver Cavalaria", "clip": 6, "size": 6, "dmg": 42.0, "rate": 0.3, "range": 140.0, "spread": 0.012, "snd": "revolver", "reload": 0.38, "zoom": 52.0},
-	"rifle": {"name": "Rifle de Alavanca", "clip": 8, "size": 8, "dmg": 80.0, "rate": 0.85, "range": 320.0, "spread": 0.004, "snd": "rifle", "reload": 0.5, "zoom": 34.0},
+	"revolver": {"name": "Revólver Cavalaria", "clip": 6, "size": 6, "dmg": 42.0, "rate": 0.3, "range": 140.0, "spread": 0.012, "snd": "revolver", "reload": 0.38, "zoom": 52.0, "speed": 285.0, "zero": 25.0, "kick": 0.035},
+	"rifle": {"name": "Rifle de Alavanca", "clip": 8, "size": 8, "dmg": 80.0, "rate": 0.85, "range": 320.0, "spread": 0.004, "snd": "rifle", "reload": 0.5, "zoom": 34.0, "speed": 430.0, "zero": 100.0, "kick": 0.05},
 }
 var current := "revolver"
 
@@ -48,6 +48,8 @@ var _interact_target: Node = null
 var _cam_dist := 3.4
 var _fov := 70.0
 var _land_vel := 0.0
+var _recoil_back := 0.0
+var _reload_anim := false
 
 
 func _ready() -> void:
@@ -185,6 +187,9 @@ func _physics_process(delta: float) -> void:
 			if Game.ammo_reserve[current] > 0 and wd.clip < wd.size:
 				wd.clip += 1
 				Game.ammo_reserve[current] -= 1
+				var g := model.current_gun()
+				if g:
+					g.load_round()
 				Sfx.play_2d("reload", -12.0, randf_range(0.95, 1.1))
 				_reload_t = wd.reload
 			if wd.clip >= wd.size or Game.ammo_reserve[current] <= 0:
@@ -207,8 +212,34 @@ func _physics_process(delta: float) -> void:
 		_ride(delta)
 	else:
 		_walk(delta)
+	_gun_sync()
+	# coice na mira: o cano sobe e volta em parte
+	var back := minf(_recoil_back, delta * 0.9)
+	pitch -= back
+	_recoil_back -= back
 	_update_camera(delta)
 	_find_interact()
+
+
+## Mantém a arma da mão em dia com o jogo: cão armado ao mirar, recarga
+## animada e cartuchos visíveis no tambor.
+func _gun_sync() -> void:
+	var g := model.current_gun()
+	if g == null:
+		return
+	var wd := weapon()
+	g.auto_cock = aiming and current == "revolver"
+	if _reloading and not _reload_anim:
+		_reload_anim = true
+		g.reload_begin()
+	elif not _reloading and _reload_anim:
+		_reload_anim = false
+		g.reload_end()
+	if not _reloading:
+		if g.rounds != int(wd.clip):
+			g.set_rounds(wd.clip)
+		if aiming and not g.is_cocked() and _fire_cd <= 0.0:
+			g.cock()
 
 
 func _walk(delta: float) -> void:
@@ -259,7 +290,8 @@ func _walk(delta: float) -> void:
 	model.state = "aim" if aiming else "walk"
 	model.move_speed = hv.length()
 	model.aim_pitch = pitch + 0.08
-	model.set_holding(1 if current == "revolver" and (aiming or _fire_cd > -1.5) else (2 if current == "rifle" and (aiming or _fire_cd > -1.5) else 0))
+	var out := aiming or _fire_cd > -1.5 or _reloading
+	model.set_holding((1 if current == "revolver" else 2) if out else 0)
 	model.rotation.x = 0
 	model.position.y = 0.0
 	model.show_rifle = Game.has_rifle
@@ -288,7 +320,7 @@ func _ride(_delta: float) -> void:
 	model.aim_pitch = pitch + 0.08
 	model.airborne = false
 	model.reloading = false
-	model.set_holding((1 if current == "revolver" else 2) if aiming else 0)
+	model.set_holding((1 if current == "revolver" else 2) if aiming or _reloading else 0)
 
 
 func _update_camera(delta: float) -> void:
@@ -369,8 +401,35 @@ func try_fire() -> void:
 	if not aiming:
 		# atira na direção da câmera mesmo sem mirar (menos preciso)
 		model.rotation.y = yaw
+	_fire_projectile()
+
+
+## Tiro comum: a bala é simulada (velocidade, queda, arrasto) por Ballistics.
+func _fire_projectile() -> void:
+	var wd := weapon()
 	var hit := _aim_ray()
-	_shoot_at(hit, wd.dmg)
+	model.fire_recoil()
+	var muzzle := muzzle_position()
+	var target: Vector3 = hit.get("position", hit["from"] + hit["dir"] * float(wd.range))
+	var dir := (target - muzzle).normalized()
+	Fx.muzzle(muzzle, dir)
+	# pólvora negra: nuvem de fumaça que fica no ar
+	Fx.smoke(muzzle + dir * 0.6, 0.5 if current == "revolver" else 0.7, Color(0.9, 0.89, 0.86, 0.42))
+	Sfx.play_3d(wd.snd, muzzle, 2.0, 0.06, 600.0)
+	Game.gunshot.emit(global_position, true)
+	add_shake(0.35 if current == "revolver" else 0.6)
+	var k: float = wd.kick * (0.5 if aiming else 1.0)
+	pitch += k
+	_recoil_back += k * 0.75
+	var ex: Array[RID] = [get_rid()]
+	if mounted and horse:
+		ex.append(horse.get_rid())
+	Ballistics.fire(muzzle, target, wd.speed, wd.dmg, self, wd.zero, 1 | 4 | 8 | 16, ex)
+
+
+func on_bullet_hit(_target: Node, head: bool) -> void:
+	if Game.hud:
+		Game.hud.call("hit_marker", head)
 
 
 func _shoot_at(hit: Dictionary, dmg: float) -> void:

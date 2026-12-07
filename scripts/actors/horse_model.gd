@@ -155,15 +155,15 @@ func _build_tree() -> void:
 	idle.blend_mode = AnimationNodeBlendSpace1D.BLEND_MODE_DISCRETE
 	idle.min_space = 0.0
 	idle.max_space = 1.0
-	idle.add_blend_point(_anim("idle"), 0.0)
-	idle.add_blend_point(_anim("idle_b"), 1.0)
+	idle.add_blend_point(_anim("idle"), 0.0, -1, &"idle")
+	idle.add_blend_point(_anim("idle_b"), 1.0, -1, &"idle_b")
 	var loco := AnimationNodeBlendSpace1D.new()
 	loco.min_space = gs[0]
 	loco.max_space = gs[3]
-	loco.add_blend_point(_anim("walk"), gs[0])
-	loco.add_blend_point(_anim("trot"), gs[1])
-	loco.add_blend_point(_anim("canter"), gs[2])
-	loco.add_blend_point(_anim("gallop"), gs[3])
+	loco.add_blend_point(_anim("walk"), gs[0], -1, &"walk")
+	loco.add_blend_point(_anim("trot"), gs[1], -1, &"trot")
+	loco.add_blend_point(_anim("canter"), gs[2], -1, &"canter")
+	loco.add_blend_point(_anim("gallop"), gs[3], -1, &"gallop")
 	loco.sync = true
 	bt.add_node("idle", idle)
 	bt.add_node("graze_a", _anim("graze"))

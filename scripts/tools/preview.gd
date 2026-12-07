@@ -17,6 +17,8 @@ var cam_tz := 0.0
 var t_total := 2.0
 var _t := 0.0
 var _shot := false
+var guns: Array = []
+var _gun_done := {}
 
 
 func _ready() -> void:
@@ -34,6 +36,19 @@ func _ready() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_white = 6.0
 	e.ssao_enabled = true
+	if args.get("what", "") == "guns":
+		# céu para os reflexos do metal
+		var sky := Sky.new()
+		var sm := ProceduralSkyMaterial.new()
+		sm.sky_top_color = Color(0.35, 0.5, 0.75)
+		sm.sky_horizon_color = Color(0.8, 0.72, 0.6)
+		sm.ground_bottom_color = Color(0.3, 0.24, 0.18)
+		sm.ground_horizon_color = Color(0.7, 0.6, 0.48)
+		sky.sky_material = sm
+		e.background_mode = Environment.BG_SKY
+		e.sky = sky
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
@@ -45,7 +60,7 @@ func _ready() -> void:
 	add_child(sun)
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(40, 40)
+	pm.size = Vector2(60, 60)
 	ground.mesh = pm
 	var gm := StandardMaterial3D.new()
 	gm.albedo_color = Color(0.58, 0.47, 0.34)
@@ -71,6 +86,28 @@ func _ready() -> void:
 		for i in looks.size():
 			var m := _human(looks[i])
 			m.position = Vector3((float(i) - float(looks.size() - 1) * 0.5) * 0.85, 0, 0)
+	elif what == "devil":
+		var dd := DustDevil.new()
+		dd.life = 60.0
+		dd.move = false
+		add_child(dd)
+	elif what == "windmill":
+		var w := Windmill.new()
+		w.rust = 0.4
+		add_child(w)
+	elif what == "guns":
+		# armas ampliadas, vistas de lado (cano para a esquerda)
+		var rv := GunModel.create(GunModel.Kind.REVOLVER)
+		rv.scale = Vector3.ONE * 5.0
+		rv.position = Vector3(-0.15, 1.35, 0)
+		rv.rotation.y = PI / 2
+		add_child(rv)
+		var rf := GunModel.create(GunModel.Kind.RIFLE)
+		rf.scale = Vector3.ONE * 2.2
+		rf.position = Vector3(0.05, 0.55, 0)
+		rf.rotation.y = PI / 2
+		add_child(rf)
+		guns = [rv, rf]
 	elif what == "horse":
 		var h := HorseModel.new()
 		h.saddle = args.get("saddle", "1") == "1"
@@ -88,6 +125,44 @@ func _ready() -> void:
 			m.set_meta("rider_of", h)
 	else:
 		_human(_looks()[int(args.get("look", "0"))])
+
+
+## --gunact=cock|fire|reload: ações das armas para conferir as animações.
+## O disparo acontece --firedt segundos antes da captura.
+func _gun_actions() -> void:
+	if guns.is_empty():
+		return
+	var act: String = args.get("gunact", "")
+	for g: GunModel in guns:
+		if act == "spent" and not _gun_done.has("s"):
+			g.set_rounds(3)
+		if act == "cock" and _t > 0.3 and not _gun_done.has("c"):
+			g.cock()
+		if act == "fire" and _t > 0.3 and not _gun_done.has("c"):
+			g.cock()
+		if act == "fire" and _t > t_total - float(args.get("firedt", "0.05")) and not _gun_done.has("f"):
+			g.fire()
+		if act == "reload":
+			if _t > 0.2 and not _gun_done.has("r"):
+				g.fire()
+				g.fire()
+			if _t > 0.4 and not _gun_done.has("rb"):
+				g.reload_begin()
+			if _t > t_total - 0.12 and not _gun_done.has("l"):
+				g.load_round()
+	if act == "spent":
+		_gun_done["s"] = true
+	if act == "cock" and _t > 0.3 or act == "fire" and _t > 0.3:
+		_gun_done["c"] = true
+	if act == "fire" and _t > t_total - float(args.get("firedt", "0.05")):
+		_gun_done["f"] = true
+	if act == "reload":
+		if _t > 0.2:
+			_gun_done["r"] = true
+		if _t > 0.4:
+			_gun_done["rb"] = true
+		if _t > t_total - 0.12:
+			_gun_done["l"] = true
 
 
 func _looks() -> Array:
@@ -138,6 +213,7 @@ func _process(delta: float) -> void:
 			(m as HorseModel).speed = float(args.get("speed", "0"))
 			if args.has("death") and _t > t_total - 2.0:
 				(m as HorseModel).play_death()
+	_gun_actions()
 	var tgt := Vector3(0, cam_ty, cam_tz)
 	if args.has("follow") and models.size() > 0:
 		tgt += models[0].global_position * Vector3(1, 0, 1)

@@ -1,0 +1,179 @@
+class_name Dialogues
+extends Node
+## Conversas entre moradores: de tempos em tempos junta dois moradores que
+## estão perto um do outro (e perto do jogador), eles param, se viram um para
+## o outro e trocam falas. Cada fala aparece num balão sobre a cabeça de quem
+## fala, com murmúrio de voz (masculina ou feminina) e, se o jogador está
+## perto, também na legenda. Um tiro ou um susto interrompe a conversa.
+## Cavaleiros cumprimentam quem passa e falam com o jogador.
+
+static var inst: Dialogues
+
+## Conversas originais: falas alternadas, começando por quem puxou assunto.
+const CONVERSATIONS := [
+	["Viu o céu hoje? Nem uma nuvem há três semanas.", "O açude do rancho já mostra o fundo. Se não chover até o fim do mês, vendo o gado.", "Vender pra quem? Ninguém tem dinheiro nessa poeira."],
+	["O trem das duas chegou atrasado de novo.", "Dizem que tinha vaca deitada no trilho lá pros lados da ponte.", "Vaca ou bandido fingindo de vaca?"],
+	["Ouvi tiro de madrugada, pros lados do desfiladeiro.", "Eu também. O xerife diz que é caçador de coiote.", "Caçador de coiote não atira seis vezes seguidas."],
+	["O catavento da entrada tá rangendo que nem porta de igreja.", "É a falta de graxa. O ferreiro prometeu subir lá semana que vem.", "Semana que vem ele prometeu na semana passada."],
+	["Vai ao baile de sábado no salão?", "Se o pianista estiver sóbrio, vou.", "Então fica em casa."],
+	["Quanto o armazém tá pedindo no saco de farinha?", "Dois dólares. Um roubo de luva branca.", "Mais barato que o roubo de revólver na estrada norte."],
+	["Chegou carta da minha irmã pelo correio do trem.", "Boas notícias?", "Casou com um mascate de tônico milagroso. Diz que cura até saudade."],
+	["Esse vento não para nunca.", "Vento seco é bom pra secar roupa e ruim pro juízo.", "Ontem um redemoinho levou meu chapéu até a cerca do cemitério."],
+	["Tem forasteiro novo na cidade.", "Aquele de chapéu? Anda armado até pra ir ao poço.", "Aqui todo mundo anda. A diferença é saber quando não sacar."],
+	["O preço do boi caiu de novo na estação.", "Culpa da estrada de ferro: trazem gado do sul mais barato.", "Antes a gente tocava a boiada a cavalo. Era mais honesto, e mais cansativo."],
+	["Meu cavalo perdeu uma ferradura na subida.", "Leva no ferreiro antes que manque de vez.", "Levo, mas ele cobra como se a ferradura fosse de prata."],
+	["Dizem que acharam ouro no riacho seco.", "Todo ano alguém acha ouro no riacho seco.", "E todo ano alguém volta de lá só com areia nas botas."],
+	["A professora pediu ajuda pra consertar o telhado da escola.", "Eu levo umas tábuas do celeiro velho.", "Eu levo os pregos. E a desculpa, se chover dentro."],
+	["Bom dia! Já tomou café?", "Café do salão? Aquilo é lama com açúcar.", "Pelo menos é lama quente."],
+]
+
+const GREETINGS := ["Bom dia!", "Boa tarde!", "Tudo em paz?", "Como vai a família?", "Que calorão, hein?", "Cuidado com a poeira!"]
+const REPLIES := ["Bom dia pra você também!", "Tudo em paz, graças a Deus.", "Vai bem, obrigado!", "Calor de rachar.", "Até mais ver!"]
+const RIDER_TO_PLAYER := ["Licença, forasteiro.", "Abre caminho, amigo!", "Bonito cavalo o seu... ah, você está a pé.", "Bom dia. A estrada tá tranquila pro leste?", "Cuidado na estrada norte, tem gente estranha por lá."]
+
+var _cd := 6.0
+var _talks: Array = []     # [a, b, lines, idx, timer]
+var _bubbles := {}         # speaker -> Label3D
+
+
+func _ready() -> void:
+	inst = self
+
+
+## Fala avulsa (cumprimento, cavaleiro): balão, murmúrio e legenda.
+func say(who: Node3D, speaker_name: String, text: String, female := false, dur := 0.0) -> void:
+	if who == null or not is_instance_valid(who):
+		return
+	if dur <= 0.0:
+		dur = clampf(1.2 + text.length() * 0.055, 1.8, 5.0)
+	var lbl: Label3D = _bubbles.get(who)
+	if lbl == null or not is_instance_valid(lbl):
+		lbl = Label3D.new()
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.font_size = 44
+		lbl.pixel_size = 0.0042
+		lbl.outline_size = 16
+		lbl.modulate = Color(1.0, 0.97, 0.88)
+		lbl.outline_modulate = Color(0.08, 0.06, 0.05, 1.0)
+		lbl.width = 560.0
+		lbl.visibility_range_end = 28.0
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.no_depth_test = false
+		lbl.fixed_size = false
+		lbl.render_priority = 2
+		lbl.position = Vector3(0, 2.4, 0)
+		who.add_child(lbl)
+		_bubbles[who] = lbl
+	lbl.text = text
+	lbl.visible = true
+	lbl.set_meta("t", dur)
+	var voice := "talk_%s%d" % ["f" if female else "m", randi() % 3]
+	Sfx.play_3d(voice, who.global_position + Vector3(0, 1.6, 0), -6.0, 0.12, 30.0)
+	var p: Node3D = Game.player
+	if p and p.global_position.distance_to(who.global_position) < 13.0:
+		Game.subtitle.emit(speaker_name, text, dur)
+
+
+func _process(delta: float) -> void:
+	# balões somem sozinhos
+	for who: Variant in _bubbles.keys():
+		var lbl: Label3D = _bubbles[who]
+		if not is_instance_valid(lbl):
+			_bubbles.erase(who)
+			continue
+		if lbl.visible:
+			var t: float = float(lbl.get_meta("t", 0.0)) - delta
+			lbl.set_meta("t", t)
+			lbl.modulate.a = clampf(t / 0.3, 0.0, 1.0)
+			lbl.outline_modulate.a = lbl.modulate.a
+			if t <= 0.0:
+				lbl.visible = false
+	_run_talks(delta)
+	_cd -= delta
+	if _cd <= 0.0:
+		_cd = randf_range(4.0, 8.0)
+		_try_start()
+
+
+func _is_free(n: Node) -> bool:
+	if not is_instance_valid(n) or not (n is NPC):
+		return false
+	var npc := n as NPC
+	return npc.role == "civilian" and not npc.hostile and (npc.state == "idle" or npc.state == "wander")
+
+
+func _try_start() -> void:
+	var p: Node3D = Game.player
+	if p == null or _talks.size() >= 3:
+		return
+	var near: Array[NPC] = []
+	for n in get_tree().get_nodes_in_group("npcs"):
+		if _is_free(n) and (n as Node3D).global_position.distance_to(p.global_position) < 45.0:
+			near.append(n as NPC)
+	near.shuffle()
+	for a in near:
+		for b in near:
+			if a == b:
+				continue
+			if a.global_position.distance_to(b.global_position) < 7.0:
+				_start(a, b)
+				return
+
+
+func _start(a: NPC, b: NPC) -> void:
+	var lines: Array = CONVERSATIONS[randi() % CONVERSATIONS.size()]
+	for n: NPC in [a, b]:
+		n.state = "talk"
+		n.talk_partner = b if n == a else a
+	_talks.append([a, b, lines, 0, 0.6])
+
+
+func _female(n: NPC) -> bool:
+	return n.model != null and (n.model.dress or n.model.hat_style == 4)
+
+
+func _run_talks(delta: float) -> void:
+	for i in range(_talks.size() - 1, -1, -1):
+		var t: Array = _talks[i]
+		var a: NPC = t[0] if is_instance_valid(t[0]) else null
+		var b: NPC = t[1] if is_instance_valid(t[1]) else null
+		# alguém saiu da conversa (tiro, morte, susto): acaba
+		if a == null or b == null or a.state != "talk" or b.state != "talk":
+			for n: NPC in [a, b]:
+				if n:
+					n.talk_partner = null
+					if n.state == "talk":
+						n.state = "idle"
+						n._wait = 2.0
+			_talks.remove_at(i)
+			continue
+		t[4] = float(t[4]) - delta
+		if float(t[4]) > 0.0:
+			continue
+		var lines: Array = t[2]
+		var idx: int = t[3]
+		if idx >= lines.size():
+			for n: NPC in [a, b]:
+				n.state = "idle"
+				n.talk_partner = null
+				n._wait = randf_range(2.0, 6.0)
+			_talks.remove_at(i)
+			continue
+		var spk: NPC = a if idx % 2 == 0 else b
+		var text: String = lines[idx]
+		var dur := clampf(1.4 + text.length() * 0.06, 2.0, 5.5)
+		say(spk, spk.display_name, text, _female(spk), dur)
+		t[3] = idx + 1
+		t[4] = dur + 0.35
+
+
+## Cavaleiro passando por um pedestre: cumprimento e resposta.
+func greet(rider: Node3D, rider_name: String, ped: NPC) -> void:
+	if not _is_free(ped):
+		return
+	say(rider, rider_name, GREETINGS[randi() % GREETINGS.size()])
+	var reply: String = REPLIES[randi() % REPLIES.size()]
+	var fem := _female(ped)
+	get_tree().create_timer(1.8).timeout.connect(func() -> void:
+		if is_instance_valid(ped) and ped.state != "dead":
+			say(ped, ped.display_name, reply, fem))

@@ -266,6 +266,248 @@ def punch():
     return np.sin(2 * np.pi * 90 * t) * env_exp(t, 25) + lowpass_fast(rng.standard_normal(len(t)), 1500) * env_exp(t, 40)
 
 
+# ---------------------------------------------------------------- armas (detalhe)
+def biquad_bp(x, f, q):
+    """Passa-banda ressonante (f e q podem variar por amostra)."""
+    n = len(x)
+    f = np.broadcast_to(np.asarray(f, dtype=np.float64), (n,))
+    w = 2 * np.pi * f / SR
+    alpha = np.sin(w) / (2 * q)
+    a0 = 1 + alpha
+    b0 = alpha / a0
+    a1 = -2 * np.cos(w) / a0
+    a2 = (1 - alpha) / a0
+    y = np.zeros(n)
+    x1 = x2 = y1 = y2 = 0.0
+    for i in range(n):
+        yi = b0[i] * (x[i] - x2) - a1[i] * y1 - a2[i] * y2
+        x2 = x1
+        x1 = x[i]
+        y2 = y1
+        y1 = yi
+        y[i] = yi
+    return y
+
+
+def place_at(track, sig, t):
+    k = int(t * SR)
+    if k >= len(track):
+        return
+    n = min(len(sig), len(track) - k)
+    track[k:k + n] += sig[:n]
+
+
+def metal_click(freq, dur=0.04, k=180, ring=0.4):
+    t = t_axis(dur)
+    x = rng.standard_normal(len(t)) * env_exp(t, k * 1.5)
+    for r, a in ((1.0, 1.0), (1.47, 0.6), (2.31, 0.35)):
+        x += ring * a * np.sin(2 * np.pi * freq * r * t) * env_exp(t, k)
+    return x
+
+
+def hammer_cock():
+    """Cão do revólver: estalos do entalhe de segurança e do disparo."""
+    x = np.zeros(int(0.32 * SR))
+    place_at(x, metal_click(1900, 0.05, 160) * 0.5, 0.0)
+    place_at(x, lowpass_fast(rng.standard_normal(int(0.09 * SR)), 1800) * 0.08, 0.02)
+    place_at(x, metal_click(2600, 0.05, 170) * 0.8, 0.09)
+    place_at(x, metal_click(3300, 0.06, 150) * 1.0, 0.17)
+    return x
+
+
+def gate_click():
+    return np.concatenate([metal_click(2200, 0.05, 200) * 0.7, np.zeros(int(0.05 * SR))])
+
+
+def lever_action():
+    """Alavanca: abre (ferrolho desliza), estalo, fecha, trava."""
+    x = np.zeros(int(0.5 * SR))
+    slide = bandpass_fast(rng.standard_normal(int(0.1 * SR)), 900, 5000)
+    slide *= np.sin(np.pi * np.linspace(0, 1, len(slide))) * 0.25
+    place_at(x, metal_click(1700, 0.05, 120), 0.0)
+    place_at(x, slide, 0.03)
+    place_at(x, metal_click(2300, 0.06, 110) * 1.1, 0.13)
+    place_at(x, slide[::-1] * 0.9, 0.2)
+    place_at(x, metal_click(1500, 0.07, 90) * 1.3, 0.3)
+    place_at(x, metal_click(3100, 0.04, 200) * 0.6, 0.33)
+    return x
+
+
+def casing_tink():
+    """Estojo de latão quicando no chão."""
+    x = np.zeros(int(0.7 * SR))
+    for t0, g in ((0.0, 1.0), (0.13, 0.5), (0.22, 0.28), (0.28, 0.15)):
+        t = t_axis(0.25)
+        s = np.zeros(len(t))
+        for f, a in ((4150, 1.0), (6720, 0.6), (9050, 0.35), (2600, 0.3)):
+            s += a * np.sin(2 * np.pi * f * (1 + rng.uniform(-0.01, 0.01)) * t) * env_exp(t, 28 + f / 400)
+        s += rng.standard_normal(len(t)) * env_exp(t, 400) * 0.5
+        place_at(x, s * g, t0)
+    return x
+
+
+def bullet_whiz():
+    """Bala passando perto: estalo supersônico e o assobio do ar."""
+    x = np.zeros(int(0.35 * SR))
+    n = int(0.0008 * SR) + 2
+    place_at(x, np.linspace(1, -1, n) * 1.4, 0.0)
+    t = t_axis(0.3)
+    tail = biquad_bp(rng.standard_normal(len(t)), 3200 * np.exp(-t * 3) + 900, 3.0)
+    place_at(x, tail * env_exp(t, 14) * 0.8, 0.002)
+    return x
+
+
+# ---------------------------------------------------------------- vento e poeira
+def wind_gust():
+    t = t_axis(3.5)
+    n = rng.standard_normal(len(t))
+    env = np.sin(np.pi * t / 3.5) ** 2
+    rush = lowpass_fast(n, 700) * env
+    whistle = biquad_bp(n * 0.3, 650 + 350 * np.sin(np.pi * t / 3.5), 9.0) * env ** 2
+    return rush + whistle * 1.5
+
+
+def wind_howl_loop(dur=10.0):
+    t = t_axis(dur)
+    n = rng.standard_normal(len(t))
+    a = bandpass_fast(n, 520, 640) * (0.6 + 0.4 * np.sin(2 * np.pi * t * 2 / dur))
+    b = bandpass_fast(n, 820, 980) * (0.5 + 0.5 * np.sin(2 * np.pi * t * 3 / dur + 1))
+    c = lowpass_fast(n, 300) * 0.8
+    return a * 1.6 + b + c
+
+
+def dust_loop(dur=6.0):
+    """Areia batendo e o redemoinho girando."""
+    t = t_axis(dur)
+    n = rng.standard_normal(len(t))
+    hiss = bandpass_fast(n, 2500, 9000) * (0.6 + 0.4 * np.sin(2 * np.pi * t * 18 / dur))
+    swirl = lowpass_fast(n, 400) * (0.7 + 0.3 * np.sin(2 * np.pi * t * 12 / dur))
+    grains = np.zeros(len(t))
+    for _ in range(int(dur * 60)):
+        k = rng.integers(0, len(t) - 200)
+        grains[k:k + 60] += rng.standard_normal(60) * np.exp(-np.arange(60) / 8) * rng.uniform(0.1, 0.5)
+    return hiss + swirl * 0.8 + bandpass_fast(grains, 3000, 10000)
+
+
+def windmill_loop(dur=6.0):
+    """Catavento: rangido do eixo, batida da haste da bomba e o ar nas pás."""
+    t = t_axis(dur)
+    x = lowpass_fast(rng.standard_normal(len(t)), 500) * 0.25 * (0.8 + 0.2 * np.sin(2 * np.pi * t * 6 / dur))
+    for k in range(3):
+        t0 = k * dur / 3
+        tt = t_axis(0.7)
+        f = 420 + 160 * np.sin(np.pi * tt / 0.7) + 30 * np.sin(2 * np.pi * 9 * tt)
+        stick = np.sign(np.sin(np.cumsum(2 * np.pi * f / SR))) * (0.5 + 0.5 * (rng.random(len(tt)) > 0.3))
+        creak = bandpass_fast(stick, 300, 2500) * np.sin(np.pi * tt / 0.7) ** 2
+        place_at(x, creak * 0.5, t0 + 0.3)
+        place_at(x, metal_click(700, 0.12, 40, 1.0) * 0.6, t0 + 1.4)
+    return x
+
+
+# ---------------------------------------------------------------- trem e estação
+def bronze_strike(f0, dur=2.5):
+    t = t_axis(dur)
+    x = np.zeros(len(t))
+    for r, a, k in ((0.5, 0.5, 0.8), (1.0, 1.0, 1.2), (1.19, 0.6, 1.6), (1.56, 0.4, 2.2), (2.0, 0.35, 2.8), (2.74, 0.2, 4.0)):
+        x += a * np.sin(2 * np.pi * f0 * r * t) * env_exp(t, k)
+    x += rng.standard_normal(len(t)) * env_exp(t, 300) * 0.5
+    return x
+
+
+def train_bell():
+    return bronze_strike(430, 1.6)
+
+
+def station_bell():
+    """Sineta da plataforma sendo tocada rápido pelo agente."""
+    x = np.zeros(int(3.0 * SR))
+    for i in range(10):
+        place_at(x, bronze_strike(910 + rng.uniform(-8, 8), 0.9) * rng.uniform(0.7, 1.0), i * 0.22)
+    return x
+
+
+def steam_hiss():
+    t = t_axis(3.0)
+    n = rng.standard_normal(len(t))
+    e = np.clip(t / 0.05, 0, 1) * np.exp(-t * 1.1)
+    return (bandpass_fast(n, 1500, 9000) * 1.2 + lowpass_fast(n, 600) * 0.4) * e
+
+
+def brake_squeal():
+    t = t_axis(3.2)
+    f = 2900 + 120 * np.sin(2 * np.pi * 6 * t) + 300 * t
+    sq = np.sin(np.cumsum(2 * np.pi * f / SR)) + 0.4 * np.sin(np.cumsum(2 * np.pi * f * 1.5 / SR))
+    e = np.clip(t / 0.3, 0, 1) * np.clip((3.2 - t) / 0.8, 0, 1) * (0.6 + 0.4 * np.sin(2 * np.pi * 1.3 * t))
+    grind = bandpass_fast(rng.standard_normal(len(t)), 400, 2500) * 0.4
+    return sq * e * 0.6 + grind * e
+
+
+def train_idle_loop(dur=4.0):
+    """Locomotiva parada: bomba de ar (tum-chiado) e o vapor respirando."""
+    t = t_axis(dur)
+    n = rng.standard_normal(len(t))
+    x = lowpass_fast(n, 250) * 0.3 + np.sin(2 * np.pi * 48 * t) * 0.08
+    for k in range(4):
+        t0 = k * dur / 4
+        tt = t_axis(0.5)
+        thump = np.sin(2 * np.pi * 70 * tt) * env_exp(tt, 18)
+        hiss = bandpass_fast(rng.standard_normal(len(tt)), 2000, 7000) * np.sin(np.pi * tt / 0.5) * 0.35
+        place_at(x, thump, t0)
+        place_at(x, hiss, t0 + 0.12)
+    return x
+
+
+# ---------------------------------------------------------------- vozes (murmúrio)
+VOWELS = [(730, 1090, 2440), (530, 1840, 2480), (300, 2200, 2950), (570, 840, 2410), (330, 900, 2300), (650, 1500, 2500)]
+
+
+def babble(female=False, dur=2.2, shout=False, seed=0):
+    """Fala sem palavras (o texto aparece em legenda): sílabas com vogais por
+    formantes, consoantes de ruído, entonação que cai no fim da frase."""
+    r = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f0b = (205 if female else 112) * (1.25 if shout else 1.0)
+    # sílabas
+    seg = []
+    pos = 0.05
+    while pos < dur - 0.15:
+        L = r.uniform(0.11, 0.2)
+        seg.append((pos, L, r.integers(0, len(VOWELS)), r.random()))
+        pos += L + (r.uniform(0.05, 0.12) if r.random() < 0.25 else 0.0)
+    f1 = np.full(n, 500.0)
+    f2 = np.full(n, 1500.0)
+    f3 = np.full(n, 2500.0)
+    amp = np.zeros(n)
+    cons = np.zeros(n)
+    pitch = np.full(n, f0b)
+    for (p0, L, v, acc) in seg:
+        a = int(p0 * SR)
+        b = min(int((p0 + L) * SR), n)
+        fv = VOWELS[v]
+        sc = 1.17 if female else 1.0
+        f1[a:b] = fv[0] * sc
+        f2[a:b] = fv[1] * sc
+        f3[a:b] = fv[2] * sc
+        k = np.arange(b - a) / max(1, b - a)
+        amp[a:b] = np.clip(k / 0.25, 0, 1) * np.clip((1 - k) / 0.3, 0, 1)
+        cl = int(0.035 * SR)
+        if r.random() < 0.7 and a + cl < n:
+            cons[a:a + cl] = (0.5 if r.random() < 0.5 else 0.25)
+        pitch[a:b] = f0b * (1.0 + 0.12 * acc - 0.18 * (p0 / dur)) * (1 + 0.03 * np.sin(2 * np.pi * 3 * k))
+    # suaviza as transições
+    for arr in (f1, f2, f3, pitch, amp):
+        arr[:] = np.convolve(arr, np.ones(220) / 220, mode="same")
+    ph = np.cumsum(2 * np.pi * pitch * (1 + r.normal(0, 0.004, n)) / SR)
+    src = (2 * ((ph / (2 * np.pi)) % 1.0) - 1)
+    src = lowpass_fast(src, 3000 if shout else 2200)
+    v = biquad_bp(src, f1, 6.0) + 0.7 * biquad_bp(src, f2, 8.0) + 0.35 * biquad_bp(src, f3, 10.0)
+    v *= amp
+    noise = bandpass_fast(r.standard_normal(n), 2500, 7500) * np.convolve(cons, np.ones(60) / 60, mode="same")
+    x = v + noise * 0.25
+    return reverb(x, 0.12, 0.3)[:n]
+
+
 # ---------------------------------------------------------------- música
 def midi(n):
     return 440.0 * 2 ** ((n - 69) / 12)
@@ -422,6 +664,25 @@ def main():
     write("music_theme", theme())
     write("music_saloon", saloon_piano())
     write("music_duel", duel_theme())
+    # sons acrescentados depois (no fim, para não mudar a semente dos anteriores)
+    write("lever", lever_action())
+    write("cock", hammer_cock())
+    write("gate", gate_click())
+    write("casing", casing_tink())
+    write("whiz", bullet_whiz())
+    write("wind_gust", wind_gust())
+    write("wind_howl_loop", wind_howl_loop())
+    write("dust_loop", dust_loop())
+    write("windmill_loop", windmill_loop())
+    write("train_bell", train_bell())
+    write("station_bell", station_bell())
+    write("steam_hiss", steam_hiss())
+    write("brake_squeal", brake_squeal())
+    write("train_idle_loop", train_idle_loop())
+    for i in range(3):
+        write("talk_m%d" % i, babble(False, 2.0 + 0.3 * i, False, 10 + i))
+        write("talk_f%d" % i, babble(True, 1.9 + 0.3 * i, False, 20 + i))
+    write("conductor", babble(False, 1.8, True, 31))
 
 
 if __name__ == "__main__":

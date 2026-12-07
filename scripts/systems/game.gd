@@ -48,6 +48,8 @@ var camera: Camera3D
 
 # Câmera lenta (Foco)
 var slowmo_sources := {}
+var wind_dir := Vector3(1.0, 0.0, 0.35).normalized()   # atualizado por Props
+var wind_gust := 0.6                                    # 0..1, força das rajadas
 
 var mission_flags := {}
 

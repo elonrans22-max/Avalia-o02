@@ -4,9 +4,12 @@ extends Node
 const SOUNDS := [
 	"revolver", "rifle", "ricochet", "empty", "reload", "lever", "hoof", "step",
 	"coyote", "neigh", "whistle", "bell", "cash", "hurt", "scream", "punch",
-	"train_whistle",
+	"train_whistle", "cock", "gate", "casing", "whiz", "wind_gust", "train_bell",
+	"station_bell", "steam_hiss", "brake_squeal", "conductor",
+	"talk_m0", "talk_m1", "talk_m2", "talk_f0", "talk_f1", "talk_f2",
 ]
 const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
+	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop",
 	"music_theme", "music_saloon", "music_duel"]
 
 var streams := {}
@@ -15,6 +18,8 @@ var pool2d: Array[AudioStreamPlayer] = []
 var music: AudioStreamPlayer
 var wind: AudioStreamPlayer
 var crickets: AudioStreamPlayer
+var howl: AudioStreamPlayer
+var _gust_cd := 6.0
 var music_target_db := -8.0
 var _music_name := ""
 
@@ -45,6 +50,9 @@ func _ready() -> void:
 	crickets = AudioStreamPlayer.new()
 	crickets.volume_db = -80.0
 	add_child(crickets)
+	howl = AudioStreamPlayer.new()
+	howl.volume_db = -80.0
+	add_child(howl)
 
 
 func _load(n: String, loop: bool) -> void:
@@ -113,6 +121,9 @@ func start_ambience() -> void:
 	if streams.has("wind_loop") and not wind.playing:
 		wind.stream = streams["wind_loop"]
 		wind.play()
+	if streams.has("wind_howl_loop") and not howl.playing:
+		howl.stream = streams["wind_howl_loop"]
+		howl.play()
 	if streams.has("crickets_loop") and not crickets.playing:
 		crickets.stream = streams["crickets_loop"]
 		crickets.play()
@@ -125,4 +136,21 @@ func _process(delta: float) -> void:
 		music.stop()
 	var night := Game.is_night()
 	crickets.volume_db = move_toward(crickets.volume_db, -12.0 if night else -80.0, rd * 10.0)
+	# vento: o volume acompanha as rajadas; nas fortes entra o uivo agudo e,
+	# de vez em quando, uma lufada que passa de um lado para o outro
+	var g: float = Game.wind_gust
+	var high := 0.0
+	if Game.player:
+		high = clampf((Game.player.global_position.y - 20.0) / 60.0, 0.0, 1.0)
+	if wind.playing:
+		wind.volume_db = lerpf(-22.0, -9.0, clampf(g + high * 0.3, 0.0, 1.0))
+		wind.pitch_scale = 0.85 + 0.3 * g
+	if howl.playing:
+		howl.volume_db = lerpf(-60.0, -15.0, clampf((g - 0.55) / 0.45 + high * 0.5, 0.0, 1.0))
+	_gust_cd -= rd
+	if _gust_cd <= 0.0 and Game.started:
+		_gust_cd = randf_range(9.0, 22.0) * (1.4 - g)
+		if Game.player:
+			var side := Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)).normalized() * 25.0
+			play_3d("wind_gust", (Game.player as Node3D).global_position + side, -8.0 + g * 6.0, 0.15, 120.0)
 	music.pitch_scale = clampf(Engine.time_scale * 0.5 + 0.5, 0.5, 1.0)

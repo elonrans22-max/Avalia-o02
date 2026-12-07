@@ -1,12 +1,12 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.3+**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo, textura ou áudio externo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo, textura ou áudio externo.
 
 > Vale do Escorpião, 1899. Elias Ventura, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
 ## Como rodar
 
-1. Instale o [Godot 4.3](https://godotengine.org/download) ou mais novo (versão padrão, não precisa da .NET).
+1. Instale o [Godot 4.7](https://godotengine.org/download) (versão padrão, não precisa da .NET).
 2. Abra o Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Pressione **F5** para jogar. A primeira importação leva alguns segundos.
 
@@ -36,10 +36,12 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 **Mundo**
 - Mapa de 1,6 × 1,6 km com planícies desérticas, mesas e torres de arenito com estratos de rocha, um cânion com rio e montanhas no horizonte. O terreno tem dois níveis de detalhe.
-- A cidade de **Pedra Seca**: fachadas falsas, varandas de tábuas, saloon com interior (balcão, garrafas, piano, mesas de pôquer e lustres), xerife, armazém, armeiro, médico, funerária, hotel, igreja com campanário, estábulo, caixa d'água, moinho, forca, cavalos amarrados, carroças e lampiões.
-- Ferrovia com dormentes, ponte de cavaletes sobre o rio, estação, postes de telégrafo e um **trem a vapor** que passa de tempos em tempos (com fumaça e apito).
+- A cidade de **Pedra Seca**: fachadas falsas, varandas de tábuas, saloon com interior (balcão, garrafas, piano, mesas de pôquer e lustres), xerife, armazém, armeiro, médico, funerária, hotel, igreja com campanário, estábulo, caixa d'água, forca, cavalos amarrados, carroças e lampiões.
+- **Cataventos** de fazenda nas duas entradas da cidade, no rancho e atrás das casas: torre treliçada com escada e plataforma, roda de pás de chapa galvanizada com ferrugem, leme que vira a roda contra o vento, manivela e vara da bomba subindo e descendo, caixa d'água de aduelas e cocho. A roda tem inércia: acelera nas rajadas, desacelera na calmaria e, quando o vento passa do limite, o leme dobra e tira a roda do vento. O rangido acompanha a velocidade.
+- Ferrovia com dormentes, ponte de cavaletes sobre o rio, estação, postes de telégrafo e um **trem a vapor** que passa de tempos em tempos e **para na estação de Pedra Seca**: apita de longe, o agente toca a sineta da plataforma, o sino da locomotiva badala enquanto ela freia (frenagem calculada para os vagões de passageiros pararem na plataforma), os freios guincham nos últimos metros e o vapor escapa ao parar. Parado, o motor fica em marcha lenta; o condutor anuncia a parada e depois chama "todos a bordo", o trem apita e sai acelerando, soltando baforadas grossas. O ritmo do "tchuc-tchuc" e as rodas acompanham a velocidade.
 - Outros lugares: Rancho Monteiro (curral, celeiro, poço), acampamento da gangue (barracas, fogueira, torre de vigia), Mina Esperança, cemitério e o velho mirante.
 - Cactos saguaro, capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, bolas de feno rolando, poeira no ar e urubus voando em círculos.
+- **Vento e poeira**: o vento tem rajadas. Nelas o capim deita mais, a poeira no ar engrossa, lençóis de poeira rasteira varrem o chão e o som do vento sobe, com uivos e lufadas vindas de lados diferentes. De tempos em tempos um **redemoinho de poeira** aparece a barlavento, anda serpenteando com o vento (coluna em espiral, mais larga no alto, com saia de poeira girando no chão e chiado próprio) e arrasta as bolas de feno que encontra.
 
 **Visual**
 - Ciclo de dia e noite com sol, lua, estrelas, via láctea e nuvens. A "hora dourada" do entardecer é mais longa.
@@ -59,9 +61,13 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 **Jogabilidade**
 - Câmera em terceira pessoa por cima do ombro, revólver e rifle de alavanca, recarga bala a bala e tiro na cabeça com dano triplo.
+- **Armas detalhadas e com mecanismo**: revólver de ação simples com cano redondo, armação cementada, tambor com estrias e seis câmaras, cão serrilhado, guarda-mato de latão e cabo de nogueira quadriculada; rifle de alavanca com caixa de latão gravada, cano oitavado, tubo do carregador, guarda-mão e coronha de nogueira com soleira de aço. Os materiais são procedurais (aço oxidado com desgaste nas quinas e riscos, cementado em manchas azuis e palha, latão com pátina, nogueira com veios, poros e verniz). Tudo se mexe: o cão arma e gira o tambor, o gatilho recua, a arma dá o coice; cada câmara mostra o cartucho vivo, o estojo deflagrado ou fica vazia; na recarga a portinhola abre, a vareta joga fora os estojos um por um e cada cartucho entra girando o tambor. No rifle a alavanca abre depois do tiro, o ferrolho recua e o estojo salta girando. Os estojos têm física e tilintam no chão.
+- **Balística simulada**: cada bala sai do cano com a velocidade da arma, cai com a gravidade, perde velocidade com o arrasto do ar e é testada contra o mundo a cada passo (não atravessa nada). As miras são zeradas (25 m no revólver, 100 m no rifle), então de longe é preciso mirar mais alto. Balas que raspam em superfícies duras podem ricochetear, quem está perto da trajetória ouve o estalo da bala passando, e os NPCs calculam o avanço para acertar alvos em movimento. Fumaça de pólvora negra no disparo.
 - **Modo Foco**: o tempo desacelera e você marca alvos para disparar em sequência.
 - Cavalo com andaduras (passo, trote, meio-galope e galope), fôlego, salto e assobio para chamá-lo.
 - Os NPCs têm rotina: moradores passeiam e fogem de tiros. Bandidos se movem lateralmente e atiram. Os ajudantes do xerife perseguem você quando é procurado.
+- **Moradores a cavalo** percorrem a estrada principal: atravessam a cidade a passo, saem a trote (às vezes a meio-galope), dão meia-volta e voltam pela outra mão. Param para não atropelar você ou pedestres, guardam distância uns dos outros, cumprimentam quem passa e falam com você quando você fica no caminho. Ao ouvir tiros fogem a galope; se o cavaleiro cai, o cavalo segue sozinho.
+- **Conversas entre moradores**: dois moradores que se encontram param, se viram um para o outro, se olham e conversam (catorze conversas originais sobre a seca, o trem, o preço do boi, o vento, os forasteiros...). As falas aparecem em balões sobre a cabeça de quem fala, com murmúrio de voz masculina ou feminina, e na legenda quando você está perto. Um tiro interrompe a conversa.
 - Fauna: coiotes atacam à noite e cervos fogem. As peles dos animais abatidos podem ser vendidas.
 - Sistemas de honra, procurado/recompensa e economia (lojas, bar, médico), além de salvar e carregar.
 - História em várias etapas: o xerife, a Gangue Varga, o baú da gangue, um **duelo** ao som do sino, o Bando do Lobo e, por fim, mundo livre com cartazes de recompensa aleatórios e emboscadas na estrada.
@@ -76,9 +82,14 @@ scripts/
   main.gd              monta o mundo, NPCs, lojas e opções de depuração
   systems/             game.gd (estado global e controles), sfx.gd (áudio),
                        mission_manager.gd (história), fx.gd (efeitos), interactable.gd
+  systems/ballistics.gd  balas simuladas (gravidade, arrasto, ricochete, estalo)
+  systems/dialogues.gd   conversas entre moradores, balões e cumprimentos
   world/               terrain.gd, sky_cycle.gd, town_builder.gd, props.gd,
-                       train.gd, birds.gd, mesh_factory.gd (malhas e materiais procedurais)
-  actors/              player.gd, horse.gd, npc.gd, animal.gd e os modelos procedurais
+                       train.gd, birds.gd, mesh_factory.gd (malhas e materiais procedurais),
+                       windmill.gd (catavento), dust_devil.gd (redemoinho de poeira)
+  actors/              player.gd, horse.gd, npc.gd, rider_npc.gd (moradores a cavalo),
+                       animal.gd e os modelos procedurais
+  actors/weapons/      gun_model.gd: revólver e rifle com peças móveis e estojos
   actors/rig/          esqueleto e animações (rig.gd, human_rig.gd, horse_rig.gd),
                        malhas com pesos de pele (skin_mesh.gd, human_mesh.gd,
                        head_gen.gd, horse_mesh.gd)
@@ -86,6 +97,8 @@ scripts/
   ui/hud.gd            interface, mapa, menus e tela de título
 shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e pós-processamento
 shaders/char/          pele, olhos, cabelo, tecido, couro e pelagem de cavalo
+shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
+shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
 ```
@@ -105,15 +118,18 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--mount`: já começa montado.
 - `--aim`: força a mira.
 - `--shot=arquivo.png --quit=S`: salva uma captura de tela após S segundos e fecha o jogo.
-- `--report`: imprime o estado do jogo ao sair.
+- `--talk`: coloca dois moradores conversando na frente do jogador.
+- `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
+- `--report`: imprime o estado do jogo ao sair (NPCs, cavaleiros, conversas, trem); com `--report-riders` lista também cada cavaleiro e os cataventos.
 
-### Cena de prévia de personagens e cavalos
+### Cena de prévia de personagens, cavalos, armas e objetos
 
 ```bash
 godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --cam=1.57,1.6,4.6,1.3
 ```
 
-- `--what=human|horse|lineup`: uma pessoa, um cavalo ou a fila com seis visuais.
+- `--what=human|horse|lineup|guns|windmill|devil`: uma pessoa, um cavalo, a fila com seis visuais, as armas ampliadas, o catavento ou o redemoinho.
+- Armas: `--gunact=cock|fire|reload|spent` e `--firedt=S` (o disparo acontece S segundos antes da captura).
 - `--look=N`, `--style=N`: visual e jeito de esperar parado.
 - `--state=idle|walk|aim|cower`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
 - Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--coat=r,g,b`, `--mane=r,g,b`.
@@ -127,6 +143,12 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 | ![Cidade à noite](docs/cidade_noite.jpg) | ![Acampamento da gangue](docs/acampamento_mira.jpg) |
 | ![Saloon](docs/saloon.jpg) | ![Rua ao meio-dia](docs/rua_meio_dia.jpg) |
 | ![Personagens](docs/personagens.jpg) | ![Cavalo e cavaleiro](docs/cavalo_e_cavaleiro.jpg) |
+| ![Catavento na entrada da cidade](docs/catavento_entrada.jpg) | ![Trem parado na estação, com o condutor anunciando a parada](docs/trem_estacao.jpg) |
+| ![Moradores a cavalo na rua principal](docs/cavaleiros.jpg) | ![Conversa entre moradores, com balão e legenda](docs/conversa.jpg) |
+
+Revólver e rifle (no alto, os dois de lado; embaixo, o revólver com o cão armado e o rifle com a alavanca abrindo depois do tiro):
+
+![Armas](docs/armas.jpg)
 
 Andaduras do cavalo (linhas: passo, trote, meio-galope e galope; colunas: quatro momentos do ciclo):
 

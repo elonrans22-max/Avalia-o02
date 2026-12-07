@@ -9,7 +9,8 @@ var display_name := "Morador"
 var health := 100.0
 var model: HumanoidModel
 var hostile := false
-var state := "idle"           # idle, wander, flee, combat, dead, duel, scripted
+var state := "idle"           # idle, wander, talk, flee, combat, dead, duel, scripted
+var talk_partner: Node3D = null
 var home := Vector3.ZERO
 var waypoints: Array[Vector3] = []
 var target_pos := Vector3.ZERO
@@ -281,6 +282,11 @@ func _physics_process(delta: float) -> void:
 					_alerted_t -= delta * (0.0 if d < 80.0 else 1.0)
 					if _alerted_t < 0.0:
 						state = "idle"
+		"talk":
+			# conversa: parado, virado para o outro (Dialogues controla as falas)
+			if role == "lawman" and Game.wanted > 0 and p and p.global_position.distance_to(global_position) < 60.0:
+				hostile = true
+				state = "combat"
 		"duel", "scripted":
 			face_target = Vector3.INF
 
@@ -316,6 +322,10 @@ func _physics_process(delta: float) -> void:
 	elif hv.length() > 0.3:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-velocity.x, -velocity.z), 1.0 - exp(-delta * 8.0))
 		model.state = "walk"
+	elif state == "talk" and is_instance_valid(talk_partner):
+		var td := talk_partner.global_position - global_position
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-td.x, -td.z), 1.0 - exp(-delta * 4.0))
+		model.state = "idle"
 	elif state != "duel":
 		model.state = "cower" if (state == "flee" and role == "vendor") else "idle"
 		if role == "vendor":
@@ -323,7 +333,9 @@ func _physics_process(delta: float) -> void:
 	model.move_speed = hv.length()
 	# olha para o jogador quando ele está perto
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
-	if pl and not hostile and (model.state == "idle" or model.state == "walk") and pl.global_position.distance_squared_to(global_position) < 64.0:
+	if state == "talk" and is_instance_valid(talk_partner):
+		model.look_target = talk_partner.global_position + Vector3(0, 1.6, 0)
+	elif pl and not hostile and (model.state == "idle" or model.state == "walk") and pl.global_position.distance_squared_to(global_position) < 64.0:
 		model.look_target = pl.global_position + Vector3(0, 1.6, 0)
 	else:
 		model.look_target = Vector3.INF
@@ -359,23 +371,25 @@ func _combat(_delta: float, p: Node3D) -> void:
 	if Engine.time_scale < 0.9:
 		chance *= 0.6
 	var hit := randf() < chance
-	var end := aim_at
+	var speed := 285.0 if weapon_kind == 1 else 430.0
+	# mira com antecipação: onde o alvo estará quando a bala chegar
+	var pv: Vector3 = p.get("velocity")
+	var end: Vector3 = aim_at + pv * (d / speed)
 	if not hit:
-		end += Vector3(randf_range(-1.5, 1.5), randf_range(-0.8, 1.2), randf_range(-1.5, 1.5))
+		end += Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 1.3), randf_range(-1.6, 1.6))
 	model.fire_recoil()
-	Fx.muzzle(muzzle, (end - muzzle).normalized())
-	Fx.tracer(muzzle, end)
+	var g := model.current_gun()
+	if g:
+		muzzle = model.muzzle_point(weapon_kind == 2)
+		if g.rounds <= 0:
+			g.set_rounds(g.capacity)
+	var dir: Vector3 = (end - muzzle).normalized()
+	Fx.muzzle(muzzle, dir)
+	Fx.smoke(muzzle + dir * 0.6, 0.45, Color(0.9, 0.89, 0.86, 0.4))
 	Sfx.play_3d("revolver" if weapon_kind == 1 else "rifle", muzzle, 0.0, 0.1, 500.0)
 	Game.gunshot.emit(global_position, false)
-	if hit:
-		p.call("take_damage", damage * randf_range(0.8, 1.2), global_position, end, self)
-	else:
-		var miss_q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + (end - muzzle) * 1.5, 1)
-		var r := get_world_3d().direct_space_state.intersect_ray(miss_q)
-		if r:
-			Fx.impact(r["position"], r["normal"], false)
-		elif randf() < 0.3:
-			Sfx.play_3d("ricochet", p.global_position + Vector3(randf_range(-2, 2), 1.5, randf_range(-2, 2)), -6.0)
+	var ex: Array[RID] = [get_rid()]
+	Ballistics.fire(muzzle, end, speed, damage * randf_range(0.8, 1.2), self, d, 1 | 2 | 16, ex)
 
 
 ## Duelo: o NPC saca e atira após o tempo de reação.

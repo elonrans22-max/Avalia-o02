@@ -1,7 +1,18 @@
 class_name Train
 extends Node3D
 ## Trem a vapor que cruza o vale periodicamente pela ferrovia (com fumaça,
-## apito, farol à noite e colisão perigosa).
+## apito, farol à noite e colisão perigosa). Ele para na estação de Pedra
+## Seca: apita de longe, o agente toca a sineta da plataforma, o sino da
+## locomotiva badala enquanto ela freia, os freios guincham nos últimos metros
+## e o vapor escapa quando para. Depois de meio minuto o condutor chama os
+## passageiros, o trem apita e sai acelerando, soltando mais fumaça.
+
+const CRUISE := 15.0
+const BRAKE := 0.6          # m/s² de desaceleração na chegada
+const ACCEL := 0.45         # m/s² na saída
+const DWELL := 32.0
+## posição da locomotiva parada: os dois carros de passageiros na plataforma
+const STOP_X := -51.5
 
 var terrain: Terrain
 var x := -900.0
@@ -14,6 +25,16 @@ var loop_snd: AudioStreamPlayer3D
 var headlight: SpotLight3D
 var _whistled := false
 var wheels: Array[Node3D] = []
+var station_bell := Vector3(-61.0, 0.0, -174.0)
+## fases: 0 chegando, 1 parado, 2 saindo
+var phase := 0
+var _dwell := 0.0
+var _flags := {}
+var _bell_cd := 0.0
+var _sbell_cd := 0.0
+var _hiss_cd := 0.0
+var _loop_name := ""
+var _pm_smoke: ParticleProcessMaterial
 
 
 func build(t: Terrain) -> void:
@@ -98,6 +119,7 @@ func build(t: Terrain) -> void:
 	gt.gradient = grad
 	pm.color_ramp = gt
 	smoke.process_material = pm
+	_pm_smoke = pm
 	var q := QuadMesh.new()
 	var m := StandardMaterial3D.new()
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -151,13 +173,15 @@ func _process(delta: float) -> void:
 		if wait <= 0.0:
 			running = true
 			x = -900.0
+			speed = CRUISE
+			phase = 0
+			_flags.clear()
 			visible = true
 			_whistled = false
 			smoke.emitting = true
-			if Sfx.streams.has("train_loop"):
-				loop_snd.stream = Sfx.streams["train_loop"]
-				loop_snd.play()
+			_set_loop("train_loop")
 		return
+	_schedule(delta)
 	x += speed * delta
 	var offs := 0.0
 	var lens := [8.5, 5.0, 10.0, 10.0, 10.0]
@@ -170,13 +194,123 @@ func _process(delta: float) -> void:
 		offs += lens[i]
 	for w in wheels:
 		w.rotation.y += speed * delta / 0.75
+	# o ritmo do "tchuc-tchuc" acompanha a velocidade
+	if _loop_name == "train_loop":
+		loop_snd.pitch_scale = clampf(0.45 + 0.55 * speed / CRUISE, 0.4, 1.1)
+		loop_snd.volume_db = linear_to_db(clampf(0.35 + 0.65 * speed / CRUISE, 0.2, 1.0))
 	var p: Node3D = Game.player
-	if p and not _whistled and absf(p.global_position.x - x) < 220.0 and absf(p.global_position.z - Terrain.RAIL_Z) < 200.0:
+	if p and not _whistled and phase != 0 and absf(p.global_position.x - x) < 220.0 and absf(p.global_position.z - Terrain.RAIL_Z) < 200.0:
 		_whistled = true
-		Sfx.play_3d("train_whistle", cars[0].global_position + Vector3(0, 4, 0), 6.0, 0.02, 900.0)
+		_whistle()
 	if x > 960.0:
 		running = false
 		visible = false
 		smoke.emitting = false
 		loop_snd.stop()
+		_loop_name = ""
 		wait = randf_range(90.0, 160.0)
+
+
+## Põe o trem em movimento já numa posição (testes e cenas).
+func start_at(px: float) -> void:
+	wait = 0.0
+	_process(0.0)
+	x = px
+
+
+func _set_loop(n: String) -> void:
+	if _loop_name == n or not Sfx.streams.has(n):
+		return
+	_loop_name = n
+	loop_snd.stream = Sfx.streams[n]
+	loop_snd.pitch_scale = 1.0
+	loop_snd.volume_db = 0.0
+	loop_snd.play()
+
+
+func _whistle(blasts := 1) -> void:
+	for i in blasts:
+		get_tree().create_timer(i * 1.6).timeout.connect(func() -> void:
+			if running:
+				Sfx.play_3d("train_whistle", cars[0].global_position + Vector3(2.7, 4.2, 0), 6.0, 0.02, 900.0))
+
+
+func _once(k: String) -> bool:
+	if _flags.has(k):
+		return false
+	_flags[k] = true
+	return true
+
+
+func _near_station(r: float) -> bool:
+	var p: Node3D = Game.player
+	return p != null and p.global_position.distance_to(station_bell) < r
+
+
+## Chegada, parada e partida na estação.
+func _schedule(delta: float) -> void:
+	var bell_pos := cars[0].global_position + Vector3(1.0, 3.9, 0)
+	if phase == 0:
+		var dist := STOP_X - x
+		# perfil de frenagem: v = sqrt(2·a·d), sem passar da velocidade de cruzeiro
+		var vmax := sqrt(2.0 * BRAKE * maxf(dist, 0.0))
+		speed = minf(CRUISE, maxf(vmax, 0.35 if dist > 0.3 else 0.0))
+		if dist < 420.0 and _once("w1"):
+			_whistle(2)
+		# o agente da estação toca a sineta enquanto o trem chega
+		if dist < 300.0:
+			_sbell_cd -= delta
+			if _sbell_cd <= 0.0:
+				_sbell_cd = 3.2
+				Sfx.play_3d("station_bell", station_bell, -2.0, 0.03, 260.0)
+		# sino da locomotiva badala durante a frenagem
+		if speed < CRUISE - 0.5:
+			_bell_cd -= delta
+			if _bell_cd <= 0.0:
+				_bell_cd = 1.15
+				Sfx.play_3d("train_bell", bell_pos, -1.0, 0.02, 300.0)
+		if dist < 55.0 and speed > 1.0 and _once("brake"):
+			Sfx.play_3d("brake_squeal", cars[2].global_position + Vector3(0, 0.6, 0), 2.0, 0.05, 300.0)
+		if dist < 18.0 and speed > 0.5 and _once("brake2"):
+			Sfx.play_3d("brake_squeal", cars[3].global_position + Vector3(0, 0.6, 0), -1.0, 0.05, 300.0)
+		_smoke(0.35)
+		if dist <= 0.3:
+			x = STOP_X
+			speed = 0.0
+			phase = 1
+			_dwell = 0.0
+			_hiss_cd = 0.4
+			_set_loop("train_idle_loop")
+	elif phase == 1:
+		_dwell += delta
+		speed = 0.0
+		_smoke(0.15)
+		_hiss_cd -= delta
+		if _hiss_cd <= 0.0:
+			_hiss_cd = randf_range(6.0, 10.0)
+			Sfx.play_3d("steam_hiss", cars[0].global_position + Vector3(0.5, 1.0, 1.2), 0.0, 0.1, 200.0)
+		if _dwell > 3.0 and _once("call1"):
+			Sfx.play_3d("conductor", station_bell + Vector3(-8, -1, 0), 2.0, 0.03, 120.0)
+			if _near_station(70.0):
+				Game.subtitle.emit("Condutor", "Pedra Seca! Parada de meio minuto! Desembarque pela plataforma!", 4.0)
+		if _dwell > DWELL - 7.0 and _once("call2"):
+			Sfx.play_3d("conductor", station_bell + Vector3(-12, -1, 0), 3.0, 0.03, 120.0)
+			if _near_station(70.0):
+				Game.subtitle.emit("Condutor", "Todos a bordo! Próxima parada, Vale das Cinzas!", 4.0)
+		if _dwell > DWELL - 2.5 and _once("w2"):
+			_whistle(2)
+		if _dwell >= DWELL:
+			phase = 2
+			_set_loop("train_loop")
+			Sfx.play_3d("steam_hiss", cars[0].global_position + Vector3(0.5, 1.0, -1.2), 3.0, 0.1, 250.0)
+	else:
+		speed = minf(CRUISE, speed + ACCEL * delta)
+		# arrancada: baforadas grossas que vão afinando
+		_smoke(1.0 - 0.6 * speed / CRUISE)
+
+
+func _smoke(power: float) -> void:
+	smoke.amount_ratio = clampf(0.25 + power, 0.1, 1.0)
+	if _pm_smoke:
+		_pm_smoke.initial_velocity_min = 3.0 + power * 4.0
+		_pm_smoke.initial_velocity_max = 5.0 + power * 6.0

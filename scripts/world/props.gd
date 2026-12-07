@@ -13,6 +13,10 @@ var tumbleweeds: Array[RigidBody3D] = []
 var dust: GPUParticles3D
 var wind_dir := Vector3(1.0, 0.0, 0.35).normalized()
 var _wind_time := 0.0
+var drift: GPUParticles3D        # lençóis de poeira rasteira nas rajadas
+var devils: Array[DustDevil] = []
+var _devil_cd := 25.0
+var _dust_q := 1.0
 var grass_tiles: Array[MultiMeshInstance3D] = []
 
 
@@ -308,6 +312,49 @@ func _dust() -> void:
 	q.material = m
 	dust.draw_pass_1 = q
 	add_child(dust)
+	# poeira rasteira: nuvens grandes e ralas que varrem o chão nas rajadas
+	drift = GPUParticles3D.new()
+	drift.amount = 70
+	drift.lifetime = 5.0
+	drift.visibility_aabb = AABB(Vector3(-70, -5, -70), Vector3(140, 20, 140))
+	var dpm := ParticleProcessMaterial.new()
+	dpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	dpm.emission_box_extents = Vector3(45, 0.6, 45)
+	dpm.direction = wind_dir + Vector3(0, 0.05, 0)
+	dpm.spread = 8.0
+	dpm.initial_velocity_min = 6.0
+	dpm.initial_velocity_max = 10.0
+	dpm.gravity = Vector3(0, 0.05, 0)
+	dpm.scale_min = 3.0
+	dpm.scale_max = 6.5
+	var dsc := Curve.new()
+	dsc.add_point(Vector2(0, 0.5))
+	dsc.add_point(Vector2(1, 1.4))
+	var dsct := CurveTexture.new()
+	dsct.curve = dsc
+	dpm.scale_curve = dsct
+	var dgr := Gradient.new()
+	dgr.set_color(0, Color(1, 1, 1, 0))
+	dgr.add_point(0.3, Color(1, 1, 1, 1))
+	dgr.set_color(dgr.get_point_count() - 1, Color(1, 1, 1, 0))
+	var dgt := GradientTexture1D.new()
+	dgt.gradient = dgr
+	dpm.color_ramp = dgt
+	drift.process_material = dpm
+	var dq := QuadMesh.new()
+	dq.size = Vector2(1.0, 0.45)
+	var dm := StandardMaterial3D.new()
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.vertex_color_use_as_albedo = true
+	dm.albedo_color = Color(0.8, 0.66, 0.48, 0.16)
+	dm.albedo_texture = gt
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.proximity_fade_enabled = true
+	dm.proximity_fade_distance = 1.5
+	dq.material = dm
+	drift.draw_pass_1 = dq
+	add_child(drift)
 
 
 func apply_quality(q: int) -> void:
@@ -315,11 +362,19 @@ func apply_quality(q: int) -> void:
 		g.visibility_range_end = [50.0, 90.0, 130.0, 180.0][q]
 	if dust:
 		dust.amount = [80, 180, 300, 400][q]
+	if drift:
+		drift.amount = [20, 40, 70, 100][q]
+	_dust_q = [0.0, 0.6, 1.0, 1.0][q]
 
 
 func _physics_process(delta: float) -> void:
 	_wind_time += delta
-	var gust := 0.6 + 0.4 * sin(_wind_time * 0.23) * sin(_wind_time * 0.61 + 1.0)
+	# vento de fundo que muda devagar, mais rajadas curtas de vez em quando
+	var gust := 0.55 + 0.3 * sin(_wind_time * 0.23) * sin(_wind_time * 0.61 + 1.0)
+	gust += 0.3 * maxf(0.0, sin(_wind_time * 1.3) * sin(_wind_time * 0.29 + 2.0) - 0.2)
+	gust = clampf(gust, 0.15, 1.0)
+	Game.wind_gust = gust
+	Game.wind_dir = wind_dir
 	grass_mat.set_shader_parameter("wind_time", _wind_time)
 	grass_mat.set_shader_parameter("wind_strength", 0.12 + 0.18 * gust)
 	for m in MF.shader_mats:
@@ -330,6 +385,11 @@ func _physics_process(delta: float) -> void:
 	var cp := cam.global_position
 	if dust:
 		dust.global_position = cp - wind_dir * 15.0
+		dust.amount_ratio = 0.3 + 0.7 * gust
+	if drift:
+		drift.global_position = Vector3(cp.x, terrain.get_height(cp.x, cp.z) + 0.6, cp.z) - wind_dir * 20.0
+		drift.amount_ratio = smoothstep(0.45, 0.95, gust)
+	_update_devils(delta, cp)
 	for rb in tumbleweeds:
 		var d := Vector2(rb.global_position.x - cp.x, rb.global_position.z - cp.z)
 		if d.length() > 120.0 or rb.global_position.y < -20.0:
@@ -343,8 +403,37 @@ func _physics_process(delta: float) -> void:
 			rb.global_position = np
 			rb.linear_velocity = Vector3.ZERO
 		rb.apply_central_force(wind_dir * 2.2 * gust + Vector3(0, 0.3, 0) * sin(_wind_time * 3.0 + rb.get_instance_id()))
+		for dd in devils:
+			dd.push(rb)
 	# girar moinhos e piscar fogueiras
 	for s in get_tree().get_nodes_in_group("spinners"):
 		s.rotation.z += delta * float(s.get_meta("spin", 1.0)) * gust
 	for f in get_tree().get_nodes_in_group("flicker"):
 		f.light_energy = 2.6 + sin(_wind_time * 17.0 + f.get_instance_id()) * 0.4 + randf() * 0.4
+
+
+## Redemoinhos de poeira aparecem de tempos em tempos perto do jogador,
+## a barlavento, e atravessam a paisagem levados pelo vento.
+func _update_devils(delta: float, cp: Vector3) -> void:
+	for i in range(devils.size() - 1, -1, -1):
+		if not is_instance_valid(devils[i]):
+			devils.remove_at(i)
+	if _dust_q <= 0.0:
+		return
+	_devil_cd -= delta
+	if _devil_cd > 0.0 or devils.size() >= 2:
+		return
+	_devil_cd = rng.randf_range(35.0, 80.0)
+	var off := (-wind_dir).rotated(Vector3.UP, rng.randf_range(-1.1, 1.1)) * rng.randf_range(45.0, 100.0)
+	var p := cp + off
+	p.x = clampf(p.x, -740, 740)
+	p.z = clampf(p.z, -740, 740)
+	if terrain.wetness(p.x, p.z) > 0.3:
+		return
+	var d := DustDevil.new()
+	d.terrain = terrain
+	d.life = rng.randf_range(22.0, 40.0)
+	d.height = rng.randf_range(9.0, 18.0)
+	add_child(d)
+	d.global_position = Vector3(p.x, terrain.get_height(p.x, p.z), p.z)
+	devils.append(d)

@@ -121,5 +121,3 @@ static func impact(pos: Vector3, normal: Vector3, blood: bool) -> void:
 		smoke(pos, 0.12, Color(0.45, 0.02, 0.01, 0.9))
 	else:
 		smoke(pos + normal * 0.05, 0.3, Color(0.75, 0.62, 0.45, 0.7))
-		if randf() < 0.3:
-			Sfx.play_3d("ricochet", pos, -6.0, 0.2)

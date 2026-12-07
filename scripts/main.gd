@@ -15,6 +15,7 @@ var points := {}
 var title_cam: Camera3D
 var _title_t := 0.0
 var _animal_t := 5.0
+var _rider_t := 30.0
 var rng := RandomNumberGenerator.new()
 
 const SKINS := [Color(0.86, 0.68, 0.55), Color(0.78, 0.58, 0.44), Color(0.62, 0.44, 0.32), Color(0.45, 0.3, 0.22), Color(0.9, 0.74, 0.62)]
@@ -63,14 +64,22 @@ func _ready() -> void:
 	train.name = "Train"
 	add_child(train)
 	train.build(terrain)
+	train.station_bell = points.get("station_bell", Vector3(-61, 0, -174))
 	birds = Birds.new()
 	add_child(birds)
 	birds.build()
+	var bal := Ballistics.new()
+	bal.name = "Ballistics"
+	add_child(bal)
+	var dlg := Dialogues.new()
+	dlg.name = "Dialogues"
+	add_child(dlg)
 
 	hud.show_loading("Chamando os moradores...")
 	await get_tree().process_frame
 	_spawn_player()
 	_spawn_town_people()
+	_spawn_riders()
 	_spawn_interactables()
 	for i in 26:
 		_spawn_random_animal(true)
@@ -136,6 +145,21 @@ func _debug_args() -> void:
 					missions.on_duel_fire()
 				else:
 					player.try_fire())
+		elif a == "--talk":
+			# dois moradores conversando na frente do jogador
+			var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+			var side := fwd.cross(Vector3.UP)
+			var civ: Array[NPC] = []
+			for n in get_tree().get_nodes_in_group("npcs"):
+				if n.role == "civilian" and civ.size() < 2:
+					civ.append(n as NPC)
+			for i in civ.size():
+				var q := player.global_position + fwd * 4.5 + side * (0.9 if i == 0 else -0.9)
+				civ[i].global_position = Vector3(q.x, terrain.get_height(q.x, q.z) + 0.1, q.z)
+			if civ.size() == 2:
+				(get_node("Dialogues") as Dialogues)._start(civ[0], civ[1])
+		elif a.begins_with("--train="):
+			train.start_at(float(a.substr(8)))
 		elif a.begins_with("--quality="):
 			Game.set_quality(int(a.substr(10)))
 		elif a.begins_with("--shot="):
@@ -150,6 +174,16 @@ func _debug_args() -> void:
 				var k: String = n.role + ":" + n.state
 				states[k] = int(states.get(k, 0)) + 1
 			print("RELATORIO vida=%.0f morto=%s dinheiro=%d estagio=%d npcs=%s animais=%d" % [player.health, player.dead, Game.money, missions.stage, states, get_tree().get_nodes_in_group("animals").size()])
+			if "--report-riders" in args:
+				for w in town.get_children():
+					if w is Windmill:
+						print("  catavento ", w.global_position)
+			var rs: Array = []
+			for r in get_tree().get_nodes_in_group("riders"):
+				rs.append("(%.0f,%.0f v=%.1f)" % [r.global_position.x, r.global_position.z, r.speed])
+				if "--report-riders" in args:
+					print("  cavaleiro ", r.global_position, " cavalo ", r.horse.global_position, r.horse.is_visible_in_tree(), " homem ", r.human.global_position if r.human else Vector3.ZERO, " jogador ", player.global_position)
+			print("RELATORIO cavaleiros=%s conversas=%d trem: fase=%d x=%.1f v=%.1f redemoinhos=%d" % [rs, (get_node("Dialogues") as Dialogues)._talks.size(), train.phase, train.x, train.speed, props.devils.size()])
 		if shot != "":
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(shot)
@@ -402,6 +436,48 @@ func _buy(price: int, give: Callable, what: String) -> void:
 
 
 # ------------------------------------------------------------ laço principal
+const RIDER_COUNT := 4
+const RIDER_NAMES := ["Cavaleiro", "Vaqueiro", "Tropeiro", "Viajante"]
+
+
+## Moradores a cavalo pela estrada principal, espaçados ao longo da rota.
+func _spawn_riders() -> void:
+	RiderNPC.build_route(terrain)
+	var L := RiderNPC.total_len()
+	for i in RIDER_COUNT:
+		_spawn_rider(L * (float(i) + rng.randf_range(0.0, 0.4)) / RIDER_COUNT)
+
+
+func _spawn_rider(at: float) -> void:
+	var r := RiderNPC.new()
+	var look := _random_look()
+	var female := rng.randf() < 0.25
+	if female:
+		look["hat_style"] = 4
+		look["beard"] = false
+		look["coat_style"] = 0
+	look["show_rifle"] = rng.randf() < 0.3
+	r.look = look
+	r.display_name = "Amazona" if female else RIDER_NAMES[rng.randi() % RIDER_NAMES.size()]
+	var coats := [Color(0.42, 0.24, 0.12), Color(0.18, 0.12, 0.08), Color(0.6, 0.42, 0.24), Color(0.55, 0.53, 0.5), Color(0.3, 0.17, 0.1), Color(0.75, 0.62, 0.42)]
+	r.coat = coats[rng.randi() % coats.size()]
+	r.s = at
+	add_child(r)
+
+
+func _keep_riders() -> void:
+	var alive := get_tree().get_nodes_in_group("riders").size()
+	if alive >= RIDER_COUNT or player == null:
+		return
+	# nasce num ponto da rota longe da vista do jogador
+	var L := RiderNPC.total_len()
+	for k in 12:
+		var at := rng.randf() * L
+		if RiderNPC.sample(at).distance_to(player.global_position * Vector3(1, 0, 1)) > 130.0:
+			_spawn_rider(at)
+			return
+
+
 func _process(delta: float) -> void:
 	if title_cam == null:
 		return
@@ -414,6 +490,10 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("interact"):
 			start_game()
 		return
+	_rider_t -= delta
+	if _rider_t <= 0.0:
+		_rider_t = 30.0
+		_keep_riders()
 	# manter população de animais
 	_animal_t -= delta
 	if _animal_t <= 0.0:

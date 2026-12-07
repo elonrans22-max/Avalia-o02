@@ -221,7 +221,7 @@ static func box_mesh(size: Vector3) -> BoxMesh:
 
 
 static func cyl_mesh(top: float, bottom: float, h: float, seg := 12) -> CylinderMesh:
-	var key := "cyl_%.3f_%.3f_%.3f_%d" % [top, bottom, h, seg]
+	var key := "cyl_%.5f_%.5f_%.5f_%d" % [top, bottom, h, seg]
 	if _meshes.has(key):
 		return _meshes[key]
 	var c := CylinderMesh.new()
@@ -235,7 +235,7 @@ static func cyl_mesh(top: float, bottom: float, h: float, seg := 12) -> Cylinder
 
 
 static func sphere_mesh(r: float, seg := 12) -> SphereMesh:
-	var key := "sph_%.3f_%d" % [r, seg]
+	var key := "sph_%.5f_%d" % [r, seg]
 	if _meshes.has(key):
 		return _meshes[key]
 	var s := SphereMesh.new()

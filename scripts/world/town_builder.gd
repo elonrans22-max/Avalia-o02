@@ -415,6 +415,7 @@ func _build_town() -> void:
 	_church(Vector3(118.0, y, 0.0))
 	_water_tower(Vector3(96.0, y, 26.0))
 	_windmill(Vector3(-118.0, y, -32.0))
+	_entrance_windmills()
 	_gallows(Vector3(-18.0, y, 30.0))
 	_poster_board(points["poster_board"])
 	_town_sign(Vector3(-140.0, terrain.get_height(-140, 14), 14.0), Vector3(150.0, terrain.get_height(150, -18), -18.0))
@@ -626,32 +627,30 @@ func _water_tower(p: Vector3) -> void:
 	MF.add_cyl(n, 0.0, 2.9, 1.4, Vector3(0, 12.7, 0), m_roof, Vector3.ZERO, 20)
 
 
-func _windmill(p: Vector3) -> void:
-	var n := _node(p)
-	var b := _body(n)
-	for a in 4:
-		var ang := a * PI * 0.5 + PI * 0.25
-		var off := Vector3(cos(ang), 0, sin(ang)) * 1.2
-		MF.add_box(n, Vector3(0.14, 10.5, 0.14), off * 0.6 + Vector3(0, 5.0, 0), m_weathered, Vector3(-off.z * 0.08, 0, off.x * 0.08))
-	MF.add_collision_box(b, Vector3(1.5, 10, 1.5), Vector3(0, 5, 0))
-	var head := Node3D.new()
-	head.position = Vector3(0, 10.4, 0)
-	n.add_child(head)
-	MF.add_box(head, Vector3(0.4, 0.4, 1.0), Vector3(0, 0, 0), m_iron)
-	MF.add_box(head, Vector3(0.05, 1.2, 1.6), Vector3(0, 0.2, -1.4), m_iron)
-	var rotor := Node3D.new()
-	rotor.position = Vector3(0, 0, 0.6)
-	rotor.name = "Rotor"
-	head.add_child(rotor)
-	for i in 14:
-		var bl := MF.add_box(rotor, Vector3(0.28, 1.6, 0.03), Vector3(0, 1.1, 0), m_iron)
-		var pivot := Node3D.new()
-		pivot.rotation.z = TAU * i / 14.0
-		rotor.add_child(pivot)
-		bl.reparent(pivot, false)
-		bl.rotation.y = 0.4
-	rotor.add_to_group("spinners")
-	rotor.set_meta("spin", 1.5)
+func _windmill(p: Vector3, tank := true) -> void:
+	var w := Windmill.new()
+	w.position = p
+	w.rotation.y = rng.randf() * TAU
+	w.tank = tank
+	w.seed_v = rng.randi()
+	w.rust = rng.randf_range(0.2, 0.6)
+	add_child(w)
+
+
+## Cataventos nas duas entradas da cidade, fora da estrada.
+func _entrance_windmills() -> void:
+	for c: Vector2 in [Vector2(-128, 28), Vector2(-152, -26), Vector2(140, 30), Vector2(162, -34)]:
+		var q := c
+		for k in 12:
+			var clear := true
+			for a in 8:
+				var o := Vector2(6.0, 0).rotated(TAU * a / 8.0)
+				if terrain.road_weight(q.x + o.x, q.y + o.y) > 0.02 or terrain.road_weight(q.x, q.y) > 0.02:
+					clear = false
+			if clear:
+				break
+			q.y += 3.0 * signf(c.y)
+		_windmill(Vector3(q.x, terrain.get_height(q.x, q.y), q.y), int(q.x) % 2 == 0)
 
 
 func _gallows(p: Vector3) -> void:
@@ -789,6 +788,14 @@ func _build_station_and_rail() -> void:
 		for s in [-0.6, 0.6]:
 			MF.add_cyl(t, 0.04, 0.05, 0.12, Vector3(0, 6.75, s), MF.mat(Color(0.3, 0.5, 0.45), 0.1))
 	points["station"] = Vector3(st.x, ph, z - 3.5)
+	# sino da plataforma (o agente toca quando o trem se aproxima)
+	var bell := _node(Vector3(st.x + 9.0, ph + 0.1, z - 4.6))
+	MF.add_box(bell, Vector3(0.14, 2.6, 0.14), Vector3(0, 1.3, 0), m_dark)
+	MF.add_box(bell, Vector3(0.12, 0.12, 0.7), Vector3(0, 2.55, 0.25), m_dark)
+	var bronze := MF.metal_mat(Color(0.55, 0.4, 0.2))
+	MF.add_cyl(bell, 0.08, 0.2, 0.3, Vector3(0, 2.3, 0.5), bronze, Vector3.ZERO, 14)
+	MF.add_cyl(bell, 0.01, 0.01, 0.9, Vector3(0, 1.85, 0.5), m_rope, Vector3.ZERO, 4)
+	points["station_bell"] = Vector3(st.x + 9.0, ph + 2.4, z - 4.1)
 
 
 func SITES_station() -> Vector2:

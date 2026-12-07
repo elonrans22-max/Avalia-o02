@@ -38,8 +38,8 @@ var revolver_hand: Node3D
 var revolver_holster: Node3D
 var rifle_back: Node3D
 var rifle_hand: Node3D
-var _muzzle_pistol: Node3D
-var _muzzle_rifle: Node3D
+var gun_revolver: GunModel     # criadas na primeira vez que a arma sai do coldre
+var gun_rifle: GunModel
 
 var state := "idle"
 var move_speed := 0.0
@@ -113,28 +113,20 @@ func _build() -> void:
 	revolver_hand = Node3D.new()
 	revolver_hand.transform = HumanRig.GUN_XF
 	hand_r.add_child(revolver_hand)
-	_gun_mesh(revolver_hand, HumanMesh.revolver_mesh())
-	_muzzle_pistol = Node3D.new()
-	_muzzle_pistol.position = Vector3(0, 0.048, -0.19)
-	revolver_hand.add_child(_muzzle_pistol)
 	rifle_hand = Node3D.new()
 	rifle_hand.transform = revolver_hand.transform
 	hand_r.add_child(rifle_hand)
-	_gun_mesh(rifle_hand, HumanMesh.rifle_mesh())
-	_muzzle_rifle = Node3D.new()
-	_muzzle_rifle.position = Vector3(0, 0.05, -0.74)
-	rifle_hand.add_child(_muzzle_rifle)
 	var thigh := _attach("thigh_r")
 	revolver_holster = Node3D.new()
 	revolver_holster.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 - 0.12), Vector3(0.209, 0.985, 0.058) - r.rest[_B["thigh_r"]])
 	thigh.add_child(revolver_holster)
-	_gun_mesh(revolver_holster, HumanMesh.revolver_mesh())
+	_gun_mesh(revolver_holster, GunModel.static_mesh(GunModel.Kind.REVOLVER))
 	rifle_back = Node3D.new()
 	var bdir := Vector3(-0.55, 0.83, 0.0).normalized()
 	var rb := Rig.aim(Vector3(0, 0, -1), Vector3(0, 1, 0), bdir, Vector3(0, 0, 1))
 	rifle_back.transform = Transform3D(rb, Vector3(0.0, 1.26, 0.165) - bdir * 0.1 - r.rest[_B["chest"]])
 	torso.add_child(rifle_back)
-	_gun_mesh(rifle_back, HumanMesh.rifle_mesh())
+	_gun_mesh(rifle_back, GunModel.static_mesh(GunModel.Kind.RIFLE))
 	revolver_holster.visible = not dress
 	set_holding(0)
 	_build_tree()
@@ -231,7 +223,7 @@ func _bs(points: Array, discrete := false, sync := false) -> AnimationNodeBlendS
 	bs.min_space = lo
 	bs.max_space = hi
 	for p: Array in points:
-		bs.add_blend_point(_anim(p[0]), p[1])
+		bs.add_blend_point(_anim(p[0]), p[1], -1, StringName(p[0]))
 	if discrete:
 		bs.blend_mode = AnimationNodeBlendSpace1D.BLEND_MODE_DISCRETE
 	bs.sync = sync
@@ -307,6 +299,12 @@ func set_holding(h: int) -> void:
 	holding = h
 	if revolver_hand == null:
 		return
+	if h == 1 and gun_revolver == null:
+		gun_revolver = GunModel.create(GunModel.Kind.REVOLVER)
+		revolver_hand.add_child(gun_revolver)
+	elif h == 2 and gun_rifle == null:
+		gun_rifle = GunModel.create(GunModel.Kind.RIFLE)
+		rifle_hand.add_child(gun_rifle)
 	revolver_hand.visible = h == 1
 	rifle_hand.visible = h == 2
 	revolver_holster.visible = h != 1 and not dress
@@ -315,6 +313,18 @@ func set_holding(h: int) -> void:
 
 func fire_recoil() -> void:
 	recoil = 1.0
+	var g := current_gun()
+	if g:
+		g.fire()
+
+
+## Arma visível na mão (ou null).
+func current_gun() -> GunModel:
+	if holding == 1:
+		return gun_revolver
+	if holding == 2:
+		return gun_rifle
+	return null
 
 
 func play_hit(from_dir := Vector3.ZERO) -> void:
@@ -323,9 +333,12 @@ func play_hit(from_dir := Vector3.ZERO) -> void:
 
 
 func muzzle_point(rifle := false) -> Vector3:
-	var m := _muzzle_rifle if rifle else _muzzle_pistol
-	if m and m.is_inside_tree():
-		return m.global_position
+	var g := gun_rifle if rifle else gun_revolver
+	if g and g.muzzle and g.is_inside_tree():
+		return g.muzzle.global_position
+	var hand := rifle_hand if rifle else revolver_hand
+	if hand and hand.is_inside_tree():
+		return hand.global_transform * (Vector3(0, 0.05, -0.74) if rifle else Vector3(0, 0.046, -0.19))
 	return global_position + Vector3(0, 1.45, 0)
 
 
