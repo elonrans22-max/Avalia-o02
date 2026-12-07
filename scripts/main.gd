@@ -837,7 +837,7 @@ func start_game(intro := false) -> void:
 	player.camera.current = true
 	Sfx.stop_music()
 	missions.start()
-	Game.subtitle.emit("Elias Ventura", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
+	Game.subtitle.emit("Felgron Alexandre", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
 
 
 ## Desempenho: luzes pontuais somem suavemente com a distância (a GPU deixa

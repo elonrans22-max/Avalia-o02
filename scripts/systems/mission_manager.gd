@@ -1,7 +1,7 @@
 class_name MissionManager
 extends Node
 ## História e atividades.
-## Protagonista: Elias Ventura, pistoleiro errante que chega a Pedra Seca.
+## Protagonista: Felgron Alexandre, pistoleiro errante que chega a Pedra Seca.
 ##  0  Falar com o Xerife Rocha
 ##  1  Eliminar a Gangue Varga no acampamento
 ##  2  Abrir o baú da gangue
@@ -119,8 +119,8 @@ func talk_sheriff(_p: Node, _npc: NPC) -> void:
 	match stage:
 		0:
 			await say([
-				["Xerife Rocha", "Você deve ser o tal Ventura. Dizem que atira rápido e fala pouco."],
-				["Elias Ventura", "Dizem muita coisa por aí, xerife."],
+				["Xerife Rocha", "Você deve ser o tal Alexandre. Dizem que atira rápido e fala pouco."],
+				["Felgron Alexandre", "Dizem muita coisa por aí, xerife."],
 				["Xerife Rocha", "A Gangue Varga assaltou a diligência do correio e matou dois dos meus homens."],
 				["Xerife Rocha", "Estão acampados a leste, depois do rio. Oito homens, talvez mais."],
 				["Xerife Rocha", "Traga paz a esta cidade e a recompensa é sua. Seu cavalo está no estábulo — assobie (H) que ele vem."],
@@ -128,7 +128,7 @@ func talk_sheriff(_p: Node, _npc: NPC) -> void:
 			set_stage(1)
 		3:
 			await say([
-				["Xerife Rocha", "Os Varga... todos? Diabos, Ventura. Pedra Seca te deve uma."],
+				["Xerife Rocha", "Os Varga... todos? Diabos, Alexandre. Pedra Seca te deve uma."],
 				["Xerife Rocha", "Aqui estão os $150 prometidos."],
 				["Xerife Rocha", "Mas cuidado: Silas \"Corvo\" Mendonça chegou na cidade. Era sócio dos Varga."],
 				["Xerife Rocha", "Ele está esperando você na rua principal. Isso só termina de um jeito."],
@@ -139,7 +139,7 @@ func talk_sheriff(_p: Node, _npc: NPC) -> void:
 			set_stage(4)
 		_:
 			var lines := [
-				"Fique longe de encrenca, Ventura. Ou melhor, vá atrás dela — longe daqui.",
+				"Fique longe de encrenca, Alexandre. Ou melhor, vá atrás dela — longe daqui.",
 				"O trem das cinco nunca chega às cinco.",
 				"Tem cartazes de procurados no quadro aqui em frente. Dinheiro honesto, se você não morrer.",
 				"Coiotes andam ousados à noite. Ande com a arma carregada.",
@@ -217,7 +217,7 @@ func _on_gang_died(_n: NPC) -> void:
 			Game.add_honor(15)
 			Sfx.play_2d("cash", -4.0)
 			Game.notify.emit("Recompensa do Bando do Lobo: $300")
-			say([["Elias Ventura", "Mais um bando a menos. O deserto não fica mais limpo... mas fica mais quieto."]])
+			say([["Felgron Alexandre", "Mais um bando a menos. O deserto não fica mais limpo... mas fica mais quieto."]])
 			set_stage(7)
 	elif stage == 7 and not bounty_targets.is_empty():
 		var left := 0
@@ -298,7 +298,7 @@ func _process(delta: float) -> void:
 	# acampamento: aviso de aproximação
 	if stage == 1 and p.global_position.distance_to(world.get("points")["camp"]) < 120.0 and not Game.mission_flags.get("camp_warned", false):
 		Game.mission_flags["camp_warned"] = true
-		say([["Elias Ventura", "Fumaça de fogueira... são eles. Mire com o botão direito e use o Foco (Q)."]])
+		say([["Felgron Alexandre", "Fumaça de fogueira... são eles. Mire com o botão direito e use o Foco (Q)."]])
 	# duelo
 	if stage == 4 and duelist and is_instance_valid(duelist):
 		if duel_phase == "" and p.global_position.distance_to(duelist.global_position) < 14.0 and not p.get("mounted"):
@@ -353,7 +353,7 @@ func _begin_duel() -> void:
 	duelist.model.rotation.y = PI / 2
 	_duel_timer = randf_range(3.5, 6.5)
 	Sfx.play_music("music_duel", -6.0)
-	say([["Corvo", "Os Varga eram meus sócios, Ventura. Você me deve um bocado."],
+	say([["Corvo", "Os Varga eram meus sócios, Alexandre. Você me deve um bocado."],
 		["Corvo", "Quando o sino tocar... saque."]])
 	if Game.hud:
 		Game.hud.call("duel_text", "Espere o sino... (clique para sacar)")
@@ -388,7 +388,7 @@ func _duel_won() -> void:
 	Sfx.play_2d("cash", -6.0)
 	if Game.hud:
 		Game.hud.call("duel_text", "")
-	await say([["Elias Ventura", "Descanse, Corvo. Ninguém vai lembrar do seu nome."]])
+	await say([["Felgron Alexandre", "Descanse, Corvo. Ninguém vai lembrar do seu nome."]])
 	Game.notify.emit("Duelo vencido! +$100 (bolsa do Corvo)")
 	set_stage(5)
 

@@ -2,7 +2,7 @@
 
 Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo, textura ou áudio externo.
 
-> Vale do Escorpião, 1899. Elias Ventura, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
+> Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
 ## Como rodar
 
@@ -35,7 +35,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 ## O que tem no jogo
 
 **Abertura**
-- Ao começar, uma **cinemática** mostra a chegada de Elias a Pedra Seca. Ele vem a trote pela estrada do oeste, numa grua que desce enquanto ele se aproxima. Depois vem um travelling baixo ao lado do cavalo, com cascos, poeira e o letreiro da cidade passando, e o nome do lugar aparece na tela. Na entrada ele diminui para o passo, e a câmera passa por cima do ombro, com a rua se abrindo à frente.
+- Ao começar, uma **cinemática** mostra a chegada de Felgron a Pedra Seca. Ele vem a trote pela estrada do oeste, numa grua que desce enquanto ele se aproxima. Depois vem um travelling baixo ao lado do cavalo, com cascos, poeira e o letreiro da cidade passando, e o nome do lugar aparece na tela. Na entrada ele diminui para o passo, e a câmera passa por cima do ombro, com a rua se abrindo à frente.
 - No close do rosto ele vira a cabeça e o tronco para os moradores na calçada. O contraplano, por trás do ombro de quem o observa, mostra o morador olhando de volta e comentando: "Mais um forasteiro...". Num plano geral da rua, ele cruza com uma carroça. Por fim para na frente da cadeia e **desce do cavalo**: firma a mão no arreio, fica de pé no estribo esquerdo, passa a perna por cima da garupa, apoia o pé direito no chão, tira o esquerdo do estribo e se ajeita ao lado do cavalo.
 - A cena tem barras de cinema, cortes secos entre os planos e saltos de montagem na rua, como num filme. No fim, a câmera da cena desliza até a câmera do jogo. Espaço, Enter ou E pulam a cinemática.
 - O cavalo da cena é conduzido pela mesma física do jogo, então andaduras, cascos e terreno se comportam igual.
@@ -183,7 +183,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 **Sons mais reais e volume equilibrado**
 - **Tiros refeitos**: estalo da onda de choque, estampido seco, corpo grave, as fachadas da rua devolvendo o som em milissegundos e o estrondo rolando pelo vale, com ecos abafados vindos dos morros. O rifle é mais grave e ecoa mais longe que o revólver. São três gravações de cada, sorteadas a cada disparo.
-- **Passos de verdade**: calcanhar e ponta da bota separados, com o cascalho rangendo na terra ou a batida oca nas tábuas das calçadas, varandas e assoalhos (o jogo escolhe pelo chão). Correndo, a pisada fica mais pesada. Há cinco variações de cada, e as esporas do Elias tilintam de leve.
+- **Passos de verdade**: calcanhar e ponta da bota separados, com o cascalho rangendo na terra ou a batida oca nas tábuas das calçadas, varandas e assoalhos (o jogo escolhe pelo chão). Correndo, a pisada fica mais pesada. Há cinco variações de cada, e as esporas do Felgron tilintam de leve.
 - **No compasso dos pés**: o som sai quando o pé toca o chão na animação, para o jogador e para os moradores. Antes o ritmo era fixo e, andando, saía só metade dos passos.
 - **Vento natural**: ruído largo e grave com rajadas lentas que abrem o agudo da areia e do mato, sem o assobio artificial. Na ventania entra o zunido nas quinas das casas, mais baixo. As lufadas passam de um lado ao outro.
 - **Volume corrigido**: cada som tem seu nível e seu alcance próprios. Os sons pequenos (passos, cão do revólver, estojos) só são ouvidos de perto, e nada passa de 0 dB perto da câmera (antes subia até +3 dB). O canal principal tem compressor e limitador, então tiros perto, trovões e vários sons juntos não estouram. Vozes e vento ficaram mais baixos.

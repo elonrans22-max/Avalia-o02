@@ -1,6 +1,6 @@
 class_name IntroCinematic
 extends Node
-## Cinemática de abertura: Elias chega a Pedra Seca pela estrada do oeste,
+## Cinemática de abertura: Felgron chega a Pedra Seca pela estrada do oeste,
 ## a trote, diminui para o passo na entrada da cidade, olha os moradores na
 ## calçada (que olham de volta), cruza com uma carroça, para na frente da
 ## cadeia e desce do cavalo. Depois a câmera da cena desliza para a câmera do
@@ -91,7 +91,7 @@ func start(m: Node) -> void:
 
 
 ## Arruma o palco: tira os cavaleiros do caminho, põe a carroça para cruzar
-## com Elias na rua e dois moradores na calçada.
+## com Felgron na rua e dois moradores na calçada.
 func _arrange_world() -> void:
 	var L := RiderNPC.total_len()
 	for r in get_tree().get_nodes_in_group("riders"):
@@ -432,7 +432,7 @@ func _lines() -> void:
 		Game.subtitle.emit(_npc_a.display_name, "Mais um forasteiro... esse tem cara de quem sabe usar o ferro.", 4.0)
 	if _dis_t > 1.0 and not _said.has("c"):
 		_said["c"] = true
-		Game.subtitle.emit("Elias Ventura", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
+		Game.subtitle.emit("Felgron Alexandre", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
 
 
 func _begin_blend() -> void:
@@ -465,7 +465,7 @@ func _skip_to_end() -> void:
 	player.set("yaw", horse.rotation.y)
 	if not _said.has("c"):
 		_said["c"] = true
-		Game.subtitle.emit("Elias Ventura", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
+		Game.subtitle.emit("Felgron Alexandre", "Pedra Seca... dizem que o xerife paga bem por homens que sabem atirar.", 5.0)
 	_finish()
 
 
