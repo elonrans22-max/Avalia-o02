@@ -78,7 +78,8 @@ static func speak(who: Node3D, speaker: String, id: String, voice: String, pitch
 		p.stream = st
 		p.unit_size = 6.0
 		p.max_distance = 45.0
-		p.volume_db = 2.0
+		p.volume_db = -1.0
+		p.max_db = 0.0
 		p.pitch_scale = pitch
 		p.bus = "Master"
 		p.attenuation_filter_cutoff_hz = 6000.0

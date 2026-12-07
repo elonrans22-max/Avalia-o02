@@ -43,6 +43,10 @@ var gun_rifle: GunModel
 
 var state := "idle"
 var move_speed := 0.0
+## Pé que tocou o chão (0 esquerdo, 1 direito), no mesmo compasso da
+## animação da passada: quem ouve toca o som do passo.
+signal footstep(foot: int)
+var gait_phase := 0.0
 var _phase := randi() % 30
 const _GS_MIN := 0.85
 const _GS_MAX := 7.4
@@ -474,7 +478,18 @@ func _update_params(dt: float) -> void:
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
 	tree.set("parameters/loco/blend_position", clampf(spd, _GS_MIN, _GS_MAX))
-	tree.set("parameters/ts/scale", HumanRig.cadence(maxf(spd, 0.3)))
+	var cad := HumanRig.cadence(maxf(spd, 0.3))
+	tree.set("parameters/ts/scale", cad)
+	# a fase acompanha o relógio da animação (só anda quando ela anda)
+	var mw: float = _w["move"]
+	if mw > 0.0 and not riding and float(_w["air"]) < 1.0 and float(_w["act"]) < 1.0 and float(_w["sitting"]) < 1.0:
+		var prev := gait_phase
+		gait_phase = fposmod(gait_phase + dt * cad, 1.0)
+		if mw > 0.45 and not airborne:
+			if gait_phase < prev:
+				footstep.emit(0)
+			elif prev < 0.5 and gait_phase >= 0.5:
+				footstep.emit(1)
 	_blend("air", 1.0 if airborne and not riding else 0.0, 6.0, dt)
 	_blend("riding", 1.0 if riding and not acting else 0.0, 6.0, dt)
 	_blend("sitting", 1.0 if sitting else 0.0, 6.0, dt)

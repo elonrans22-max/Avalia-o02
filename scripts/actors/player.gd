@@ -46,7 +46,6 @@ var _reload_t := 0.0
 var _reloading := false
 var _since_hit := 10.0
 var _shake := 0.0
-var _step_phase := 0.0
 var _interact_target: Node = null
 var _cam_dist := 3.4
 var _fov := 70.0
@@ -80,6 +79,7 @@ func _ready() -> void:
 	model.beard = true
 	model.hair = Color(0.2, 0.14, 0.09)
 	add_child(model)
+	model.footstep.connect(_on_footstep)
 
 	cam_rig = Node3D.new()
 	cam_rig.top_level = true
@@ -321,12 +321,6 @@ func _walk(delta: float) -> void:
 	model.show_rifle = Game.has_rifle
 	model.airborne = not is_on_floor() and absf(velocity.y) > 1.5
 	model.reloading = _reloading
-	# passos
-	if is_on_floor() and hv.length() > 0.5:
-		_step_phase += delta * hv.length() * 0.55
-		if _step_phase > 1.0:
-			_step_phase = 0.0
-			Sfx.play_3d("step", global_position, -18.0 + (4.0 if hv.length() > 6.0 else 0.0), 0.15)
 
 
 func _ride(_delta: float) -> void:
@@ -604,6 +598,13 @@ func respawn() -> void:
 		Game.missions.call("on_player_respawn")
 
 
+## Passo no compasso da animação (o pé toca o chão e o som sai junto).
+func _on_footstep(_foot: int) -> void:
+	if mounted or not is_on_floor():
+		return
+	Sfx.footstep(global_position, Vector2(velocity.x, velocity.z).length(), true)
+
+
 func _rebuild_model() -> void:
 	var old := model
 	model = HumanoidModel.new()
@@ -617,6 +618,7 @@ func _rebuild_model() -> void:
 	model.beard = old.beard
 	model.hair = old.hair
 	add_child(model)
+	model.footstep.connect(_on_footstep)
 
 
 func use_tonic() -> void:

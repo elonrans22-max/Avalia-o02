@@ -15,7 +15,24 @@ const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
 	"music_theme", "music_saloon", "music_duel", "wagon_loop",
 	"saloon_crowd_loop", "rain_loop", "rain_roof_loop"]
 
+## Sons com várias gravações: cada vez toca uma diferente.
+const VARIANTS := ["revolver", "rifle", "step_dirt", "step_dirt_h", "step_wood", "step_wood_h", "spur"]
+## Sons ouvidos de longe (sino, trem, trovão...) caem devagar com a distância.
+const FAR := ["thunder", "church_bell", "train_whistle", "coyote", "station_bell", "train_bell",
+	"brake_squeal", "steam_hiss", "conductor", "wind_gust"]
+## Distância (m) em que o som está no volume nominal; abaixo dela ele sobe
+## pouco (o teto é max_db = 0). Sons pequenos usam distâncias curtas.
+const UNIT := {"step": 3.0, "step_dirt": 3.0, "step_dirt_h": 3.0, "step_wood": 3.0, "step_wood_h": 3.0,
+	"spur": 2.0, "cock": 3.0, "lever": 3.0, "gate": 3.0, "casing": 2.0, "whiz": 3.0, "empty": 3.0,
+	"revolver": 10.0, "rifle": 12.0}
+## Ajuste fino de volume por som (dB), somado ao que quem chama pede.
+const TRIM := {"revolver": -14.0, "rifle": -14.0, "wind_gust": -4.0, "ricochet": -4.0, "hoof": -2.0}
+
 var streams := {}
+var stat_steps := 0
+var stat_wood := 0
+var stat_shots := 0
+var _var := {}
 var pool3d: Array[AudioStreamPlayer3D] = []
 var pool2d: Array[AudioStreamPlayer] = []
 var music: AudioStreamPlayer
@@ -37,11 +54,24 @@ func _ready() -> void:
 		_load(n, false)
 	for n in LOOPS:
 		_load(n, true)
-	for i in 24:
+	for g: String in VARIANTS:
+		var list: Array = []
+		for k in ["", "_0", "_1", "_2", "_3", "_4"]:
+			var nm: String = g + k
+			if not streams.has(nm):
+				_load(nm, false)
+			if streams.has(nm):
+				list.append(streams[nm])
+		if not list.is_empty():
+			_var[g] = list
+			streams[g] = list[0]
+	for i in 28:
 		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 12.0
+		p.unit_size = 6.0
+		p.max_db = 0.0
 		p.max_distance = 400.0
 		p.attenuation_filter_cutoff_hz = 9000.0
+		p.attenuation_filter_db = -18.0
 		add_child(p)
 		pool3d.append(p)
 	for i in 8:
@@ -68,6 +98,18 @@ func _ready() -> void:
 	_reverb.wet = 0.0
 	_reverb.spread = 0.8
 	AudioServer.add_bus_effect(0, _reverb)
+	# segura os picos: tiros perto, vários sons juntos e o trovão não estouram
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -14.0
+	comp.ratio = 3.0
+	comp.attack_us = 2500.0
+	comp.release_ms = 220.0
+	comp.gain = 0.0
+	AudioServer.add_bus_effect(0, comp)
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -1.0
+	lim.release = 0.12
+	AudioServer.add_bus_effect(0, lim)
 
 
 ## Som em laço preso a um nó (piano, burburinho do saloon, chuva no telhado).
@@ -112,12 +154,42 @@ func play_3d(n: String, pos: Vector3, vol_db := 0.0, pitch_var := 0.08, max_dist
 			break
 	if best == null:
 		best = pool3d[randi() % pool3d.size()]
-	best.stream = streams[n]
+	if n == "revolver" or n == "rifle":
+		stat_shots += 1
+	var list: Array = _var.get(n, [])
+	best.stream = list[randi() % list.size()] if list.size() > 1 else streams[n]
 	best.global_position = pos
-	best.volume_db = vol_db
+	best.volume_db = vol_db + float(TRIM.get(n, 0.0))
+	best.unit_size = 12.0 if n in FAR else float(UNIT.get(n, 6.0))
 	best.max_distance = max_dist
 	best.pitch_scale = (1.0 + randf_range(-pitch_var, pitch_var)) * clampf(Engine.time_scale * 0.6 + 0.4, 0.4, 1.0)
 	best.play()
+
+
+## Passo de alguém: madeira (calçadas, varandas, assoalho) ou terra, mais
+## forte correndo; o jogador às vezes faz as esporas tilintarem.
+func footstep(pos: Vector3, speed: float, is_player := false) -> void:
+	var wood := _is_wood(pos)
+	stat_steps += 1
+	if wood:
+		stat_wood += 1
+	var heavy := speed > 3.2
+	var n := ("step_wood" if wood else "step_dirt") + ("_h" if heavy else "")
+	var vol := lerpf(-15.0, -7.0, clampf((speed - 0.8) / 6.0, 0.0, 1.0))
+	if not is_player:
+		vol -= 2.0
+	play_3d(n, pos + Vector3(0, 0.05, 0), vol, 0.07, 32.0)
+	if is_player and randf() < (0.3 if speed < 3.0 else 0.55):
+		play_3d("spur", pos + Vector3(0, 0.15, 0), vol - 5.0, 0.1, 14.0)
+
+
+func _is_wood(pos: Vector3) -> bool:
+	if TownLife.inst and TownLife.place_at(pos) != null:
+		return true
+	if Game.terrain:
+		var dy: float = pos.y - float(Game.terrain.get_height(pos.x, pos.z))
+		return dy > 0.12 and dy < 2.5
+	return false
 
 
 func play_2d(n: String, vol_db := 0.0, pitch := 1.0) -> void:
@@ -202,10 +274,10 @@ func _process(delta: float) -> void:
 	if Game.player:
 		high = clampf((Game.player.global_position.y - 20.0) / 60.0, 0.0, 1.0)
 	if wind.playing:
-		wind.volume_db = lerpf(-22.0, -9.0, clampf(g + high * 0.3, 0.0, 1.0))
-		wind.pitch_scale = 0.85 + 0.3 * g
+		wind.volume_db = lerpf(-21.0, -9.0, clampf(g + high * 0.3, 0.0, 1.0))
+		wind.pitch_scale = 0.92 + 0.12 * g
 	if howl.playing:
-		howl.volume_db = lerpf(-60.0, -15.0, clampf((g - 0.55) / 0.45 + high * 0.5, 0.0, 1.0))
+		howl.volume_db = lerpf(-60.0, -19.0, clampf((g - 0.55) / 0.45 + high * 0.5, 0.0, 1.0))
 	_gust_cd -= rd
 	if _gust_cd <= 0.0 and Game.started:
 		_gust_cd = randf_range(9.0, 22.0) * (1.4 - g)

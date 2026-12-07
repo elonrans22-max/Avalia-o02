@@ -47,7 +47,6 @@ var _act_pos := Vector3.ZERO
 var _act_yaw := 0.0
 var _gy := 0.0
 var _ray_t := 0.0
-var _step_t := 0.0
 var _lantern_t := 0.0
 var hidden := false
 var _rspd := 0.0
@@ -81,6 +80,7 @@ func _ready() -> void:
 	add_child(cs)
 	if model == null:
 		setup(role, {})
+	model.footstep.connect(_on_footstep)
 	home = global_position
 	_last_pos = global_position
 	Game.gunshot.connect(_on_gunshot)
@@ -507,17 +507,18 @@ func _physics_process(delta: float) -> void:
 	_extras(delta)
 
 
-## Passos perto do jogador e lampião dos vigias à noite.
+func _on_footstep(_foot: int) -> void:
+	var p := Game.player
+	if p == null or hidden or p.global_position.distance_squared_to(global_position) > 400.0:
+		return
+	Sfx.footstep(global_position, model.move_speed, false)
+
+
+## Lampião dos vigias à noite.
 func _extras(delta: float) -> void:
 	var p := Game.player
 	if p == null:
 		return
-	var d2 := p.global_position.distance_squared_to(global_position)
-	if model.state == "walk" and model.move_speed > 0.6 and d2 < 260.0:
-		_step_t -= delta * model.move_speed * 0.62
-		if _step_t <= 0.0:
-			_step_t = 1.0
-			Sfx.play_3d("step", global_position, -20.0, 0.2, 30.0)
 	_lantern_t -= delta
 	if _lantern_t <= 0.0:
 		_lantern_t = 3.0

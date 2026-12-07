@@ -181,6 +181,13 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - a busca por objetos interativos, a checagem de portas, a verificação de quem está na frente de cavaleiros e carroças e a do eco de sala rodam poucas vezes por segundo, não mais a cada quadro;
   - listas de cataventos e chamas ficam guardadas em vez de serem procuradas a cada quadro.
 
+**Sons mais reais e volume equilibrado**
+- **Tiros refeitos**: estalo da onda de choque, estampido seco, corpo grave, as fachadas da rua devolvendo o som em milissegundos e o estrondo rolando pelo vale, com ecos abafados vindos dos morros. O rifle é mais grave e ecoa mais longe que o revólver. São três gravações de cada, sorteadas a cada disparo.
+- **Passos de verdade**: calcanhar e ponta da bota separados, com o cascalho rangendo na terra ou a batida oca nas tábuas das calçadas, varandas e assoalhos (o jogo escolhe pelo chão). Correndo, a pisada fica mais pesada. Há cinco variações de cada, e as esporas do Elias tilintam de leve.
+- **No compasso dos pés**: o som sai quando o pé toca o chão na animação, para o jogador e para os moradores. Antes o ritmo era fixo e, andando, saía só metade dos passos.
+- **Vento natural**: ruído largo e grave com rajadas lentas que abrem o agudo da areia e do mato, sem o assobio artificial. Na ventania entra o zunido nas quinas das casas, mais baixo. As lufadas passam de um lado ao outro.
+- **Volume corrigido**: cada som tem seu nível e seu alcance próprios. Os sons pequenos (passos, cão do revólver, estojos) só são ouvidos de perto, e nada passa de 0 dB perto da câmera (antes subia até +3 dB). O canal principal tem compressor e limitador, então tiros perto, trovões e vários sons juntos não estouram. Vozes e vento ficaram mais baixos.
+
 ## Estrutura
 
 ```
@@ -223,11 +230,12 @@ shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águ
 shaders/leaves.gdshader folhas e agulhas recortadas em cartões, com vento
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
+tools/gen_audio_real.py tiros, passos (terra e madeira), esporas e vento refeitos com filtros causais
 tools/gen_voices.py    falas em inglês: síntese de voz offline (flite, festival, pico) + sox
 audio/voice/           as falas (.ogg) e lines.json (texto em inglês e tradução)
 ```
 
-Para regenerar os sons, rode `python3 tools/gen_audio.py` (só os sons novos da cidade: `--new`). Para regenerar as falas, instale `flite`, `festival` (com `festvox-us-slt-hts` e `festvox-kdlpc16k`), `libttspico-utils` e `sox` e rode `python3 tools/gen_voices.py`.
+Para regenerar os sons, rode `python3 tools/gen_audio.py` (só os sons novos da cidade: `--new`; só tiros, passos e vento: `python3 tools/gen_audio_real.py`, ou com nomes, por exemplo `python3 tools/gen_audio_real.py rifle step_wood`). Para regenerar as falas, instale `flite`, `festival` (com `festvox-us-slt-hts` e `festvox-kdlpc16k`), `libttspico-utils` e `sox` e rode `python3 tools/gen_voices.py`.
 
 ## Opções de teste (linha de comando)
 
@@ -263,6 +271,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b`, `--mane=r,g,b`.
 - `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.
 - `--cam=ângulo,altura,distância,alvo_y[,alvo_z]`, `--t=S --out=arquivo.png`: salva a imagem após S segundos.
+- Jogo: `--autowalk` faz o jogador andar para a frente; com `--report`, o relatório mostra quantos passos (e quantos em madeira) e tiros tocaram.
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)

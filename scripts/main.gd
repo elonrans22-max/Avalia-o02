@@ -157,6 +157,8 @@ func _debug_args() -> void:
 			player.mount(horse)
 		elif a == "--aim":
 			player.force_aim = true
+		elif a == "--autowalk":
+			Input.action_press("move_forward")
 		elif a == "--autofire":
 			var t := Timer.new()
 			t.wait_time = 0.7
@@ -211,6 +213,7 @@ func _debug_args() -> void:
 			for n in get_tree().get_nodes_in_group("npcs"):
 				var k: String = n.role + ":" + n.state
 				states[k] = int(states.get(k, 0)) + 1
+			print("RELATORIO sons: passos=%d madeira=%d tiros=%d" % [Sfx.stat_steps, Sfx.stat_wood, Sfx.stat_shots])
 			print("RELATORIO vida=%.0f morto=%s dinheiro=%d estagio=%d npcs=%s animais=%d" % [player.health, player.dead, Game.money, missions.stage, states, get_tree().get_nodes_in_group("animals").size()])
 			if "--report-riders" in args:
 				for w in town.get_children():

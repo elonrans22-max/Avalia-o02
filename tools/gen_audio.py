@@ -919,6 +919,9 @@ def main():
     write("wagon_loop", wagon_loop())
     for k, f in NEW_SOUNDS.items():
         write(k, f())
+    # tiros, passos, esporas e vento refeitos (substituem as versões acima)
+    import gen_audio_real
+    gen_audio_real.main()
 
 
 if __name__ == "__main__":
