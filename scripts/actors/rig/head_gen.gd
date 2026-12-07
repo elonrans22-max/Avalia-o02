@@ -115,7 +115,10 @@ func sdf(p: Vector3) -> float:
 		# linha da boca, cantos recolhidos
 		d = maxf(d, -_ell(q - Vector3(0, -0.0577, -0.0965), Vector3(0.0235, 0.00075, 0.012)))
 		# sulco entre lábio e queixo
-		d = maxf(d, -(_ell(q - Vector3(0, -0.0735, -0.0905), Vector3(0.014, 0.0028, 0.0035)) - 0.0002))
+		# (nos rostos femininos é mais curto, mais raso e com borda suave,
+		# para não deixar covinhas sob os cantos da boca)
+		var groove := -(_ell(q - Vector3(0, -0.0735, -0.0905), Vector3(0.014 * (1.0 - 0.3 * fm), 0.0028, 0.0035 * (1.0 - 0.45 * fm))) - 0.0002)
+		d = maxf(d, groove) if fm <= 0.0 else -_smin(-d, -groove, 0.003 * fm)
 	# filtro (canalzinho entre nariz e boca)
 	if p.z < -0.08 and p.y < -0.038 and p.y > -0.05 and ax < 0.008:
 		d = maxf(d, -(_ell(q - Vector3(0, -0.044, -0.0955), Vector3(0.0024, 0.006, 0.0018))))
