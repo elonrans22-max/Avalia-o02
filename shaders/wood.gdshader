@@ -43,10 +43,13 @@ void fragment() {
 	float pv = v / plank_width;
 	float id = floor(pv);
 	float f = fract(pv);
-	float seam = smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.94, f);
+	// a junta nunca fica mais fina que ~1 pixel: de longe as tábuas continuam lá
+	float sw = max(0.06, fwidth(pv) * 1.2);
+	float seam = smoothstep(0.0, sw, f) * smoothstep(1.0, 1.0 - sw, f);
 	// juntas de topo
 	float seg = floor((u + hash(id) * 3.0) / 2.4);
-	float endseam = smoothstep(0.0, 0.015, fract((u + hash(id) * 3.0) / 2.4)) ;
+	float ew = max(0.015, fwidth(u / 2.4) * 1.2);
+	float endseam = smoothstep(0.0, ew, fract((u + hash(id) * 3.0) / 2.4)) ;
 	float rnd = hash(id * 7.13 + seg * 1.7);
 	vec3 col = mix(base_color, alt_color, rnd);
 	float grain = texture(noise_tex, vec2(u * 0.08, v * 2.2 + id * 0.37)).r;
@@ -59,6 +62,11 @@ void fragment() {
 		vec2 guv = vec2(f * plank_width / 0.5 + hash(id * 3.1 + seg) * 7.0, u / 0.9 + hash(id * 5.7 + seg * 2.3) * 9.0);
 		vec3 gavg = textureLod(grain_tex, vec2(0.5), 11.0).rgb;
 		col *= mix(vec3(1.0), gd_ratio_k(texture(grain_tex, guv).rgb, gavg, 0.25, 1.9), 0.6 + 0.4 * near_w) * (0.9 + 0.2 * grain);
+		// manchas grandes da mesma foto (veio largo, partes mais escuras): é o que
+		// ainda se lê de longe, quando o veio fino já sumiu no mipmap
+		col *= mix(vec3(1.0), gd_ratio_k(texture(grain_tex, guv * vec2(0.3, 0.12) + 0.29).rgb, gavg, 0.2, 2.2), 0.35 + 0.4 * (1.0 - near_w));
+		// cada tábua com um tom (umas mais novas, outras trocadas, outras mais queimadas)
+		col *= 0.9 + 0.2 * hash(id * 3.3 + seg * 1.1);
 		tn = texture(grain_nrm, guv).rgb * 2.0 - 1.0;
 	} else {
 		col *= 0.75 + 0.45 * grain;
@@ -71,9 +79,19 @@ void fragment() {
 		float zone = smoothstep(0.3, 0.6, texture(noise_tex, vec2(u, v) * 0.09).r + (1.0 - seam) * 0.3);
 		peel = max(peel * 0.5, bare * zone);
 	}
-	vec3 painted = paint_color * (0.82 + 0.25 * grain) * (0.92 + 0.12 * rnd);
+	// tinta desbotada pelo sol: perde cor, fica calcária, mais em umas tábuas
+	vec3 pcol = paint_color;
+	float fade = 0.32 + 0.18 * texture(noise_tex, vec2(u, v) * 0.05 + 0.3).r;
+	pcol = mix(pcol, vec3(dot(pcol, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.95), fade);
+	pcol = mix(pcol, pcol * 0.82 + vec3(0.11, 0.1, 0.08), 0.25);
+	vec3 painted = pcol * (0.82 + 0.25 * grain) * (0.92 + 0.12 * rnd);
 	col = mix(col, painted, paint_amount * (1.0 - peel));
 	col *= mix(0.35, 1.0, seam * endseam);
+	// escorridos verticais de chuva nas paredes
+	if (an.y < 0.7 && !local_space) {
+		float streak = texture(noise_tex, vec2(wpos.x * 2.1 + wpos.z * 2.1, wpos.y * 0.08)).r;
+		col *= 1.0 - smoothstep(0.55, 0.85, streak) * 0.22;
+	}
 	ALBEDO = col;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.25;

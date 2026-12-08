@@ -90,11 +90,20 @@ void fragment() {
 	vec3 tn = vec3(0.0, 0.0, 1.0);
 	if (tex_on > 0.5) {
 		vec3 pavg = textureLod(plaster_tex, vec2(0.5), 11.0).rgb;
+		// duas escalas da foto (1,6 m e 2,9 m girada) trocando por manchas de
+		// ruído: a repetição some
 		vec2 puv = uv / 1.6 + vec2(0.37, 0.11);
-		vec3 pr = gd_ratio_k(texture(plaster_tex, puv).rgb, pavg, 0.35, 1.6);
+		vec2 puv2 = gd_rot(uv, 1.1) / 2.9 + vec2(0.71, 0.53);
+		float pm = smoothstep(0.42, 0.58, fbm(uv * 0.42 + 7.3));
+		vec3 ptex = mix(texture(plaster_tex, puv).rgb, texture(plaster_tex, puv2).rgb, pm);
+		vec3 pr = gd_ratio_k(ptex, pavg, 0.35, 1.6);
 		pc *= mix(pr, vec3(1.0) + (pr - 1.0) * 0.5, wash);
 		bc *= gd_ratio_k(texture(plaster_tex, uv / 0.7 + 0.5).rgb, pavg, 0.3, 1.4);
-		tn = texture(plaster_nrm, puv).rgb * 2.0 - 1.0;
+		vec3 tn1 = texture(plaster_nrm, puv).rgb * 2.0 - 1.0;
+		// o normal da escala girada precisa voltar para os eixos da parede
+		vec3 tn2 = texture(plaster_nrm, puv2).rgb * 2.0 - 1.0;
+		tn2.xy = gd_rot(tn2.xy, -1.1);
+		tn = mix(tn1, tn2, pm);
 	}
 	vec3 c = mix(pc, bc, loss);
 	// rachaduras no reboco

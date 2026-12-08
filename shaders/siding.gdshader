@@ -209,6 +209,9 @@ void fragment() {
 		vec2 guv = vec2(across / 0.5 + hash(bid * 3.1) * 5.0, along / 0.9 + hash(bid * 5.7) * 9.0);
 		vec3 gavg = textureLod(grain_tex, vec2(0.5), 11.0).rgb;
 		col *= mix(vec3(1.0), gd_ratio_k(texture(grain_tex, guv).rgb, gavg, 0.25, 1.9), 0.6 + 0.4 * near_w);
+		// manchas grandes do veio, que ainda aparecem de longe
+		col *= mix(vec3(1.0), gd_ratio_k(texture(grain_tex, guv * vec2(0.3, 0.12) + 0.29).rgb, gavg, 0.2, 2.2), 0.35 + 0.4 * (1.0 - near_w));
+		col *= 0.9 + 0.2 * hash(bid * 2.9 + 0.7);
 		tn = texture(grain_nrm, guv).rgb * 2.0 - 1.0;
 	}
 	float peel = 1.0;
@@ -224,7 +227,10 @@ void fragment() {
 			float zone = smoothstep(0.55, 0.75, nz(vec2(u, v) * 0.09) + weather * 0.15 + (1.0 - smoothstep(0.0, 1.5, lpos.y)) * 0.15);
 			peel = max(peel * 0.6, bare * zone);
 		}
-		vec3 pc = paint_color * (0.86 + 0.2 * nz(vec2(u * 0.05, v * 0.4)));
+		vec3 pc = paint_color;
+		// desbotada pelo sol (perde cor e fica calcária)
+		pc = mix(pc, vec3(dot(pc, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.95), 0.25 + 0.15 * nz(vec2(u, v) * 0.05 + 0.3));
+		pc *= 0.86 + 0.2 * nz(vec2(u * 0.05, v * 0.4));
 		pc = mix(pc, pc * 0.75 + vec3(0.12), weather * 0.4);
 		col = mix(col, pc, paint_amount * (1.0 - peel));
 	}

@@ -425,7 +425,7 @@ func _build_town() -> void:
 		[-68.0, 11.0, 12.0, 4.0, 2.0, "DR. AMARAL — MÉDICO", _paint(Color(0.92, 0.9, 0.86), 0.9), {"sign_size": 90, "interior": "doctor"}],
 		[-46.0, 12.0, 12.0, 4.0, 2.2, "FUNERÁRIA", m_dark, {"interior": "undertaker"}],
 		[-24.0, 12.0, 13.0, 6.6, 1.6, "PENSÃO DONA ROSA", _paint(Color(0.7, 0.45, 0.4)), {"stories": 2, "sign_size": 95, "interior": "boarding"}],
-		[0.0, 10.0, 12.0, 4.0, 2.0, "ALFAIATE", _paint(Color(0.6, 0.55, 0.7), 0.8), {"interior": "tailor"}],
+		[0.0, 10.0, 12.0, 4.0, 2.0, "ALFAIATE", _paint(Color(0.62, 0.59, 0.63), 0.8), {"interior": "tailor"}],
 		[20.0, 12.0, 12.0, 4.2, 2.2, "O ECO DO DESERTO", _paint(cream, 0.9), {"sign_size": 90, "interior": "newspaper"}],
 		[42.0, 12.0, 14.0, 4.0, 1.8, "MERCEARIA", _paint(Color(0.75, 0.6, 0.3)), {"interior": "grocery"}],
 	]
