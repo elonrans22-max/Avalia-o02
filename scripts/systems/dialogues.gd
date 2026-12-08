@@ -127,6 +127,8 @@ func _is_free(n: Node) -> bool:
 	if not is_instance_valid(n) or not (n is NPC):
 		return false
 	var npc := n as NPC
+	if npc.mind and (npc.mind.arrested or npc.mind.hunted):
+		return false
 	return npc.role == "civilian" and not npc.hostile and (npc.state == "idle" or npc.state == "wander")
 
 

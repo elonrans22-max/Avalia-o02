@@ -11,8 +11,8 @@ extends RefCounted
 ## cabeça, olhar para trás, sobressalto, tossir, bocejar, espreguiçar em pé,
 ## tropeçar e cair (com volta), e acenar com a cabeça.
 
-enum Gest {WAVE, POINT, ANGRY, SUSPICIOUS, LOOK_AROUND, CLAP, HANDS_UP, SMOKE, COFFEE, SAD, SHRUG, DANCE, DRUNK, FRIGHT}
-const GEST_LEN := [1.1, 2.0, 1.0, 4.0, 4.0, 0.5, 1.6, 7.0, 6.0, 4.0, 1.6, 2.0, 4.0, 0.4]
+enum Gest {WAVE, POINT, ANGRY, SUSPICIOUS, LOOK_AROUND, CLAP, HANDS_UP, SMOKE, COFFEE, SAD, SHRUG, DANCE, DRUNK, FRIGHT, CUFFED}
+const GEST_LEN := [1.1, 2.0, 1.0, 4.0, 4.0, 0.5, 1.6, 7.0, 6.0, 4.0, 1.6, 2.0, 4.0, 0.4, 3.0]
 const FULL_GESTS := [Gest.DANCE, Gest.DRUNK, Gest.FRIGHT]
 ## Objeto na mão direita e na esquerda durante o gesto.
 const GEST_PROPS := {Gest.SMOKE: ["cigarette", ""], Gest.COFFEE: ["cup", ""], Gest.DRUNK: ["bottle", ""]}
@@ -200,6 +200,22 @@ static func gest_pose(e: int, t: float) -> Rig.Pose:
 			HumanRig._fingers_side(r, p, "_r", 1.1, 0.5)
 			HumanRig._arm_to(r, p, g, "_l", Vector3(0.0, 1.1, -0.24), HumanRig._flat(-1.0, Vector3(0.8, 0.0, -0.6).normalized()), Vector3(-1, -0.6, 0.4).normalized())
 			HumanRig._fingers_side(r, p, "_l", 0.25, 0.2)
+			return p
+		Gest.CUFFED:
+			# preso: mãos juntas nas costas, cabeça baixa, ombros para trás
+			var st := HumanRig._stand(0.0, breath, 0.0, 0.0)
+			var p: Rig.Pose = st[0]
+			var g: Array[Transform3D] = st[1]
+			p.rot[r.b("chest")] = Rig.E(-0.04, 0, 0)
+			p.rot[r.b("clav_l")] = Rig.E(0, 0.12, 0)
+			p.rot[r.b("clav_r")] = Rig.E(0, -0.12, 0)
+			r.refresh(p, g)
+			HumanRig._stabilize_head(r, p, g, Rig.EB(-0.3, 0.12 * sin(w), 0.0), 0.6)
+			r.refresh(p, g)
+			for x: float in [-1.0, 1.0]:
+				var sd := "_l" if x < 0.0 else "_r"
+				HumanRig._arm_to(r, p, g, sd, Vector3(0.035 * x, 0.96, 0.17), HumanRig._hand_basis(Vector3(-0.7 * x, -0.55, 0.15).normalized(), Vector3(0, 0.1, 1).normalized()), Vector3(x * 0.8, -0.2, 0.7).normalized())
+				HumanRig._fingers_side(r, p, sd, 0.7, 0.4)
 			return p
 		Gest.SAD:
 			# ombros caídos, cabeça baixa, de vez em quando a mão na testa

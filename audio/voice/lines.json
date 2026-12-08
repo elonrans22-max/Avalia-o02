@@ -1056,6 +1056,16 @@
   "pt": "Te peguei. Você vem comigo.",
   "emo": "angry"
  },
+ "jail_0": {
+  "en": "In you go. The judge will see you in the morning.",
+  "pt": "Pra dentro. O juiz te vê de manhã.",
+  "emo": "angry"
+ },
+ "jail_1": {
+  "en": "Sit tight. You've got all night to think it over.",
+  "pt": "Fica quieto aí. Tem a noite toda pra pensar.",
+  "emo": "neutral"
+ },
  "caught_1": {
   "en": "Here's your money, mister. He won't bother you again.",
   "pt": "Seu dinheiro, moço. Ele não vai mais te incomodar.",

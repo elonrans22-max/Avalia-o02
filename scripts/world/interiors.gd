@@ -883,6 +883,8 @@ func _sheriff() -> void:
 		for k in 4:
 			cyl(0.015, 0.015, 0.4, Vector3(bx - 0.2 + k * 0.13, 2.6, -d + 0.3), M["iron"], Vector3.ZERO, 5)
 	slot("prisoner", Vector3(-w * 0.25, 0, -d + 0.82), face(0, 1), HumanRig.Act.SIT, [])
+	# a outra cela, para quem o ajudante prende (o batedor de carteiras)
+	slot("cell", Vector3(w * 0.25, 0, -d + 0.82), face(0, 1), HumanRig.Act.SIT, [])
 	var ps := slot("prisoner_bed", Vector3(-w * 0.25, -0.02, -d + 0.7), -PI / 2, HumanRig.Act.LIE, [])
 	ps.pos = root.to_global(Vector3(-w * 0.25, Y + 0.56, -d + 0.7))
 	ps.yaw = root.global_rotation.y + PI / 2

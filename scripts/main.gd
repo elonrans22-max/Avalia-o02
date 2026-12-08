@@ -218,15 +218,17 @@ func _debug_args() -> void:
 						n.mind.call("_steal", player)
 						print("TESTE roubo: dinheiro=", Game.money)
 						var tick := Timer.new()
-						tick.wait_time = 4.0
+						tick.wait_time = 3.0
 						tick.autostart = true
 						add_child(tick)
 						tick.timeout.connect(func() -> void:
 							var law := ""
 							for o in get_tree().get_nodes_in_group("npcs"):
-								if o is NPC and o.state == "chase":
-									law = "%s a %.0f m" % [o.display_name, o.global_position.distance_to(n.global_position)]
-							print("TESTE ladrão=%s roubado=%d perseguidor=%s dinheiro=%d" % [n.state, n.mind.stolen, law, Game.money]))
+								if o is NPC and o.state in ["chase", "escort"]:
+									law = "%s (%s) a %.1f m" % [o.display_name, o.state, o.global_position.distance_to(n.global_position)]
+							var cell: Variant = TownLife.places.get("sheriff")
+							var dj: float = n.global_position.distance_to((cell as TownLife.Place).door_out) if cell != null else -1.0
+							print("TESTE ladrão=%s gesto=%d roubado=%d lei=%s porta_cadeia=%.0f m dinheiro=%d" % [n.state, n.model.gesture, n.mind.stolen, law, dj, Game.money]))
 						break)
 		elif a == "--watch-riders":
 			# teste: fase de cada morador que vem a cavalo, a cada 3 s

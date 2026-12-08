@@ -26,6 +26,7 @@ var coffee := false
 var thief := false        # batedor de carteira
 var stolen := 0           # quanto tem do jogador no bolso
 var hunted := false       # a lei está atrás dele
+var arrested := false     # preso: não conversa, não cumprimenta, mãos nas costas
 
 var _habit_t := 0.0
 var _gest_t := 0.0
@@ -113,7 +114,7 @@ func tick(dt: float) -> void:
 	var d2 := p.global_position.distance_squared_to(npc.global_position)
 	if d2 > 1600.0:
 		return
-	if npc.state == "seek":
+	if npc.state == "seek" or arrested:
 		return
 	if npc.role in ["civilian", "vendor"] and not npc.hostile:
 		_react_player(dt, p, d2)
@@ -291,6 +292,7 @@ func caught_by_law(law: NPC) -> void:
 	var amt := stolen
 	stolen = 0
 	hunted = false
+	arrested = true
 	_steal_cd = 900.0
 	Game.add_money(amt)
 	Game.notify.emit("%s pegou o ladrão e devolveu seus $%d" % [law.display_name, amt])
@@ -307,10 +309,17 @@ func caught_by_law(law: NPC) -> void:
 			return
 		var d2 := Voices.speak(npc, npc.display_name, "thief_1", Dialogues.voice_of(npc), Voices._pitch_of(npc))
 		npc.get_tree().create_timer(d2 + 0.3).timeout.connect(func() -> void:
-			# o ladrão passa o resto do dia na delegacia
+			# o ladrão vai preso, mãos nas costas, com o ajudante logo atrás
 			var r: Variant = npc.life
 			if TownLife.inst and r != null and is_instance_valid(npc) and npc.state != "dead":
+				gesture(G.CUFFED, 120.0)
+				npc.model.set_emotion("sad", 1.0, 60.0)
 				TownLife.inst.jail(r)
+				if is_instance_valid(law) and law.state in ["idle", "wander"] and npc.state == "route":
+					law.route.clear()
+					law.chase_target = npc
+					law.state = "escort"
+					law._flee_t = 120.0
 			if is_instance_valid(law) and law.state != "dead" and Game.player and Game.player.global_position.distance_to(law.global_position) < 25.0:
 				Voices.speak(law, law.display_name, "caught_1", lv, Voices._pitch_of(law))))
 

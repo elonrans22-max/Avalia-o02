@@ -471,6 +471,34 @@ func _physics_process(delta: float) -> void:
 					move = tc.normalized()
 					speed = 5.2
 					model.look_target = ct.global_position + Vector3(0, 1.6, 0)
+		"escort":
+			# leva o preso até a porta da delegacia, logo atrás dele
+			_flee_t -= delta
+			var et := chase_target
+			var door := Vector3.INF
+			var jail: Variant = TownLife.places.get("sheriff")
+			if jail != null:
+				door = (jail as TownLife.Place).door_out
+			var done := et == null or not is_instance_valid(et) or et.state in ["dead", "act", "flee"] or et.hidden or _flee_t <= 0.0
+			if not done and et.global_position.distance_to(global_position) > 14.0:
+				done = true
+			if not done and door != Vector3.INF and global_position.distance_to(door) < 1.6:
+				done = true
+				if mind:
+					mind.say("jail", true)
+			if done:
+				state = "idle"
+				_wait = 5.0
+				chase_target = null
+			else:
+				var behind := et.global_position + et.model.global_basis.z * 1.0 + et.model.global_basis.x * 0.35
+				var te := behind - global_position
+				te.y = 0
+				var dd := te.length()
+				if dd > 0.3:
+					move = te.normalized()
+					speed = clampf(dd * 1.6, 0.0, 3.2)
+				model.look_target = et.global_position + Vector3(0, 1.4, 0)
 		"combat":
 			if p == null or p.get("dead"):
 				state = "idle"
@@ -516,7 +544,7 @@ func _physics_process(delta: float) -> void:
 		# acelera e freia aos poucos (sem trancos ao começar ou parar)
 		var tv := Vector2(move.x, move.z) * speed
 		var cv := Vector2(velocity.x, velocity.z)
-		var acc := 9.0 if state in ["flee", "combat", "seek", "chase"] else 3.0
+		var acc := 9.0 if state in ["flee", "combat", "seek", "chase"] else (5.0 if state == "escort" else 3.0)
 		if tv.length() < cv.length():
 			acc *= 1.5
 		cv = cv.move_toward(tv, acc * delta)

@@ -276,6 +276,8 @@ LINES = {
     "chase_1": ("Hold it right there!", "Parado aí!", "angry"),
     "chase_2": ("You there! Stop in the name of the law!", "Você aí! Pare em nome da lei!", "angry"),
     "caught_0": ("Gotcha. You're coming with me.", "Te peguei. Você vem comigo.", "angry"),
+    "jail_0": ("In you go. The judge will see you in the morning.", "Pra dentro. O juiz te vê de manhã.", "angry"),
+    "jail_1": ("Sit tight. You've got all night to think it over.", "Fica quieto aí. Tem a noite toda pra pensar.", "neutral"),
     "caught_1": ("Here's your money, mister. He won't bother you again.", "Seu dinheiro, moço. Ele não vai mais te incomodar.", "neutral"),
     "ride_0": ("Easy, girl. We're here.", "Calma, menina. Chegamos.", "happy"),
     "ride_1": ("Come on, let's go home.", "Vamos, vamos pra casa.", "neutral"),

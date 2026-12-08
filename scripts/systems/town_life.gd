@@ -193,8 +193,10 @@ func jail(r: Resident) -> void:
 func _want(r: Resident, hr: float) -> String:
 	if r.jailed_until > 0.0:
 		if Game.day * 24.0 + hr < r.jailed_until:
-			return "sheriff:customer"
+			return "sheriff:cell"
 		r.jailed_until = -1.0
+		if r.npc.mind:
+			r.npc.mind.arrested = false
 	var best := ""
 	var best_h := -1.0
 	var last := ""
@@ -256,7 +258,7 @@ func _process(delta: float) -> void:
 				continue
 			var wm := _want(r, hr)
 			if wm == "away":
-				if r.target != "away" and n.state not in ["flee", "combat", "talk", "duel", "seek"]:
+				if r.target != "away" and n.state not in ["flee", "combat", "talk", "duel", "seek", "chase", "escort"]:
 					r.target = "away"
 					var ex: Array[Vector3] = _exit_path(r)
 					ex.append(lane_point(ex[ex.size() - 1] if not ex.is_empty() else n.global_position))
@@ -274,7 +276,7 @@ func _process(delta: float) -> void:
 		# o ladrão com a lei atrás não volta para a rotina até ser pego
 		if n.mind and n.mind.hunted:
 			continue
-		if n.state in ["flee", "combat", "talk", "duel", "seek", "chase"] or (n.state == "scripted" and not r.hidden):
+		if n.state in ["flee", "combat", "talk", "duel", "seek", "chase", "escort"] or (n.state == "scripted" and not r.hidden):
 			if r.hidden:
 				_unhide(r)
 			continue
