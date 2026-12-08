@@ -587,7 +587,7 @@ func play_dismount() -> void:
 	if tree:
 		tree.set("parameters/dis_seek/seek_request", 0.0)
 		_w["dis"] = 1.0
-		tree.set("parameters/dis/blend_amount", 1.0)
+		_setp("dis/blend_amount", 1.0)
 
 
 # ------------------------------------------------------------ atualização
@@ -605,6 +605,8 @@ func _process(delta: float) -> void:
 		# câmera quase não precisa animar.
 		var rel := global_position - cam.global_position
 		var d2 := rel.length_squared()
+		# de longe não se vê o rosto nem a trança balançando
+		_far = d2 > 625.0
 		every = 1 if d2 < 900.0 else (2 if d2 < 3600.0 else (3 if d2 < 12100.0 else (5 if d2 < 40000.0 else 10)))
 		if d2 > 64.0 and rel.dot(-cam.global_transform.basis.z) < -4.0:
 			every = maxi(every * 2, 6)
@@ -622,10 +624,33 @@ func _process(delta: float) -> void:
 	_post(dt)
 
 
+## Caminhos dos parâmetros já prontos (montar a string todo quadro custa).
+static var _paths := {}
+## Último valor mandado a cada parâmetro: só manda de novo se mudou.
+var _pv := {}
+var _far := false
+
+
+static func _ppath(key: String) -> StringName:
+	var sn: Variant = _paths.get(key)
+	if sn == null:
+		sn = StringName("parameters/%s" % key)
+		_paths[key] = sn
+	return sn
+
+
+func _setp(key: String, v: float) -> void:
+	var old: Variant = _pv.get(key)
+	if old != null and absf(float(old) - v) < 0.0005:
+		return
+	_pv[key] = v
+	tree.set(_ppath(key), v)
+
+
 func _blend(key: String, target: float, rate: float, dt: float) -> float:
 	var v: float = move_toward(_w[key], target, rate * dt)
 	_w[key] = v
-	tree.set("parameters/%s/blend_amount" % key, v)
+	_setp(key + "/blend_amount", v)
 	return v
 
 
@@ -642,9 +667,9 @@ func _update_params(dt: float) -> void:
 	var aiming := state == "aim" or state == "draw"
 	var spd := move_speed
 	_blend("move", 0.0 if riding else smoothstep(0.08, 0.7, spd), 5.0, dt)
-	tree.set("parameters/loco/blend_position", clampf(spd, _GS_MIN, _GS_MAX))
+	_setp("loco/blend_position", clampf(spd, _GS_MIN, _GS_MAX))
 	var cad := HumanRig.cadence(maxf(spd, 0.3))
-	tree.set("parameters/ts/scale", cad)
+	_setp("ts/scale", cad)
 	# a fase acompanha o relógio da animação (só anda quando ela anda)
 	var mw: float = _w["move"]
 	if mw > 0.0 and not riding and float(_w["air"]) < 1.0 and float(_w["act"]) < 1.0 and float(_w["sitting"]) < 1.0:
@@ -660,17 +685,17 @@ func _update_params(dt: float) -> void:
 	_blend("sitting", 1.0 if sitting else 0.0, 6.0, dt)
 	_blend("act", 1.0 if acting else 0.0, 3.0, dt)
 	if acting:
-		tree.set("parameters/act_bs/blend_position", float(activity))
+		_setp("act_bs/blend_position", float(activity))
 	var want := activity if acting and float(_w["act"]) > 0.6 else -1
 	if want != _prop_act:
 		_set_props(want)
-	tree.set("parameters/ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
+	_setp("ride/blend_position", clampf(lean * 1.6 - 0.3, 0.0, 1.0))
 	_blend("cower", 1.0 if state == "cower" else 0.0, 4.0, dt)
 	var hold := maxi(holding, 1)
 	_blend("carry", 1.0 if holding > 0 and not aiming else 0.0, 6.0, dt)
-	tree.set("parameters/carry_bs/blend_position", float(hold))
+	_setp("carry_bs/blend_position", float(hold))
 	_blend("aim", 1.0 if aiming else 0.0, 9.0, dt)
-	tree.set("parameters/aim_bs/blend_position", float(hold))
+	_setp("aim_bs/blend_position", float(hold))
 	_blend("reload", 1.0 if reloading and not riding else 0.0, 6.0, dt)
 	_blend("dis", 1.0 if state == "dismount" else 0.0, 20.0, dt)
 	# gestos: só com as mãos livres (sem arma, sem cavalo, sem atividade)
@@ -681,11 +706,11 @@ func _update_params(dt: float) -> void:
 	if full:
 		# os de corpo inteiro somem quando a pessoa anda
 		_w["gest_f"] = minf(float(_w["gest_f"]), 1.0 - mw)
-		tree.set("parameters/gest_f/blend_amount", _w["gest_f"])
-		tree.set("parameters/gest_f_bs/blend_position", float(gesture))
+		_setp("gest_f/blend_amount", _w["gest_f"])
+		_setp("gest_f_bs/blend_position", float(gesture))
 	var gu := _blend("gest_u", 1.0 if (gesture >= 0 and not full and free and not acting) else 0.0, 5.0, dt)
 	if gesture >= 0 and not full:
-		tree.set("parameters/gest_u_bs/blend_position", float(gesture))
+		_setp("gest_u_bs/blend_position", float(gesture))
 	# objetos do gesto (cigarro, xícara, garrafa)
 	var gp := gesture if (gesture >= 0 and GestureRig.GEST_PROPS.has(gesture) and maxf(gu, float(_w["gest_f"])) > 0.5) else -1
 	if gp != _gest_props and _prop_act < 0:
@@ -759,7 +784,7 @@ func _post(dt: float) -> void:
 		if talking > 0.0:
 			_talk_motion(dt)
 		_face(dt)
-		if _braid:
+		if _braid and not _far:
 			_update_braid(dt)
 	if _skirt:
 		_update_skirt(dt)

@@ -61,6 +61,8 @@ var chase_target: NPC = null
 var ext_ctrl := false
 
 
+var _lod_skip := 0
+
 func setup(r: String, appearance: Dictionary) -> void:
 	role = r
 	model = HumanoidModel.new()
@@ -391,8 +393,18 @@ func _physics_process(delta: float) -> void:
 	_think -= delta
 	var p: Node3D = Game.player
 	# cálculo de desempenho: NPCs muito longe ficam parados
-	if p and global_position.distance_to(p.global_position) > 260.0 and state != "combat":
+	var pdist := global_position.distance_to(p.global_position) if p else 0.0
+	if pdist > 260.0 and state != "combat":
 		return
+	# longe (só passeando ou parado) pensa e anda a cada 3 passos de física,
+	# com passo 3 vezes maior; perto, ou fugindo/lutando, todo passo
+	var k := 1
+	if pdist > 70.0 and (state == "idle" or state == "wander"):
+		_lod_skip += 1
+		if _lod_skip % 3 != 0:
+			return
+		k = 3
+		delta *= k
 	var move := Vector3.ZERO
 	var speed := 0.0
 	var face_target := Vector3.INF
@@ -554,7 +566,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= g * delta
 	if not resting:
-		move_and_slide()
+		if k > 1:
+			velocity *= k
+			move_and_slide()
+			velocity /= k
+		else:
+			move_and_slide()
 	# destravar se preso
 	if speed > 0.5:
 		if global_position.distance_to(_last_pos) < speed * delta * 0.2:

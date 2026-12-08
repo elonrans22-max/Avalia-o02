@@ -18,8 +18,8 @@ const GAITS := {
 	"stroll": {"v": 0.85, "T": 1.24, "D": 0.66, "bob": 0.01, "run": false, "lift": 0.075, "arm": 0.17, "elbow": 0.24, "lean": 0.025, "yaw": 0.06, "list": 0.045, "sway": 0.022, "width": 0.11, "fist": 0.3, "hs": 0.2, "to": 0.42, "kick": 0.0},
 	"walk": {"v": 1.5, "T": 1.06, "D": 0.62, "bob": 0.018, "run": false, "lift": 0.09, "arm": 0.32, "elbow": 0.28, "lean": 0.05, "yaw": 0.09, "list": 0.05, "sway": 0.018, "width": 0.105, "fist": 0.35, "hs": 0.24, "to": 0.55, "kick": 0.0},
 	"brisk": {"v": 2.2, "T": 0.86, "D": 0.6, "bob": 0.022, "run": false, "lift": 0.1, "arm": 0.42, "elbow": 0.42, "lean": 0.08, "yaw": 0.1, "list": 0.05, "sway": 0.014, "width": 0.1, "fist": 0.45, "hs": 0.26, "to": 0.62, "kick": 0.0},
-	"jog": {"v": 3.6, "T": 0.76, "D": 0.4, "bob": 0.03, "run": true, "lift": 0.2, "arm": 0.45, "elbow": 1.25, "lean": 0.16, "yaw": 0.12, "list": 0.06, "sway": 0.012, "width": 0.08, "fist": 1.1, "hs": 0.12, "to": 0.75, "kick": 0.12},
-	"run": {"v": 5.6, "T": 0.68, "D": 0.33, "bob": 0.04, "run": true, "lift": 0.32, "arm": 0.62, "elbow": 1.45, "lean": 0.26, "yaw": 0.14, "list": 0.06, "sway": 0.01, "width": 0.07, "fist": 1.3, "hs": 0.08, "to": 0.85, "kick": 0.22},
+	"jog": {"v": 3.6, "T": 0.76, "D": 0.37, "bob": 0.03, "run": true, "lift": 0.2, "arm": 0.45, "elbow": 1.25, "lean": 0.16, "yaw": 0.12, "list": 0.06, "sway": 0.012, "width": 0.08, "fist": 1.1, "hs": 0.12, "to": 0.75, "kick": 0.12},
+	"run": {"v": 5.6, "T": 0.68, "D": 0.31, "bob": 0.04, "run": true, "lift": 0.32, "arm": 0.62, "elbow": 1.45, "lean": 0.26, "yaw": 0.14, "list": 0.06, "sway": 0.01, "width": 0.07, "fist": 1.3, "hs": 0.08, "to": 0.85, "kick": 0.22},
 	"sprint": {"v": 7.4, "T": 0.62, "D": 0.29, "bob": 0.045, "run": true, "lift": 0.42, "arm": 0.8, "elbow": 1.55, "lean": 0.34, "yaw": 0.15, "list": 0.06, "sway": 0.008, "width": 0.065, "fist": 1.4, "hs": 0.06, "to": 0.9, "kick": 0.3},
 }
 
@@ -159,27 +159,31 @@ static func _stance(gp: Dictionary, q: float, z_contact: float) -> Array:
 	return [ankle, phi]
 
 
-static func _loco_pose(gp: Dictionary, ph: float) -> Rig.Pose:
+## Pés, giro e inclinação do quadril numa fase do ciclo, mais a altura
+## desejada do quadril e a maior altura em que as pernas de apoio ainda
+## alcançam o chão.
+static func _loco_feet(gp: Dictionary, ph: float) -> Array:
 	var r := rig()
-	var p := r.pose()
 	var run: bool = gp["run"]
 	var v: float = gp["v"]
 	var T: float = gp["T"]
 	var D: float = gp["D"]
 	var L := v * T * D
 	var w := TAU * ph
-	# ---- quadril
 	var yaw: float = -float(gp["yaw"]) * cos(w)
 	var roll: float = -float(gp["list"]) * sin(w) * (0.6 if run else 1.0)
 	var sway: float = -float(gp["sway"]) * sin(w)
 	var ph0 := 0.0 if not run else D * 0.5
 	var bob: float = gp["bob"]
-	var y_des := (0.965 if not run else 0.95) - bob * cos(2.0 * TAU * (ph - ph0)) * (1.0 if not run else -1.0)
+	# andando, o quadril fica mais alto no meio do apoio e mais baixo no
+	# apoio duplo; correndo, mais baixo no meio do apoio (o joelho amortece)
+	var y_des := 0.965 - bob * cos(2.0 * TAU * (ph - ph0))
 	if run:
 		y_des = 0.95 - bob * cos(2.0 * TAU * (ph - ph0))
-	# ---- pés
 	var feet: Array = []
-	var z_contact := -L * 0.5 - (0.02 if not run else 0.08)
+	# o pé toca o chão pouco à frente do quadril; o resto do apoio fica
+	# para trás, onde o calcanhar sobe e a ponta empurra (como nas pessoas)
+	var z_contact := -L * (0.42 if not run else 0.34) - 0.02
 	for leg: Array in [["_l", -1.0, 0.0], ["_r", 1.0, 0.5]]:
 		var x: float = leg[1]
 		var lp := fposmod(ph - float(leg[2]), 1.0)
@@ -219,17 +223,84 @@ static func _loco_pose(gp: Dictionary, ph: float) -> Rig.Pose:
 				phi = phi0 * (1.0 - smoothstep(0.0, 0.5, s)) + phi1 * smoothstep(0.45, 0.95, s)
 			toe = lerpf(lerpf(clampf(-phi0, 0.0, 0.7), -0.08, smoothstep(0.0, 0.3, s)), 0.0, smoothstep(0.7, 1.0, s))
 		ankle.x = x * float(gp["width"])
-		feet.append([ankle, phi, stance, toe])
+		# folga no fim do apoio: a ponta do pé de trás pode sair do chão um
+		# pouco antes (impulso), em vez de puxar o quadril para baixo
+		var tol := 0.0
+		if stance:
+			var q := lp / D
+			tol = (0.07 if run else 0.024 * float(gp["v"])) * smoothstep(0.7, 1.0, q) + 0.012 * (1.0 - smoothstep(0.0, 0.15, q))
+		feet.append([ankle, phi, stance, toe, tol])
 	# altura máxima do quadril para que as pernas de apoio alcancem o chão
 	var leg_len := r.local[r.b("shin_l")].length() + r.local[r.b("foot_l")].length()
-	var y := y_des
+	var lim := 9.0
 	for i in 2:
 		if feet[i][2]:
 			var a: Vector3 = feet[i][0]
 			var off := Basis.from_euler(Vector3(0, yaw, roll)) * (r.rest[r.b("thigh_l" if i == 0 else "thigh_r")] - r.rest[0])
 			var dxz := Vector2(a.x - (sway + off.x), a.z - off.z).length()
-			var lim := a.y + sqrt(maxf(pow(leg_len * 0.995, 2.0) - dxz * dxz, 0.0)) - off.y
-			y = minf(y, lim)
+			lim = minf(lim, a.y + sqrt(maxf(pow(leg_len * 0.995, 2.0) - dxz * dxz, 0.0)) - off.y + float(feet[i][4]))
+	return [feet, yaw, roll, sway, y_des, lim]
+
+
+static var _hip_cache := {}
+const HIP_N := 96
+
+
+## Altura do quadril ao longo do ciclo, sem trancos: pega o menor entre o
+## desejado e o alcance das pernas, "abre" os vales (mínimo numa janela)
+## e alisa. Assim o quadril desce cedo e devagar antes do toque do pé, em vez
+## de cair de uma vez (o que parecia um pulo a cada passo).
+static func _hip_curve(gp: Dictionary) -> PackedFloat32Array:
+	var key := "%s_%s_%s" % [gp["v"], gp["T"], gp["D"]]
+	if _hip_cache.has(key):
+		return _hip_cache[key]
+	var raw := PackedFloat32Array()
+	var lim := PackedFloat32Array()
+	for i in HIP_N:
+		var f := _loco_feet(gp, float(i) / HIP_N)
+		lim.append(f[5])
+		raw.append(minf(f[4], f[5]))
+	var win := int(HIP_N * 0.07)
+	var er := PackedFloat32Array()
+	er.resize(HIP_N)
+	for i in HIP_N:
+		var m := 9.0
+		for k in range(-win, win + 1):
+			m = minf(m, raw[posmod(i + k, HIP_N)])
+		er[i] = m
+	var sig := HIP_N * 0.045
+	var out := PackedFloat32Array()
+	out.resize(HIP_N)
+	for i in HIP_N:
+		var acc := 0.0
+		var ws := 0.0
+		for k in range(-win * 2, win * 2 + 1):
+			var wk := exp(-0.5 * pow(k / sig, 2.0))
+			acc += er[posmod(i + k, HIP_N)] * wk
+			ws += wk
+		out[i] = minf(acc / ws, lim[i] + 0.012)
+	_hip_cache[key] = out
+	return out
+
+
+static func _hip_y(gp: Dictionary, ph: float) -> float:
+	var c := _hip_curve(gp)
+	var x := fposmod(ph, 1.0) * HIP_N
+	var i := int(x)
+	return lerpf(c[i % HIP_N], c[(i + 1) % HIP_N], x - i)
+
+
+static func _loco_pose(gp: Dictionary, ph: float) -> Rig.Pose:
+	var r := rig()
+	var p := r.pose()
+	var run: bool = gp["run"]
+	var w := TAU * ph
+	var lf := _loco_feet(gp, ph)
+	var feet: Array = lf[0]
+	var yaw: float = lf[1]
+	var roll: float = lf[2]
+	var sway: float = lf[3]
+	var y := _hip_y(gp, ph)
 	p.root = Vector3(sway, y, 0.0)
 	var lean: float = gp["lean"]
 	p.rot[0] = Rig.E(0, yaw, roll)
@@ -248,25 +319,30 @@ static func _loco_pose(gp: Dictionary, ph: float) -> Rig.Pose:
 	var chest_yaw := float(gp["yaw"]) * 0.9 * cos(w)
 	var tw := chest_yaw - yaw
 	p.rot[r.b("spine")] = Rig.E(-lean * 0.45, tw * 0.45, -roll * 0.6)
-	p.rot[r.b("chest")] = Rig.E(-lean * 0.35 + sin(2.0 * w) * 0.012, tw * 0.55, -roll * 0.3)
+	# o peito "assenta" logo depois de cada toque do pé (amortece o passo)
+	p.rot[r.b("chest")] = Rig.E(-lean * 0.35 + sin(2.0 * w) * 0.008 + cos(2.0 * w - 0.9) * 0.01, tw * 0.55, -roll * 0.3)
 	r.refresh(p, g)
 	_stabilize_head(r, p, g, Basis(Vector3.RIGHT, lean * 0.45 + (0.06 if run else 0.0)))
 	# ---- braços (balanço oposto às pernas, com um pequeno atraso)
 	var arm: float = gp["arm"]
 	var elbow: float = gp["elbow"]
 	var lag := 0.04
-	var sw_l := -cos(TAU * (ph - lag))
-	var sw_r := cos(TAU * (ph - lag))
-	for side: Array in [["_l", -1.0, sw_l], ["_r", 1.0, sw_r]]:
+	for side: Array in [["_l", -1.0, 0.5], ["_r", 1.0, 0.0]]:
 		var s: String = side[0]
 		var x: float = side[1]
-		var sw: float = side[2]
-		var fwd := maxf(sw, 0.0)
-		var cross := (0.18 * fwd) if run else 0.0
-		p.rot[r.b("clav" + s)] = Rig.E(0, sw * 0.05 * x, 0)
+		var o: float = side[2]
+		# o braço é um pêndulo: o ombro puxa, o antebraço e a mão vêm
+		# atrasados (o cotovelo dobra na ida e abre na volta; o punho "arrasta")
+		var sw := cos(TAU * (ph - lag + o))
+		var sw2 := cos(TAU * (ph - lag - 0.07 + o))
+		var sw3 := cos(TAU * (ph - lag - 0.13 + o))
+		var fwd := maxf(sw2, 0.0)
+		var cross := (0.18 * maxf(sw, 0.0)) if run else 0.0
+		# o ombro vai junto, para a frente e um tiquinho para cima
+		p.rot[r.b("clav" + s)] = Rig.E(0, sw * 0.05 * x, -x * maxf(sw, 0.0) * 0.025)
 		p.rot[r.b("upperarm" + s)] = Rig.E(arm * sw + 0.05 + (0.15 if run else 0.0), cross * -x * 0.3, x * (0.09 + (0.06 if run else 0.0)) - x * cross)
-		p.rot[r.b("forearm" + s)] = Rig.E(elbow + fwd * (0.35 if not run else 0.25), 0, 0)
-		p.rot[r.b("hand" + s)] = Rig.E(0.05, -x * 0.15, 0)
+		p.rot[r.b("forearm" + s)] = Rig.E(elbow + fwd * (0.35 if not run else 0.25) + (0.0 if run else 0.05 * sw2), 0, 0)
+		p.rot[r.b("hand" + s)] = Rig.E(0.05 - 0.12 * sw3 * (0.4 if run else 1.0), -x * 0.15, x * 0.04 * sw3)
 	_set_fingers(r, p, gp["fist"], 0.4 if not run else 0.9)
 	return p
 

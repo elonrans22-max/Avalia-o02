@@ -352,7 +352,7 @@ func _build_menus() -> void:
 	t3.name = "Blink"
 	title_panel.add_child(t3)
 	var ctl := _label(
-		"WASD mover · Shift correr/esporear · Espaço pular · Mouse olhar · Botão direito mirar · Esquerdo atirar\n" +
+		"WASD andar · Shift correr (segure: disparada)/esporear · Ctrl devagar · Espaço pular · Mouse olhar · Botão direito mirar · Esquerdo atirar\n" +
 		"Q Foco (câmera lenta: marque alvos e solte) · R recarregar · 1/2 trocar arma · E interagir/montar · H assobiar cavalo\n" +
 		"T tônico · V trocar ombro · M mapa · L legendas · Esc pausa · F5 salvar · F9 carregar", 18, Color(0.9, 0.85, 0.72), font_body)
 	ctl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)

@@ -185,6 +185,30 @@ func _debug_args() -> void:
 				(get_node("Dialogues") as Dialogues)._start(civ[0], civ[1])
 		elif a.begins_with("--train="):
 			train.start_at(float(a.substr(8)))
+		elif a == "--perf":
+			# a cada 3 s: tempo de CPU por quadro (lógica e física), nós e
+			# corpos físicos ativos
+			var pt := Timer.new()
+			pt.wait_time = 3.0
+			pt.autostart = true
+			add_child(pt)
+			pt.timeout.connect(func() -> void:
+				print("PERF fps=%d processo=%.2fms fisica=%.2fms nos=%d objetos=%d corpos_ativos=%d" % [
+					Engine.get_frames_per_second(),
+					Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+					Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+					Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+					Performance.get_monitor(Performance.OBJECT_COUNT),
+					Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)]))
+		elif a == "--watch-train":
+			# a cada 2 s: fase, velocidade, regulador e o que está tocando
+			var tt := Timer.new()
+			tt.wait_time = 2.0
+			tt.autostart = true
+			add_child(tt)
+			tt.timeout.connect(func() -> void:
+				if train.running:
+					print("TESTE trem fase=%d x=%.0f vel=%.1f regulador=%.2f baforadas=%d laço=%s %.0fdB trilho=%s %.0fdB" % [train.phase, train.x, train.speed, train._throttle, train._chuff_n, train._loop_name, train.loop_snd.volume_db, train.rail_snd.playing, train.rail_snd.volume_db]))
 		elif a.begins_with("--camxf="):
 			# câmera fixa para fotos: --camxf=x,y,z,alvo_x,alvo_y,alvo_z
 			var cv := a.substr(8).split(",")

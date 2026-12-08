@@ -22,6 +22,11 @@ var wait := 20.0
 var smoke: GPUParticles3D
 var cars: Array[Node3D] = []
 var loop_snd: AudioStreamPlayer3D
+var chuff_snd: AudioStreamPlayer3D    # baforadas uma a uma (arrancada)
+var rail_snd: AudioStreamPlayer3D     # rodas nas juntas dos trilhos
+var _chuff_ph := 0.0
+var _chuff_n := 0
+var _throttle := 0.6
 var headlight: SpotLight3D
 var _whistled := false
 var wheels: Array[Node3D] = []
@@ -143,7 +148,21 @@ func build(t: Terrain) -> void:
 	loop_snd = AudioStreamPlayer3D.new()
 	loop_snd.unit_size = 25.0
 	loop_snd.max_distance = 500.0
+	loop_snd.attenuation_filter_cutoff_hz = 6000.0
 	loco.add_child(loop_snd)
+	chuff_snd = AudioStreamPlayer3D.new()
+	chuff_snd.unit_size = 22.0
+	chuff_snd.max_distance = 600.0
+	chuff_snd.max_polyphony = 5
+	chuff_snd.attenuation_filter_cutoff_hz = 6000.0
+	loco.add_child(chuff_snd)
+	chuff_snd.position = Vector3(2.7, 4.3, 0)
+	rail_snd = AudioStreamPlayer3D.new()
+	rail_snd.unit_size = 16.0
+	rail_snd.max_distance = 400.0
+	rail_snd.attenuation_filter_cutoff_hz = 5000.0
+	cars[2].add_child(rail_snd)
+	rail_snd.position = Vector3(0, 0.5, 0)
 	# área perigosa
 	var area := Area3D.new()
 	area.collision_mask = 2 | 16
@@ -194,10 +213,7 @@ func _process(delta: float) -> void:
 		offs += lens[i]
 	for w in wheels:
 		w.rotation.y += speed * delta / 0.75
-	# o ritmo do "tchuc-tchuc" acompanha a velocidade
-	if _loop_name == "train_loop":
-		loop_snd.pitch_scale = clampf(0.45 + 0.55 * speed / CRUISE, 0.4, 1.1)
-		loop_snd.volume_db = linear_to_db(clampf(0.35 + 0.65 * speed / CRUISE, 0.2, 1.0))
+	_train_audio(delta)
 	var p: Node3D = Game.player
 	if p and not _whistled and phase != 0 and absf(p.global_position.x - x) < 220.0 and absf(p.global_position.z - Terrain.RAIL_Z) < 200.0:
 		_whistled = true
@@ -207,8 +223,53 @@ func _process(delta: float) -> void:
 		visible = false
 		smoke.emitting = false
 		loop_snd.stop()
+		rail_snd.stop()
 		_loop_name = ""
 		wait = randf_range(90.0, 160.0)
+
+
+## Som da locomotiva conforme a velocidade e o regulador:
+## - arrancando, cada baforada toca sozinha, no ritmo das rodas (quatro por
+##   volta da roda motriz): "tchff ... tchff ... tchff";
+## - rápido, as baforadas se juntam no laço de cruzeiro;
+## - freando, o maquinista fecha o vapor: some a baforada, fica o rolar;
+## - os vagões batem nas juntas dos trilhos ("ta-tac") mais rápido quanto
+##   maior a velocidade.
+func _train_audio(delta: float) -> void:
+	var want := 0.0
+	if phase == 2:
+		want = lerpf(1.0, 0.55, clampf(speed / CRUISE, 0.0, 1.0))
+	elif phase == 0 and speed >= CRUISE - 0.5:
+		want = 0.55
+	_throttle = move_toward(_throttle, want, delta * 0.8)
+	if _loop_name == "train_loop":
+		var run := clampf((speed - 6.5) / 4.5, 0.0, 1.0) * _throttle / 0.55
+		loop_snd.pitch_scale = clampf(speed / 12.0, 0.6, 1.3)
+		loop_snd.volume_db = linear_to_db(maxf(clampf(run, 0.0, 1.0) * 0.9, 0.001))
+	# baforadas avulsas abaixo de ~10 m/s
+	var single := 1.0 - clampf((speed - 6.5) / 4.0, 0.0, 1.0)
+	_chuff_ph += speed * delta / (TAU * 0.75) * 4.0
+	if _chuff_ph >= 1.0:
+		_chuff_ph = fmod(_chuff_ph, 1.0)
+		_chuff_n += 1
+		if single > 0.02 and _throttle > 0.05 and Sfx._var.has("train_chuff"):
+			var list: Array = Sfx._var["train_chuff"]
+			chuff_snd.stream = list[_chuff_n % list.size()]
+			var accent := 1.0 if _chuff_n % 4 == 0 else (0.82 if _chuff_n % 2 == 0 else 0.7)
+			# arrancando, as baforadas são longas e graves; depois afinam
+			chuff_snd.pitch_scale = lerpf(0.88, 1.12, clampf(speed / 9.0, 0.0, 1.0)) * randf_range(0.97, 1.03)
+			chuff_snd.volume_db = linear_to_db(accent * single * clampf(_throttle * 1.2, 0.0, 1.0)) + 4.0
+			chuff_snd.play()
+	# trilhos
+	var roll := clampf(speed / 6.0, 0.0, 1.0)
+	if roll > 0.01:
+		if not rail_snd.playing and Sfx.streams.has("rail_loop"):
+			rail_snd.stream = Sfx.streams["rail_loop"]
+			rail_snd.play()
+		rail_snd.pitch_scale = clampf(speed / 15.0, 0.35, 1.2)
+		rail_snd.volume_db = linear_to_db(roll * 0.8)
+	elif rail_snd.playing:
+		rail_snd.stop()
 
 
 ## Põe o trem em movimento já numa posição (testes e cenas).
@@ -234,7 +295,7 @@ func _whistle(blasts := 1) -> void:
 	for i in blasts:
 		get_tree().create_timer(i * 1.6).timeout.connect(func() -> void:
 			if running:
-				Sfx.play_3d("train_whistle", cars[0].global_position + Vector3(2.7, 4.2, 0), 6.0, 0.02, 900.0))
+				Sfx.play_3d("train_whistle", cars[0].global_position + Vector3(2.7, 4.2, 0), 9.0, 0.02, 900.0))
 
 
 func _once(k: String) -> bool:
@@ -272,9 +333,9 @@ func _schedule(delta: float) -> void:
 				_bell_cd = 1.15
 				Sfx.play_3d("train_bell", bell_pos, -1.0, 0.02, 300.0)
 		if dist < 55.0 and speed > 1.0 and _once("brake"):
-			Sfx.play_3d("brake_squeal", cars[2].global_position + Vector3(0, 0.6, 0), 2.0, 0.05, 300.0)
+			Sfx.play_3d("brake_squeal", cars[2].global_position + Vector3(0, 0.6, 0), 5.0, 0.05, 300.0)
 		if dist < 18.0 and speed > 0.5 and _once("brake2"):
-			Sfx.play_3d("brake_squeal", cars[3].global_position + Vector3(0, 0.6, 0), -1.0, 0.05, 300.0)
+			Sfx.play_3d("brake_squeal", cars[3].global_position + Vector3(0, 0.6, 0), 2.0, 0.05, 300.0)
 		_smoke(0.35)
 		if dist <= 0.3:
 			x = STOP_X

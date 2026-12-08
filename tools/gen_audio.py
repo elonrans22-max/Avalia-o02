@@ -922,6 +922,9 @@ def main():
     # tiros, passos, esporas e vento refeitos (substituem as versões acima)
     import gen_audio_real
     gen_audio_real.main()
+    # sons do trem refeitos (baforadas, trilhos, apito de três tubos...)
+    import gen_train_audio
+    gen_train_audio.main()
 
 
 if __name__ == "__main__":

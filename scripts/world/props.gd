@@ -174,7 +174,13 @@ func _scatter() -> void:
 						continue
 					var s := rng.randf_range(0.8, 1.25)
 					var y := terrain.get_height(x, z) - 0.2
-					cx.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))).scaled(Vector3.ONE * s), Vector3(x, y, z)))
+					var cb := Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05)))
+					# só uns 30% ficam, e menores (1,5 a 4,5 m); o sorteio segue
+					# igual para não mudar o resto do cenário
+					if _thin(x, z, 0.3):
+						continue
+					s *= 0.58
+					cx.append(Transform3D(cb.scaled(Vector3.ONE * s), Vector3(x, y, z)))
 					if not _keep_out(x, z):
 						MF.add_collision_cyl(cactus_body, 0.3 * s, 5.0 * s, Vector3(x, y + 2.5 * s, z))
 				_mm(cactus_meshes[v], cx, null, 650.0, true)
@@ -186,8 +192,17 @@ func _scatter() -> void:
 				if not _ok_spot(x, z, 0.3):
 					continue
 				var s := rng.randf_range(0.4, 0.8)
+				if _thin(x, z, 0.5):
+					continue
+				s *= 0.75
 				px.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s * 0.7, s * 1.3, s * 0.7)), Vector3(x, terrain.get_height(x, z) - 0.05, z)))
 			_mm(MF.bush_mesh(9, MF.foliage_mat(Color(0.3, 0.42, 0.22), Color(0.42, 0.5, 0.28), 0.0)), px, null, 220.0, true)
+
+
+## Descarta um ponto de forma fixa (pela posição), sem gastar o sorteio.
+static func _thin(x: float, z: float, keep: float) -> bool:
+	var hsh := hash(Vector2i(int(x * 10.0), int(z * 10.0)))
+	return float(hsh % 1000) / 1000.0 >= keep
 
 
 func _mm(mesh: Mesh, xforms_in: Array[Transform3D], material: Material, vis_end: float, shadows: bool) -> MultiMeshInstance3D:
@@ -260,10 +275,11 @@ func _tumbleweed_mesh() -> ArrayMesh:
 	var parts: Array = []
 	var r := RandomNumberGenerator.new()
 	r.seed = 4242
-	for i in 46:
-		var c := MF.cyl_mesh(0.012, 0.012, r.randf_range(0.4, 0.8), 4)
+	# bola pequena (uns 45 cm) de galhos finos emaranhados
+	for i in 40:
+		var c := MF.cyl_mesh(0.006, 0.006, r.randf_range(0.16, 0.32), 3)
 		var dir := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)).normalized()
-		var pos := dir * r.randf_range(0.1, 0.35)
+		var pos := dir * r.randf_range(0.05, 0.16)
 		parts.append([c, MF.xf(pos, Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU)), mat])
 	return MF.merge(parts)
 
@@ -271,28 +287,32 @@ func _tumbleweed_mesh() -> ArrayMesh:
 func _tumbleweeds() -> void:
 	var mesh := _tumbleweed_mesh()
 	for i in 12:
+		# sorteia as 12 posições como antes, mas só 4 bolas existem
+		var px := rng.randf_range(-100, 100)
+		var pz := rng.randf_range(-100, 100)
+		if i >= 4:
+			continue
 		var rb := RigidBody3D.new()
-		rb.mass = 0.4
+		rb.mass = 0.3
 		rb.collision_layer = 8
 		rb.collision_mask = 1
-		rb.linear_damp = 0.2
-		rb.angular_damp = 0.1
+		rb.linear_damp = 0.9
+		rb.angular_damp = 0.4
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
-		sh.radius = 0.4
+		sh.radius = 0.21
 		cs.shape = sh
 		rb.add_child(cs)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		rb.add_child(mi)
 		var pm := PhysicsMaterial.new()
-		pm.bounce = 0.4
-		pm.friction = 0.6
+		pm.bounce = 0.15
+		pm.friction = 0.8
 		rb.physics_material_override = pm
 		add_child(rb)
 		tumbleweeds.append(rb)
-		rb.global_position = Vector3(rng.randf_range(-100, 100), 0, rng.randf_range(-100, 100))
-		rb.global_position.y = terrain.get_height(rb.global_position.x, rb.global_position.z) + 1.0
+		rb.global_position = Vector3(px, terrain.get_height(px, pz) + 0.4, pz)
 
 
 func _dust() -> void:
@@ -425,12 +445,19 @@ func _physics_process(delta: float) -> void:
 			var np := cp + off
 			np.x = clampf(np.x, -760, 760)
 			np.z = clampf(np.z, -760, 760)
-			np.y = terrain.get_height(np.x, np.z) + 1.0
+			np.y = terrain.get_height(np.x, np.z) + 0.4
 			rb.global_position = np
 			rb.linear_velocity = Vector3.ZERO
-		rb.apply_central_force(wind_dir * 2.2 * gust + Vector3(0, 0.3, 0) * sin(_wind_time * 3.0 + rb.get_instance_id()))
-		for dd in devils:
-			dd.push(rb)
+		# rola pelo chão com o vento, com pulinhos baixos; não sai voando:
+		# longe do chão o vento quase não empurra e a subida é limitada
+		var gh := terrain.get_height(rb.global_position.x, rb.global_position.z)
+		var air := clampf((rb.global_position.y - gh - 0.25) / 0.8, 0.0, 1.0)
+		rb.apply_central_force(wind_dir * 0.9 * gust * (1.0 - air * 0.8) + Vector3.UP * 0.25 * (1.0 - air) * maxf(0.0, sin(_wind_time * 2.3 + rb.get_instance_id())))
+		if rb.linear_velocity.y > 1.2:
+			rb.linear_velocity.y = 1.2
+		if air < 0.5:
+			for dd in devils:
+				dd.push(rb)
 	# girar moinhos e piscar fogueiras
 	if _group_t <= 0.0:
 		_group_t = 5.0

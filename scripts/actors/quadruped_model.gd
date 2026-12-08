@@ -159,9 +159,24 @@ func _build() -> void:
 		lower_legs.append(low)
 
 
+var _acc := 0.0
+var _frame := 0
+
+
 func _process(delta: float) -> void:
 	if dead or body == null:
 		return
+	# longe da câmera, anima menos vezes (com o tempo acumulado)
+	_acc += delta
+	_frame += 1
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var d2 := cam.global_position.distance_squared_to(global_position)
+		var every := 1 if d2 < 1600.0 else (2 if d2 < 6400.0 else (4 if d2 < 25600.0 else 10))
+		if (_frame + get_instance_id()) % every != 0:
+			return
+	delta = minf(_acc, 0.3)
+	_acc = 0.0
 	_t += delta
 	var spd := speed
 	var gallop := spd > 9.0

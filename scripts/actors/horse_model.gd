@@ -333,10 +333,22 @@ func _process(delta: float) -> void:
 	_post(dt)
 
 
+## Só manda um parâmetro à árvore de animação se ele mudou.
+var _pv := {}
+
+
+func _setp(key: String, v: float) -> void:
+	var old: Variant = _pv.get(key)
+	if old != null and absf(float(old) - v) < 0.0005:
+		return
+	_pv[key] = v
+	tree.set(HumanoidModel._ppath(key), v)
+
+
 func _blend(key: String, target: float, rate: float, dt: float) -> float:
 	var v: float = move_toward(_w[key], target, rate * dt)
 	_w[key] = v
-	tree.set("parameters/%s/blend_amount" % key, v)
+	_setp(key + "/blend_amount", v)
 	return v
 
 
@@ -347,8 +359,8 @@ func _update_params(dt: float) -> void:
 		return
 	var spd := speed
 	_blend("move", smoothstep(0.15, 1.2, spd), 3.5, dt)
-	tree.set("parameters/loco/blend_position", clampf(spd, 2.2, 16.5))
-	tree.set("parameters/ts/scale", HorseRig.cadence(maxf(spd, 0.6)))
+	_setp("loco/blend_position", clampf(spd, 2.2, 16.5))
+	_setp("ts/scale", HorseRig.cadence(maxf(spd, 0.6)))
 	_blend("air", 1.0 if airborne else 0.0, 5.0, dt)
 	# pastar de vez em quando quando está solto e parado
 	_graze_timer -= dt

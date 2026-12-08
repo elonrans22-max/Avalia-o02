@@ -15,6 +15,8 @@ var _howl_cd := 0.0
 var home := Vector3.ZERO
 
 
+var _skip := 0
+
 func setup(sp: String) -> void:
 	species = sp
 	match sp:
@@ -120,8 +122,18 @@ func _physics_process(delta: float) -> void:
 	if not Game.started:
 		return
 	var p: Node3D = Game.player
-	if p and global_position.distance_to(p.global_position) > 300.0:
+	var far_d := global_position.distance_to(p.global_position) if p else 0.0
+	if far_d > 300.0:
 		return
+	# longe do jogador (e sem caçar ninguém) o bicho pensa e anda a cada
+	# 3 passos de física, com passo 3 vezes maior
+	_skip += 1
+	var k := 1
+	if far_d > 90.0 and state != "attack":
+		if _skip % 3 != 0:
+			return
+		k = 3
+	delta *= k
 	_t -= delta
 	_bite_cd -= delta
 	_howl_cd -= delta
@@ -177,7 +189,12 @@ func _physics_process(delta: float) -> void:
 		velocity.z = dir.z * speed
 	else:
 		velocity.y -= g * delta
-	move_and_slide()
+	if k > 1:
+		velocity *= k
+		move_and_slide()
+		velocity /= k
+	else:
+		move_and_slide()
 	if is_on_wall() and speed > 0.0 and state != "attack":
 		_pick()
 	var hv := Vector2(velocity.x, velocity.z)

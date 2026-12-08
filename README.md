@@ -16,7 +16,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 | Ação | Tecla |
 |---|---|
-| Mover / correr | WASD / Shift |
+| Andar (padrão) / correr (segure Shift; depois de um instante ele dispara) | WASD / Shift |
 | Andar devagar | Ctrl |
 | Pular (também com o cavalo a galope) | Espaço |
 | Mirar / atirar | Botão direito / botão esquerdo |
@@ -46,6 +46,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - A cidade de **Pedra Seca**: fachadas falsas, varandas de tábuas, saloon com interior (balcão, garrafas, piano, mesas de pôquer e lustres), xerife, armazém, armeiro, médico, funerária, hotel, igreja com campanário, estábulo, caixa d'água, forca, cavalos amarrados, carroças e lampiões.
 - **Cataventos** de fazenda nas duas entradas da cidade, no rancho e atrás das casas: torre treliçada com escada e plataforma, roda de pás de chapa galvanizada com ferrugem, leme que vira a roda contra o vento, manivela e vara da bomba subindo e descendo, caixa d'água de aduelas e cocho. A roda tem inércia: acelera nas rajadas, desacelera na calmaria e, quando o vento passa do limite, o leme dobra e tira a roda do vento. O rangido acompanha a velocidade.
 - Ferrovia com dormentes, ponte de cavaletes sobre o rio, estação, postes de telégrafo e um **trem a vapor** que passa de tempos em tempos e **para na estação de Pedra Seca**: apita de longe, o agente toca a sineta da plataforma, o sino da locomotiva badala enquanto ela freia (frenagem calculada para os vagões de passageiros pararem na plataforma), os freios guincham nos últimos metros e o vapor escapa ao parar. Parado, o motor fica em marcha lenta; o condutor anuncia a parada e depois chama "todos a bordo", o trem apita e sai acelerando, soltando baforadas grossas. O ritmo do "tchuc-tchuc" e as rodas acompanham a velocidade.
+  - **Sons do trem refeitos** (`tools/gen_train_audio.py`, tudo sintetizado): na arrancada cada **baforada da chaminé** toca sozinha, no ritmo das rodas (quatro por volta da roda motriz): "tchff... tchff... tchff", grossa e grave no começo e mais curta conforme acelera; rápido, as baforadas se juntam no som de cruzeiro (com uma mais forte a cada volta, as bielas batendo e o ronco da fornalha). Ao frear o maquinista fecha o vapor: as baforadas param e fica só o rolar. Os vagões fazem o **"ta-tac" nas juntas dos trilhos**, mais rápido quanto maior a velocidade. O **apito tem três tubos** soando juntos, com sopro de vapor, a nota que sobe quando a válvula abre e cai quando fecha, e eco nos morros. O freio solta o ar antes de as sapatas guincharem; as torneiras dos cilindros soltam vapor áspero; parado, ouve-se a **bomba de ar** (tum... tchff), o fogo e a válvula de segurança chiando.
 - **Poço Fundo**, vilarejo de adobe na estrada oeste, a uns 470 m da cidade, que continua igual. Tem:
   - capela de Santa Luzia, com espadanha, sino de bronze, contrafortes e porta em arco;
   - poço com sarilho, telhadinho e cocho no meio da praça;
@@ -85,7 +86,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - A carroça para quando há alguém na frente. Os cavaleiros andam atrás dela, e o som acompanha a velocidade: rodas no cascalho, rangido da madeira, correntes e cascos.
   - Se o cocheiro é baleado, ele cai do banco e a parelha dispara até cansar.
 - Outros lugares: Rancho Monteiro (curral, celeiro, poço), acampamento da gangue (barracas, fogueira, torre de vigia), Mina Esperança, cemitério e o velho mirante.
-- Cactos saguaro, capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, bolas de feno rolando, poeira no ar e urubus voando em círculos.
+- Cactos saguaro (espalhados e de 1,5 a 4,5 m de altura: menos cactos e menores que antes), capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, algumas bolas de feno pequenas (uns 45 cm) rolando pelo chão com o vento, sem sair voando, poeira no ar e urubus voando em círculos.
 - **Vento e poeira**: o vento tem rajadas. Nelas o capim deita mais, a poeira no ar engrossa, lençóis de poeira rasteira varrem o chão e o som do vento sobe, com uivos e lufadas vindas de lados diferentes. De tempos em tempos um **redemoinho de poeira** aparece a barlavento, anda serpenteando com o vento (coluna em espiral, mais larga no alto, com saia de poeira girando no chão e chiado próprio) e arrasta as bolas de feno que encontra.
 
 **Visual**
@@ -108,6 +109,8 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - o corpo se inclina para dentro das curvas, para a frente ao acelerar e para trás ao frear;
   - quando não há nada para olhar, a cabeça dá olhadas rápidas em volta e segura o olhar;
   - depois de correr, o peito e os ombros arfam e o fôlego volta aos poucos.
+- **Caminhada refeita, sem "pulinhos"**: antes o quadril subia e descia 14 cm andando e 25 a 37 cm correndo, caindo de uma vez a cada passo (parecia que o personagem saltitava). Agora a altura do quadril é uma curva lisa calculada para cada andadura: 5 cm andando, 8 cm no passo rápido, 2 cm no trote e 9 cm correndo. O pé toca o chão pouco à frente do corpo e o resto do apoio fica para trás, onde o calcanhar sobe e a ponta empurra; a ponta do pé de trás pode sair do chão um pouco antes, como no impulso de verdade. Os braços são um pêndulo: o ombro vai junto, o cotovelo dobra na ida e abre na volta, e o punho vem atrasado. O peito assenta logo depois de cada toque do pé.
+- **O pistoleiro anda por padrão** (passo firme, 1,85 m/s), como num faroeste: segurando Shift ele corre e, depois de um instante correndo e com fôlego, abre em disparada; Ctrl anda devagar. Antes o padrão era um trote de corrida.
 - Duas animações novas:
   - **descer do cavalo**: estribo esquerdo, perna por cima da garupa e pés no chão. É usada no jogo quando o cavalo está parado e na abertura;
   - **cocheiro sentado** com as guias nas mãos.
@@ -181,7 +184,11 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - moradores parados não rodam a física de colisão;
   - lampiões e luzes de interior somem suavemente com a distância, e as sombras deles acabam antes;
   - a busca por objetos interativos, a checagem de portas, a verificação de quem está na frente de cavaleiros e carroças e a do eco de sala rodam poucas vezes por segundo, não mais a cada quadro;
-  - listas de cataventos e chamas ficam guardadas em vez de serem procuradas a cada quadro.
+  - listas de cataventos e chamas ficam guardadas em vez de serem procuradas a cada quadro;
+  - cerca de 70% menos cactos no mapa (menos desenho, menos sombra e menos colisão) e só 4 bolas de feno com física, em vez de 12;
+  - a árvore de animação de pessoas e cavalos só recebe um parâmetro quando ele muda, com os caminhos já prontos (antes eram dezenas de textos montados e enviados por personagem a cada quadro);
+  - bichos e moradores a mais de 70 a 90 m do jogador, só passeando ou parados, pensam e andam a cada 3 passos de física (com passo 3 vezes maior); fugindo, caçando ou lutando seguem a cada passo. Os bichos de longe também animam menos vezes, e a trança só balança perto da câmera;
+  - medido sem tela no Godot 4.7.2 (`--perf`): a lógica caiu de cerca de 6,7 para 5,6 ms por quadro e os corpos físicos ativos de 70 para 53.
 
 **Sons mais reais e volume equilibrado**
 - **Tiros refeitos**: estalo da onda de choque, estampido seco, corpo grave, as fachadas da rua devolvendo o som em milissegundos e o estrondo rolando pelo vale, com ecos abafados vindos dos morros. O rifle é mais grave e ecoa mais longe que o revólver. São três gravações de cada, sorteadas a cada disparo.
@@ -321,6 +328,8 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--watch-riders`: a cada 3 s mostra a fase de cada morador que vem a cavalo (longe, chegando, descendo, amarrado, indo ao cavalo, montando, partindo). Exemplo: `--time=6.99 --at=20,0,0 --watch-riders` mostra Amos Pickett chegando às 7h.
 - `--bang=S[,D]`: S segundos depois do início, um tiro de bandido a D metros do jogador (12 por padrão), para ver os moradores fugirem ou correrem até o xerife. Com `--report`, o relatório conta quantos estão em `flee` e em `seek`.
 - `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
+- `--watch-train`: a cada 2 s mostra a fase do trem, a velocidade, o regulador (vapor aberto), quantas baforadas já tocaram e o volume do som de cruzeiro e dos trilhos.
+- `--perf`: a cada 3 s mostra o tempo de CPU por quadro (lógica e física), o número de nós e de corpos físicos ativos.
 - `--in=lugar,dx,dz[,yaw[,pitch]]`: põe o jogador dentro de um prédio, em coordenadas locais (dz negativo é para dentro). Os lugares são `saloon`, `hotel`, `bank`, `barber`, `sheriff`, `general`, `guns`, `smithy`, `post`, `doctor`, `undertaker`, `boarding`, `tailor`, `newspaper`, `grocery` e `church`. Exemplo: `--in=saloon,2,-4,25,-8`.
 - `--weather=clear|cloudy|rain|storm|dust`: começa com esse clima.
 - `--report`: imprime o estado do jogo ao sair (NPCs, cavaleiros, conversas, trem, clima e a situação de cada morador); com `--report-riders` lista também cada cavaleiro e os cataventos.

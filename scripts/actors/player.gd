@@ -4,8 +4,11 @@ extends CharacterBody3D
 ## revólver e rifle de alavanca, montaria, e o modo "Foco" (câmera lenta onde
 ## você marca alvos e dispara em sequência).
 
-const WALK := 1.9
-const JOG := 4.3
+## Sem tecla nenhuma o pistoleiro anda (passo firme); Shift corre e,
+## segurando, abre em disparada; Ctrl anda devagar.
+const STROLL := 1.1
+const WALK := 1.85
+const JOG := 4.6
 const SPRINT := 7.2
 const AIM_SPEED := 2.2
 const JUMP := 7.0
@@ -16,6 +19,7 @@ var weapons := {
 }
 var current := "revolver"
 
+var _run_t := 0.0
 var health := 100.0
 var max_health := 100.0
 var stamina := 100.0
@@ -267,10 +271,15 @@ func _walk(delta: float) -> void:
 	dir.y = 0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var sprinting := Input.is_action_pressed("sprint") and stamina > 5.0 and not aiming and input.length() > 0.2
-	var speed := JOG
+	var running := Input.is_action_pressed("sprint") and not aiming and input.length() > 0.2
+	_run_t = _run_t + delta if running else 0.0
+	# depois de 1,2 s correndo (com fôlego) ele abre em disparada
+	var sprinting := running and _run_t > 1.2 and stamina > 5.0
+	var speed := WALK
 	if Input.is_action_pressed("walk"):
-		speed = WALK
+		speed = STROLL
+	if running:
+		speed = JOG
 	if sprinting:
 		speed = SPRINT
 		stamina -= 14.0 * delta

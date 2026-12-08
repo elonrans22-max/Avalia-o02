@@ -12,12 +12,12 @@ const SOUNDS := [
 	"bone_rattle", "teeth_chatter", "skel_whistle",
 ]
 const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
-	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop",
+	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop", "rail_loop",
 	"music_theme", "music_saloon", "music_duel", "wagon_loop",
 	"saloon_crowd_loop", "rain_loop", "rain_roof_loop"]
 
 ## Sons com várias gravações: cada vez toca uma diferente.
-const VARIANTS := ["revolver", "rifle", "step_dirt", "step_dirt_h", "step_wood", "step_wood_h", "spur"]
+const VARIANTS := ["revolver", "rifle", "step_dirt", "step_dirt_h", "step_wood", "step_wood_h", "spur", "train_chuff"]
 ## Sons ouvidos de longe (sino, trem, trovão...) caem devagar com a distância.
 const FAR := ["thunder", "church_bell", "train_whistle", "coyote", "station_bell", "train_bell",
 	"brake_squeal", "steam_hiss", "conductor", "wind_gust"]
