@@ -471,6 +471,621 @@
   "en": "To your health!",
   "pt": "À sua saúde!"
  },
+ "conv_16_0": {
+  "en": "You remember old Hank, the mule skinner?",
+  "pt": "Lembra do velho Hank, o tropeiro?",
+  "emo": "neutral"
+ },
+ "conv_16_1": {
+  "en": "The one who wrestled a bear for a bottle of rye?",
+  "pt": "Aquele que lutou com um urso por uma garrafa de uísque?",
+  "emo": "happy"
+ },
+ "conv_16_2": {
+  "en": "Turned out the bear was his brother-in-law in a fur coat.",
+  "pt": "No fim o urso era o cunhado dele de casaco de pele.",
+  "emo": "happy"
+ },
+ "conv_16_3": {
+  "en": "And Hank still lost!",
+  "pt": "E o Hank ainda perdeu!",
+  "emo": "laugh"
+ },
+ "conv_17_0": {
+  "en": "That banker charged me interest on interest.",
+  "pt": "Aquele banqueiro me cobrou juros sobre juros.",
+  "emo": "angry"
+ },
+ "conv_17_1": {
+  "en": "That's how they get rich and we stay dusty.",
+  "pt": "É assim que eles enriquecem e a gente continua na poeira.",
+  "emo": "angry"
+ },
+ "conv_17_2": {
+  "en": "One day I'll put my money under the mattress like grandpa.",
+  "pt": "Um dia eu guardo o dinheiro debaixo do colchão, como o vovô.",
+  "emo": "sad"
+ },
+ "conv_18_0": {
+  "en": "You let your hogs into my corn again!",
+  "pt": "Você deixou seus porcos entrarem no meu milho de novo!",
+  "emo": "angry"
+ },
+ "conv_18_1": {
+  "en": "Your fence has more holes than a sieve!",
+  "pt": "A sua cerca tem mais buraco que peneira!",
+  "emo": "angry"
+ },
+ "conv_18_2": {
+  "en": "Then mend it with your hog money!",
+  "pt": "Então conserta com o dinheiro dos seus porcos!",
+  "emo": "angry"
+ },
+ "conv_18_3": {
+  "en": "Fine. Bring the hammer, I'll bring the nails.",
+  "pt": "Tá bom. Traz o martelo, eu levo os pregos.",
+  "emo": "worry"
+ },
+ "conv_19_0": {
+  "en": "We buried the Miller boy this morning.",
+  "pt": "Enterramos o menino dos Miller hoje de manhã.",
+  "emo": "sad"
+ },
+ "conv_19_1": {
+  "en": "Fever took him, poor soul. Only nine years old.",
+  "pt": "Foi a febre, coitado. Só nove anos.",
+  "emo": "sad"
+ },
+ "conv_19_2": {
+  "en": "I'll bring his mother a pie tonight.",
+  "pt": "Vou levar uma torta pra mãe dele hoje à noite.",
+  "emo": "sad"
+ },
+ "conv_20_0": {
+  "en": "Did you hear? The stage was robbed near the canyon.",
+  "pt": "Soube? A diligência foi assaltada perto do cânion.",
+  "emo": "worry"
+ },
+ "conv_20_1": {
+  "en": "Again? Third time since spring.",
+  "pt": "De novo? Terceira vez desde a primavera.",
+  "emo": "surprise"
+ },
+ "conv_20_2": {
+  "en": "The sheriff can't be everywhere at once.",
+  "pt": "O xerife não pode estar em todo lugar.",
+  "emo": "worry"
+ },
+ "conv_20_3": {
+  "en": "Then the sheriff ought to hire more deputies.",
+  "pt": "Então o xerife devia contratar mais ajudantes.",
+  "emo": "angry"
+ },
+ "conv_21_0": {
+  "en": "My wife made biscuits so hard I shod my horse with them.",
+  "pt": "Minha mulher fez um biscoito tão duro que ferrei o cavalo com ele.",
+  "emo": "happy"
+ },
+ "conv_21_1": {
+  "en": "Better tell her that before she hears it from me.",
+  "pt": "Melhor contar pra ela antes que ela saiba por mim.",
+  "emo": "laugh"
+ },
+ "conv_21_2": {
+  "en": "You do and I'll feed you the whole batch.",
+  "pt": "Se contar, te faço comer a fornada inteira.",
+  "emo": "laugh"
+ },
+ "conv_22_0": {
+  "en": "Back in Tennessee my pa raised tobacco.",
+  "pt": "Lá no Tennessee meu pai plantava fumo.",
+  "emo": "neutral"
+ },
+ "conv_22_1": {
+  "en": "Why'd you come west?",
+  "pt": "Por que veio pro oeste?",
+  "emo": "neutral"
+ },
+ "conv_22_2": {
+  "en": "The war took the farm. Took my brothers too.",
+  "pt": "A guerra levou a fazenda. Levou meus irmãos também.",
+  "emo": "sad"
+ },
+ "conv_22_3": {
+  "en": "Out here, at least the dust don't ask which side you were on.",
+  "pt": "Aqui, pelo menos, a poeira não pergunta de que lado você lutou.",
+  "emo": "sad"
+ },
+ "conv_23_0": {
+  "en": "That coffee at the boarding house could raise the dead.",
+  "pt": "O café da pensão ressuscita defunto.",
+  "emo": "happy"
+ },
+ "conv_23_1": {
+  "en": "Don't let the undertaker hear you. He'll lose business.",
+  "pt": "Não deixa o agente funerário ouvir. Ele perde freguesia.",
+  "emo": "laugh"
+ },
+ "conv_23_2": {
+  "en": "Ha! He'd bury the pot just to be sure.",
+  "pt": "Ha! Ele enterrava o bule só por garantia.",
+  "emo": "laugh"
+ },
+ "conv_24_0": {
+  "en": "I don't trust that new fellow at the hotel.",
+  "pt": "Não confio naquele sujeito novo do hotel.",
+  "emo": "suspicious"
+ },
+ "conv_24_1": {
+  "en": "The one with the fancy boots? Says he sells Bibles.",
+  "pt": "O de bota chique? Diz que vende Bíblia.",
+  "emo": "suspicious"
+ },
+ "conv_24_2": {
+  "en": "A Bible salesman with a gun on each hip.",
+  "pt": "Vendedor de Bíblia com um revólver em cada lado.",
+  "emo": "suspicious"
+ },
+ "conv_24_3": {
+  "en": "Maybe he sells the Old Testament. Eye for an eye.",
+  "pt": "Vai ver vende o Velho Testamento. Olho por olho.",
+  "emo": "happy"
+ },
+ "conv_25_0": {
+  "en": "My back is killing me. I've been splitting rails all week.",
+  "pt": "Minhas costas estão me matando. Rachei mourão a semana toda.",
+  "emo": "tired"
+ },
+ "conv_25_1": {
+  "en": "Go see Doc. He's got a liniment that smells like a mule.",
+  "pt": "Vai no doutor. Ele tem um unguento com cheiro de mula.",
+  "emo": "neutral"
+ },
+ "conv_25_2": {
+  "en": "Does it work?",
+  "pt": "Funciona?",
+  "emo": "neutral"
+ },
+ "conv_25_3": {
+  "en": "No, but you'll forget about your back.",
+  "pt": "Não, mas você esquece das costas.",
+  "emo": "laugh"
+ },
+ "conv_26_0": {
+  "en": "You owe me two dollars from the card game.",
+  "pt": "Você me deve dois dólares do carteado.",
+  "emo": "angry"
+ },
+ "conv_26_1": {
+  "en": "I owe you nothing. You had an ace in your sleeve.",
+  "pt": "Não te devo nada. Você tinha um ás na manga.",
+  "emo": "angry"
+ },
+ "conv_26_2": {
+  "en": "That's a lie and you know it!",
+  "pt": "Isso é mentira e você sabe!",
+  "emo": "angry"
+ },
+ "conv_26_3": {
+  "en": "Then roll up your sleeve and prove it.",
+  "pt": "Então arregaça a manga e prova.",
+  "emo": "suspicious"
+ },
+ "conv_27_0": {
+  "en": "The church needs a new bell rope.",
+  "pt": "A igreja precisa de uma corda nova pro sino.",
+  "emo": "neutral"
+ },
+ "conv_27_1": {
+  "en": "The old one snapped during the wedding last Sunday.",
+  "pt": "A velha arrebentou no casamento de domingo.",
+  "emo": "surprise"
+ },
+ "conv_27_2": {
+  "en": "The groom took it as a sign and ran off.",
+  "pt": "O noivo achou que era sinal e fugiu.",
+  "emo": "laugh"
+ },
+ "conv_28_0": {
+  "en": "Have you seen my boy? He went to the creek at noon.",
+  "pt": "Viu meu menino? Ele foi pro riacho ao meio-dia.",
+  "emo": "worry"
+ },
+ "conv_28_1": {
+  "en": "I saw him by the livery, feeding the horses.",
+  "pt": "Vi ele no estábulo, dando comida pros cavalos.",
+  "emo": "neutral"
+ },
+ "conv_28_2": {
+  "en": "Thank the Lord. I'll tan his hide when I find him.",
+  "pt": "Graças a Deus. Vou dar uma coça nele quando achar.",
+  "emo": "angry"
+ },
+ "conv_29_0": {
+  "en": "When I was young I rode with the Pony Express.",
+  "pt": "Quando era moço eu cavalgava no correio a cavalo.",
+  "emo": "happy"
+ },
+ "conv_29_1": {
+  "en": "Must've been a hard life.",
+  "pt": "Devia ser uma vida dura.",
+  "emo": "neutral"
+ },
+ "conv_29_2": {
+  "en": "Two hundred miles a day, Indians, rivers, blizzards.",
+  "pt": "Trezentos quilômetros por dia, rios, nevascas.",
+  "emo": "neutral"
+ },
+ "conv_29_3": {
+  "en": "And now I can't climb the hotel stairs without a rest.",
+  "pt": "E agora não subo a escada do hotel sem descansar.",
+  "emo": "sad"
+ },
+ "conv_30_0": {
+  "en": "They're raising the price of whiskey again.",
+  "pt": "Vão aumentar o preço do uísque de novo.",
+  "emo": "angry"
+ },
+ "conv_30_1": {
+  "en": "That's it. I'm taking the pledge.",
+  "pt": "Pronto. Vou largar a bebida.",
+  "emo": "worry"
+ },
+ "conv_30_2": {
+  "en": "You took the pledge last month.",
+  "pt": "Você largou mês passado.",
+  "emo": "suspicious"
+ },
+ "conv_30_3": {
+  "en": "And it was the worst week of my life.",
+  "pt": "E foi a pior semana da minha vida.",
+  "emo": "laugh"
+ },
+ "conv_31_0": {
+  "en": "The doctor's daughter is getting married.",
+  "pt": "A filha do doutor vai casar.",
+  "emo": "happy"
+ },
+ "conv_31_1": {
+  "en": "To that telegraph boy? He blushes when he says hello.",
+  "pt": "Com aquele rapaz do telégrafo? Ele fica vermelho pra dar bom dia.",
+  "emo": "surprise"
+ },
+ "conv_31_2": {
+  "en": "Well, he must've said more than hello.",
+  "pt": "Bom, ele deve ter dito mais que bom dia.",
+  "emo": "laugh"
+ },
+ "ev_shots_0": {
+  "en": "Gunshots! Get off the street!",
+  "pt": "Tiros! Saiam da rua!",
+  "emo": "fear"
+ },
+ "ev_shots_1": {
+  "en": "Lord almighty, somebody's shooting!",
+  "pt": "Deus do céu, alguém está atirando!",
+  "emo": "fear"
+ },
+ "ev_shots_2": {
+  "en": "Somebody fetch the sheriff!",
+  "pt": "Alguém chame o xerife!",
+  "emo": "fear"
+ },
+ "ev_after_0": {
+  "en": "Did you hear that shooting earlier?",
+  "pt": "Ouviu aquele tiroteio mais cedo?",
+  "emo": "worry"
+ },
+ "ev_after_1": {
+  "en": "This town ain't safe no more.",
+  "pt": "Essa cidade não é mais segura.",
+  "emo": "worry"
+ },
+ "ev_after_2": {
+  "en": "I nearly dropped my groceries when the shooting started.",
+  "pt": "Quase derrubei as compras quando começou o tiroteio.",
+  "emo": "worry"
+ },
+ "ev_body_0": {
+  "en": "Lord have mercy, that man's dead!",
+  "pt": "Deus tenha piedade, esse homem está morto!",
+  "emo": "fear"
+ },
+ "ev_body_1": {
+  "en": "Somebody cover him up. There's children around.",
+  "pt": "Alguém cubra ele. Tem criança por perto.",
+  "emo": "sad"
+ },
+ "ev_train_0": {
+  "en": "There goes the train. Right on time for once.",
+  "pt": "Lá vai o trem. Na hora, pra variar.",
+  "emo": "happy"
+ },
+ "ev_train_1": {
+  "en": "I'm waiting on a package from Saint Louis.",
+  "pt": "Estou esperando uma encomenda de Saint Louis.",
+  "emo": "neutral"
+ },
+ "ev_rain_0": {
+  "en": "Rain! Finally, praise be!",
+  "pt": "Chuva! Finalmente, graças a Deus!",
+  "emo": "happy"
+ },
+ "ev_rain_1": {
+  "en": "Get inside before you're soaked to the bone.",
+  "pt": "Entra antes de ficar encharcado até os ossos.",
+  "emo": "worry"
+ },
+ "ev_storm_0": {
+  "en": "That thunder's close. Get the horses in!",
+  "pt": "Esse trovão está perto. Recolhe os cavalos!",
+  "emo": "fear"
+ },
+ "ev_dust_0": {
+  "en": "Dust storm coming! Cover your face!",
+  "pt": "Tempestade de areia! Cubra o rosto!",
+  "emo": "fear"
+ },
+ "ev_late_0": {
+  "en": "Getting late. I ought to be in bed.",
+  "pt": "Está ficando tarde. Eu já devia estar na cama.",
+  "emo": "tired"
+ },
+ "ev_heat_0": {
+  "en": "Hot enough to fry an egg on a saddle.",
+  "pt": "Calor de fritar ovo na sela.",
+  "emo": "tired"
+ },
+ "ev_morning_0": {
+  "en": "Another day, another dollar. If I'm lucky.",
+  "pt": "Mais um dia, mais um dólar. Se eu tiver sorte.",
+  "emo": "tired"
+ },
+ "react_aim_0": {
+  "en": "Easy, mister! I ain't armed!",
+  "pt": "Calma, moço! Eu não estou armado!",
+  "emo": "fear"
+ },
+ "react_aim_1": {
+  "en": "Please, don't shoot! I got a family!",
+  "pt": "Por favor, não atire! Eu tenho família!",
+  "emo": "fear"
+ },
+ "react_aim_2": {
+  "en": "Take whatever you want, just put that gun down!",
+  "pt": "Leva o que quiser, só abaixa essa arma!",
+  "emo": "fear"
+ },
+ "react_gun_0": {
+  "en": "Put that iron away, friend. This is a peaceful town.",
+  "pt": "Guarda esse ferro, amigo. Essa cidade é pacata.",
+  "emo": "worry"
+ },
+ "react_gun_1": {
+  "en": "Careful where you point that thing.",
+  "pt": "Cuidado pra onde aponta essa coisa.",
+  "emo": "worry"
+ },
+ "react_bump_0": {
+  "en": "Hey! Watch where you're going!",
+  "pt": "Ei! Olha por onde anda!",
+  "emo": "angry"
+ },
+ "react_bump_1": {
+  "en": "Mind your elbows, stranger.",
+  "pt": "Cuidado com os cotovelos, forasteiro.",
+  "emo": "angry"
+ },
+ "react_bump_2": {
+  "en": "Well, excuse you!",
+  "pt": "Ora, com licença, hein!",
+  "emo": "angry"
+ },
+ "react_stare_0": {
+  "en": "Something on my face, mister?",
+  "pt": "Tem alguma coisa na minha cara, moço?",
+  "emo": "suspicious"
+ },
+ "react_stare_1": {
+  "en": "You lost, stranger?",
+  "pt": "Está perdido, forasteiro?",
+  "emo": "suspicious"
+ },
+ "react_hero_0": {
+  "en": "Thank you for what you did for this town, mister.",
+  "pt": "Obrigado pelo que fez por essa cidade, moço.",
+  "emo": "happy"
+ },
+ "react_hero_1": {
+  "en": "There goes a good man. They don't make many like him.",
+  "pt": "Lá vai um homem bom. Não fazem muitos assim.",
+  "emo": "happy"
+ },
+ "react_villain_0": {
+  "en": "Stay away from my family.",
+  "pt": "Fique longe da minha família.",
+  "emo": "fear"
+ },
+ "react_villain_1": {
+  "en": "That's the one they talk about. Don't look at him.",
+  "pt": "É aquele de quem falam. Não olha pra ele.",
+  "emo": "fear"
+ },
+ "react_wanted_0": {
+  "en": "That's the face from the poster! Sheriff!",
+  "pt": "É a cara do cartaz! Xerife!",
+  "emo": "fear"
+ },
+ "react_shot_near_0": {
+  "en": "You nearly took my head off, you fool!",
+  "pt": "Quase arrancou minha cabeça, seu doido!",
+  "emo": "angry"
+ },
+ "react_hello_0": {
+  "en": "Afternoon, mister.",
+  "pt": "Boa tarde, moço.",
+  "emo": "neutral"
+ },
+ "react_hello_1": {
+  "en": "Nice day, ain't it?",
+  "pt": "Bonito dia, não é?",
+  "emo": "happy"
+ },
+ "react_hello_2": {
+  "en": "Evening.",
+  "pt": "Boa noite.",
+  "emo": "neutral"
+ },
+ "react_hello_3": {
+  "en": "Welcome to Pedra Seca, stranger.",
+  "pt": "Bem-vindo a Pedra Seca, forasteiro.",
+  "emo": "happy"
+ },
+ "help_0": {
+  "en": "Sheriff! There's trouble in the street!",
+  "pt": "Xerife! Tem confusão na rua!",
+  "emo": "fear"
+ },
+ "help_1": {
+  "en": "Deputy! Somebody's shooting near the saloon!",
+  "pt": "Ajudante! Tem gente atirando perto do saloon!",
+  "emo": "fear"
+ },
+ "law_reply_0": {
+  "en": "Stay here. I'll handle it.",
+  "pt": "Fique aqui. Eu cuido disso.",
+  "emo": "angry"
+ },
+ "law_reply_1": {
+  "en": "Get inside and bar the door.",
+  "pt": "Entre e tranque a porta.",
+  "emo": "worry"
+ },
+ "info_0": {
+  "en": "The bank's on the main street. Don't get any ideas.",
+  "pt": "O banco fica na rua principal. Nem pense besteira.",
+  "emo": "suspicious"
+ },
+ "info_1": {
+  "en": "Best coffee is at Rosa's boarding house. Best whiskey too, if you ask quietly.",
+  "pt": "O melhor café é na pensão da Rosa. O melhor uísque também, se pedir baixinho.",
+  "emo": "happy"
+ },
+ "info_2": {
+  "en": "If you need a doctor, Doc Amaral is across from the store.",
+  "pt": "Se precisar de médico, o doutor Amaral fica em frente ao armazém.",
+  "emo": "neutral"
+ },
+ "info_3": {
+  "en": "The train stops twice a day at the station, east end of town.",
+  "pt": "O trem para duas vezes por dia na estação, na ponta leste.",
+  "emo": "neutral"
+ },
+ "info_4": {
+  "en": "Poço Fundo is the adobe village down the west road. Good people.",
+  "pt": "Poço Fundo é o vilarejo de adobe na estrada oeste. Gente boa.",
+  "emo": "happy"
+ },
+ "info_5": {
+  "en": "Águas Claras is down the green valley, by the river. Prettier than here.",
+  "pt": "Águas Claras fica no vale verde, perto do rio. Mais bonita que aqui.",
+  "emo": "neutral"
+ },
+ "info_6": {
+  "en": "Stay clear of the canyon at night. The Varga gang rides there.",
+  "pt": "Fique longe do cânion à noite. A gangue Varga anda por lá.",
+  "emo": "worry"
+ },
+ "info_7": {
+  "en": "The livery will keep your horse fed for a few coins.",
+  "pt": "O estábulo cuida do seu cavalo por umas moedas.",
+  "emo": "neutral"
+ },
+ "info_8": {
+  "en": "Church bell rings at six, noon and six. Mass at nine on Sundays.",
+  "pt": "O sino toca às seis, ao meio-dia e às seis. Missa às nove no domingo.",
+  "emo": "neutral"
+ },
+ "stable_0": {
+  "en": "Mornin'. I'll brush him down and give him oats.",
+  "pt": "Bom dia. Vou escovar ele e dar aveia.",
+  "emo": "happy"
+ },
+ "stable_1": {
+  "en": "That's a fine animal. Treat him right and he'll carry you to Mexico.",
+  "pt": "Bonito animal. Trate bem que ele te leva até o México.",
+  "emo": "happy"
+ },
+ "stable_2": {
+  "en": "Mind the gray mare. She bites.",
+  "pt": "Cuidado com a égua tordilha. Ela morde.",
+  "emo": "worry"
+ },
+ "thief_0": {
+  "en": "Oh, pardon me, mister. Clumsy me.",
+  "pt": "Ah, desculpe, moço. Que desastrado.",
+  "emo": "happy"
+ },
+ "thief_1": {
+  "en": "Alright, alright! Here's your money back!",
+  "pt": "Tá bom, tá bom! Toma seu dinheiro de volta!",
+  "emo": "fear"
+ },
+ "thief_2": {
+  "en": "You'll never catch me, old timer!",
+  "pt": "Você nunca vai me pegar, velhote!",
+  "emo": "laugh"
+ },
+ "traveler_0": {
+  "en": "Long ride from Kansas City. Is there a decent hotel?",
+  "pt": "Longa viagem de Kansas City. Tem hotel decente aqui?",
+  "emo": "tired"
+ },
+ "traveler_1": {
+  "en": "I'm heading to California. Gold or nothing!",
+  "pt": "Estou indo pra Califórnia. Ouro ou nada!",
+  "emo": "happy"
+ },
+ "traveler_2": {
+  "en": "Nice little town. Quiet. Too quiet, maybe.",
+  "pt": "Cidadezinha bonita. Calma. Calma demais, talvez.",
+  "emo": "suspicious"
+ },
+ "cowboy_0": {
+  "en": "Herd's thirsty. Creek's dry. Same old story.",
+  "pt": "A boiada está com sede. O riacho secou. A mesma história.",
+  "emo": "tired"
+ },
+ "cowboy_1": {
+  "en": "Spent three days chasing a stray calf. Found it asleep by the windmill.",
+  "pt": "Passei três dias atrás de um bezerro perdido. Achei dormindo no catavento.",
+  "emo": "laugh"
+ },
+ "farmer_0": {
+  "en": "If it don't rain soon, the corn won't make it.",
+  "pt": "Se não chover logo, o milho não vinga.",
+  "emo": "worry"
+ },
+ "farmer_1": {
+  "en": "Crows ate half my seed. The scarecrow's useless.",
+  "pt": "Os corvos comeram metade da semente. O espantalho não serve pra nada.",
+  "emo": "angry"
+ },
+ "gambler_0": {
+  "en": "Care for a hand of poker, friend? Friendly stakes.",
+  "pt": "Quer uma mão de pôquer, amigo? Apostas amigáveis.",
+  "emo": "happy"
+ },
+ "gambler_1": {
+  "en": "Lady Luck's been cold to me all week.",
+  "pt": "A sorte anda fria comigo a semana toda.",
+  "emo": "sad"
+ },
+ "yawn_0": {
+  "en": "Aaah... hmm.",
+  "pt": "(boceja)",
+  "emo": "tired"
+ },
  "skel_greet_0": {
   "en": "Howdy, partner! Don't mind me, I'm all skin and bones. Mostly bones.",
   "pt": "Olá, parceiro! Não repare, sou só pele e osso. Mais osso."

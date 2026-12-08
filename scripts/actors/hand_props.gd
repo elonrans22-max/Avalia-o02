@@ -55,6 +55,28 @@ static func _build(kind: String) -> ArrayMesh:
 			P.append([MF.box_mesh(Vector3(0.28, 0.26, 0.06)), MF.xf(Vector3(0, -1.15, 0)), MF.mat(Color(0.72, 0.6, 0.35), 1.0)])
 		"pen":
 			P.append([MF.cyl_mesh(0.004, 0.003, 0.14, 5), MF.xf(Vector3(0, 0.02, -0.04), Vector3(-0.6, 0, 0)), MF.mat(Color(0.1, 0.08, 0.06), 0.4)])
+		"cup":
+			# xícara de ágata com alça e café
+			var enamel := MF.mat(Color(0.82, 0.84, 0.8), 0.35)
+			P.append([MF.cyl_mesh(0.036, 0.03, 0.07, 12), MF.xf(Vector3(0, 0.0, -0.035)), enamel])
+			P.append([MF.cyl_mesh(0.032, 0.032, 0.004, 12), MF.xf(Vector3(0, 0.03, -0.035)), MF.mat(Color(0.16, 0.08, 0.04), 0.15)])
+			P.append([MF.cyl_mesh(0.0045, 0.0045, 0.045, 6), MF.xf(Vector3(0, 0.0, 0.0), Vector3(0, 0, 0)), enamel])
+		"cigarette":
+			# cigarro de palha entre os dedos, com a brasa acesa
+			P.append([MF.cyl_mesh(0.0042, 0.0042, 0.07, 6), MF.xf(Vector3(0.0, 0.006, -0.085), Vector3(PI / 2, 0, 0)), MF.mat(Color(0.86, 0.8, 0.62), 0.9)])
+			var ember := MF.mat(Color(1.0, 0.35, 0.08), 0.6, 0.0, "ember")
+			ember.emission_enabled = true
+			ember.emission = Color(1.0, 0.3, 0.05)
+			ember.emission_energy_multiplier = 3.0
+			P.append([MF.cyl_mesh(0.0044, 0.0044, 0.006, 6), MF.xf(Vector3(0.0, 0.006, -0.122), Vector3(PI / 2, 0, 0)), ember])
+		"pipe":
+			P.append([MF.cyl_mesh(0.014, 0.012, 0.035, 8), MF.xf(Vector3(0, 0.02, -0.03)), MF.mat(Color(0.32, 0.18, 0.08), 0.5)])
+			P.append([MF.cyl_mesh(0.0035, 0.004, 0.1, 6), MF.xf(Vector3(0.0, 0.006, -0.08), Vector3(PI / 2, 0, 0)), MF.mat(Color(0.08, 0.06, 0.05), 0.3)])
+		"bottle":
+			var glass := MF.mat(Color(0.22, 0.32, 0.16, 1.0), 0.05, 0.1, "glass")
+			P.append([MF.cyl_mesh(0.03, 0.03, 0.17, 10), MF.xf(Vector3(0, -0.02, -0.035)), glass])
+			P.append([MF.cyl_mesh(0.011, 0.014, 0.07, 8), MF.xf(Vector3(0, 0.1, -0.035)), glass])
+			P.append([MF.cyl_mesh(0.012, 0.012, 0.015, 8), MF.xf(Vector3(0, 0.14, -0.035)), MF.mat(Color(0.55, 0.42, 0.28), 0.8)])
 		"letters":
 			for i in 4:
 				P.append([MF.box_mesh(Vector3(0.1, 0.004, 0.06)), MF.xf(Vector3(0.002 * i, -0.01 - i * 0.005, -0.04), Vector3(0, 0.1 * i, 0)), paper])

@@ -34,6 +34,10 @@ var time_speed: float = 1.0 / 50.0
 
 var quality: int = 2
 var mouse_sensitivity: float = 0.0025
+## Legendas das falas: 0 desligadas, 1 só inglês, 2 inglês + português,
+## 3 só português.
+var subtitles := 2
+const SUBTITLE_NAMES := ["Desligadas", "Só inglês", "Inglês + português", "Só português"]
 var started := false
 var paused_by_menu := false
 
@@ -242,6 +246,7 @@ func _setup_inputs() -> void:
 	_add_key("start", [KEY_ENTER, KEY_KP_ENTER])
 	_add_key("quick_save", [KEY_F5])
 	_add_key("quick_load", [KEY_F9])
+	_add_key("subtitles", [KEY_L])
 	_add_mouse("fire", MOUSE_BUTTON_LEFT)
 	_add_mouse("aim", MOUSE_BUTTON_RIGHT)
 	_add_mouse("weapon_next", MOUSE_BUTTON_WHEEL_UP)

@@ -10,6 +10,7 @@ class Surf:
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var c := PackedColorArray()
+	var uv2 := PackedVector2Array()   # opcional (só usado se tiver um por vértice)
 	var bo := PackedInt32Array()
 	var we := PackedFloat32Array()
 	var ix := PackedInt32Array()
@@ -182,8 +183,13 @@ func prim(slot: String, mesh: Mesh, xf: Transform3D, w: Variant, col := Color(0,
 			tri(slot, base + ix[i], base + ix[i + 1], base + ix[i + 2])
 
 
-func build(aabb: AABB) -> ArrayMesh:
+## shapes: nomes das formas (blend shapes); shape_fn(i, slot, v, n) -> [v, n]
+## devolve a posição e a normal de cada vértice na forma i.
+func build(aabb: AABB, shapes: Array = [], shape_fn := Callable()) -> ArrayMesh:
 	var am := ArrayMesh.new()
+	for nm: String in shapes:
+		am.add_blend_shape(nm)
+	am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
 	for slot in order:
 		var sf: Surf = surfs[slot]
 		if sf.ix.is_empty():
@@ -193,11 +199,28 @@ func build(aabb: AABB) -> ArrayMesh:
 		arr[Mesh.ARRAY_VERTEX] = sf.v
 		arr[Mesh.ARRAY_NORMAL] = sf.n
 		arr[Mesh.ARRAY_TEX_UV] = sf.uv
+		if sf.uv2.size() == sf.v.size():
+			arr[Mesh.ARRAY_TEX_UV2] = sf.uv2
 		arr[Mesh.ARRAY_COLOR] = sf.c
 		arr[Mesh.ARRAY_BONES] = sf.bo
 		arr[Mesh.ARRAY_WEIGHTS] = sf.we
 		arr[Mesh.ARRAY_INDEX] = sf.ix
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var bs := []
+		for i in shapes.size():
+			var bv := PackedVector3Array()
+			var bn := PackedVector3Array()
+			bv.resize(sf.v.size())
+			bn.resize(sf.v.size())
+			for k in sf.v.size():
+				var r: Array = shape_fn.call(i, slot, sf.v[k], sf.n[k])
+				bv[k] = r[0]
+				bn[k] = r[1]
+			var ba := []
+			ba.resize(Mesh.ARRAY_MAX)
+			ba[Mesh.ARRAY_VERTEX] = bv
+			ba[Mesh.ARRAY_NORMAL] = bn
+			bs.append(ba)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bs)
 		am.surface_set_name(am.get_surface_count() - 1, slot)
 	am.custom_aabb = aabb
 	return am

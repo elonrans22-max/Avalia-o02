@@ -116,6 +116,24 @@ static func smoke(pos: Vector3, size: float, color: Color) -> void:
 	p.finished.connect(p.queue_free)
 
 
+## Baforada de fumaça de cigarro ou cachimbo: fiapo azulado que sai da boca
+## para a frente e sobe se abrindo.
+static func smoke_puff(pos: Vector3, vel: Vector3) -> void:
+	smoke(pos, 0.04, Color(0.82, 0.84, 0.88, 0.35))
+	var last := _root().get_child(_root().get_child_count() - 1) as CPUParticles3D
+	if last:
+		last.amount = 10
+		last.lifetime = 2.2
+		last.explosiveness = 0.55
+		last.direction = vel.normalized()
+		last.spread = 18.0
+		last.initial_velocity_min = vel.length() * 0.6
+		last.initial_velocity_max = vel.length()
+		last.gravity = Vector3(0, 0.12, 0)
+		last.damping_min = 0.6
+		last.damping_max = 1.0
+
+
 static func impact(pos: Vector3, normal: Vector3, blood: bool) -> void:
 	if blood:
 		smoke(pos, 0.12, Color(0.45, 0.02, 0.01, 0.9))

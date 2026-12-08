@@ -6,6 +6,7 @@ extends RefCounted
 ## ficam nos materiais de cada personagem.
 
 const HEAD_C := Vector3(0, 1.685, -0.02)     # centro da cabeça (espaço do modelo)
+const SEAM_MID := -0.0577                       # linha da boca (coordenadas da cabeça)
 const AABB_H := AABB(Vector3(-1.3, -0.3, -1.3), Vector3(2.6, 2.6, 2.6))
 
 static var _cache := {}
@@ -822,11 +823,15 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 	P.resize(hg.pts.size())
 	for i in hg.pts.size():
 		P[i] = hg.pts[i] + C
+	var jb := r.b("jaw")
+	var sc: float = HeadGen.FACES[face]["scale"]
 	var wfn := func(p: Vector3, _r: int, _c: int) -> Dictionary:
 		# o pescoço segue o osso do pescoço; a parte de baixo do queixo, mais à
 		# frente, continua presa à cabeça
 		var k := smoothstep(-0.07, -0.12, p.y - C.y) * smoothstep(-0.072, -0.034, p.z - C.z)
-		return {hb: 1.0 - k, nb: k}
+		# queixo, lábio de baixo e parte das bochechas seguem a mandíbula
+		var j := FaceRig.jaw_weight((p - C) / sc) * (1.0 - k)
+		return {hb: 1.0 - k - j, nb: k, jb: j}
 	sm.grid("skin", P, HeadGen.ROWS, HeadGen.COLS, true, wfn, PackedVector3Array(), func(p: Vector3, _r: int, _c: int) -> Color: return HeadGen.skin_mask(p - C), Callable(), hg.nrm)
 	# topo
 	var ring := PackedVector3Array()
@@ -837,9 +842,9 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 		topc += q
 	topc /= float(ring.size())
 	sm.cap("skin", ring, topc + Vector3(0, 0.001, 0), Vector3.UP, {hb: 1.0}, Color(0, 0, 0, 1))
-	var sc: float = HeadGen.FACES[face]["scale"]
-	# olhos
+	# olhos (cada globo no seu osso, para olhar em volta)
 	for x: float in [-1.0, 1.0]:
+		var eb := r.b("eye_r" if x > 0.0 else "eye_l")
 		var ec := C + Vector3(HeadGen.EYE.x * x, HeadGen.EYE.y, HeadGen.EYE.z) * sc
 		var EP := PackedVector3Array()
 		var ER := 10
@@ -857,7 +862,8 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 		var ecent := PackedVector3Array()
 		for ri in ER:
 			ecent.append(ec)
-		sm.grid("eyes", EP, ER, EC, true, func(_p: Vector3, _r: int, _c: int) -> Dictionary: return {hb: 1.0}, ecent, func(_p: Vector3, rr: int, cc: int) -> Color: return cols[rr * EC + cc])
+		sm.grid("eyes", EP, ER, EC, true, func(_p: Vector3, _r: int, _c: int) -> Dictionary: return {eb: 1.0}, ecent, func(_p: Vector3, rr: int, cc: int) -> Color: return cols[rr * EC + cc])
+	_mouth(sm, C, sc, wfn)
 	# orelhas
 	for x: float in [-1.0, 1.0]:
 		_ear(sm, C + Vector3(0.071 * x, -0.004, 0.017) * sc, x, sc, hb)
@@ -883,9 +889,62 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 				var u := (float(c) / 6.0 - 0.5) * 2.0 * (1.0 - t * 0.9)
 				BP.append(C + Vector3(u * 0.055, lerpf(-0.105, -0.19, t), lerpf(-0.09, -0.06, t) + absf(u) * 0.035))
 		sm.grid("bandana", BP, 5, 7, false, wfn, PackedVector3Array(), Callable(), func(p: Vector3) -> Vector3: return Vector3(0, 0, -1))
-	var mesh := sm.build(AABB_H)
+	# máscara da boca para o shader de pele (u = peso da mandíbula, v = região
+	# da abertura): onde os lábios se separam a pele é recortada
+	var sk: SkinMesh.Surf = sm.surfs["skin"]
+	sk.uv2.resize(sk.v.size())
+	for i in sk.v.size():
+		var q := (sk.v[i] - C) / sc
+		sk.uv2[i] = Vector2(FaceRig.jaw_weight(q), FaceRig.mouth_mask(q))
+	var shape_fn := func(i: int, slot: String, v: Vector3, n: Vector3) -> Array:
+		var res: Array = FaceRig.shape(i, slot, (v - C) / sc, n)
+		return [C + (res[0] as Vector3) * sc, res[1]]
+	var mesh := sm.build(AABB_H, FaceRig.SHAPES, shape_fn)
 	_cache[key] = mesh
 	return mesh
+
+
+## Boca por dentro: cavidade escura, dentes de cima (presos à cabeça) e de
+## baixo (na mandíbula). Só aparecem quando os lábios se abrem.
+static func _mouth(sm: SkinMesh, C: Vector3, sc: float, wfn: Callable) -> void:
+	var cols := 14
+	for lower: bool in [false, true]:
+		var P := PackedVector3Array()
+		var y0 := -0.049 if not lower else -0.0586
+		var y1 := -0.0606 if not lower else -0.0668
+		for rr in 2:
+			for c in cols:
+				var x := (float(c) / float(cols - 1) - 0.5) * 0.04
+				var z := (-0.0876 if not lower else -0.0852) + 62.0 * x * x
+				P.append(C + Vector3(x, y0 if rr == 0 else y1, z) * sc)
+		sm.grid("teeth", P, 2, cols, false, wfn, PackedVector3Array(),
+			func(_p: Vector3, _r: int, c: int) -> Color:
+				# junta entre os dentes e dentes do fundo mais escuros
+				var f := absf(float(c) / float(cols - 1) - 0.5) * 2.0
+				return Color(f, 0, 0, 1),
+			func(_p: Vector3) -> Vector3: return Vector3(0, 0, -1))
+	# cavidade: meia casca escura atrás dos dentes, a parte de baixo vai com
+	# a mandíbula
+	var jb: int = HumanRig.rig().b("jaw")
+	var hb: int = HumanRig.rig().b("head")
+	var R := 8
+	var Q := 12
+	var MP := PackedVector3Array()
+	for ri in R:
+		var el := lerpf(-1.35, 1.35, float(ri) / float(R - 1))
+		for ci in Q:
+			var az := lerpf(-1.4, 1.4, float(ci) / float(Q - 1))
+			var d := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
+			MP.append(C + (Vector3(0, SEAM_MID, -0.07) + d * Vector3(0.021, 0.0115, 0.017)) * sc)
+	sm.grid("mouth", MP, R, Q, false,
+		func(p: Vector3, _r: int, _c: int) -> Dictionary:
+			var j := smoothstep(SEAM_MID + 0.002, SEAM_MID - 0.004, (p.y - C.y) / sc)
+			return {hb: 1.0 - j, jb: j},
+		PackedVector3Array(),
+		func(p: Vector3, _r: int, _c: int) -> Color:
+			# língua avermelhada embaixo
+			return Color(smoothstep(SEAM_MID, SEAM_MID - 0.008, (p.y - C.y) / sc), 0, 0, 1),
+		func(p: Vector3) -> Vector3: return (C + Vector3(0, SEAM_MID * sc, -0.07 * sc)) - p)
 
 
 static func _shell(sm: SkinMesh, slot: String, hg: HeadGen, C: Vector3, mask_fn: Callable, off_fn: Callable, wfn: Callable, solid := false) -> void:

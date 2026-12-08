@@ -242,6 +242,8 @@ static func beard_mask(p: Vector3) -> float:
 	m *= smoothstep(-0.142, -0.112, p.y)
 	# fora do nariz
 	m *= 1.0 - (smoothstep(0.022, 0.012, ax) * smoothstep(-0.044, -0.034, p.y))
+	# lábios livres (a boca abre ao falar)
+	m *= smoothstep(0.55, 1.0, pow(ax / 0.024, 2.0) + pow((p.y + 0.058) / 0.0095, 2.0)) if p.z < -0.075 else 1.0
 	return m
 
 

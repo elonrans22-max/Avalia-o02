@@ -81,6 +81,8 @@ func _ready() -> void:
 		if c.size() > 4:
 			cam_tz = float(c[4])
 	t_total = float(args.get("t", "2.0"))
+	if args.has("eyediv"):
+		HumanoidModel.EYE_DIV = float(args["eyediv"])
 	var what: String = args.get("what", "human")
 	if what == "lineup":
 		var looks := _looks()
@@ -108,6 +110,57 @@ func _ready() -> void:
 			lk["face"] = i
 			var hm := _human(lk)
 			hm.position = Vector3.ZERO if args.has("only") else Vector3((float(i) - 2.5) * 0.55, 0, 0)
+	elif what == "gest":
+		# --what=gest --list=g0,g7@2.5,s11@0.7,... : pessoas lado a lado; gN gesto
+		# em laço (parado no tempo T), sN animação de uma vez parada no tempo T
+		var items: PackedStringArray = str(args.get("list", "g0,g1")).split(",")
+		var gap := float(args.get("gap", "0.9"))
+		for k in items.size():
+			var lk: Dictionary = _looks()[int(args.get("lk", "4"))].duplicate()
+			var hm := _human(lk)
+			hm.position = Vector3((float(k) - float(items.size() - 1) * 0.5) * gap, 0, 0)
+			hm.set_process(false)
+			hm.set_meta("strip", true)
+			var it := items[k]
+			var tv := it.split("@")
+			var tt := float(tv[1]) if tv.size() > 1 else 0.5
+			var kind := tv[0].substr(0, 1)
+			var idx := int(tv[0].substr(1))
+			if kind == "g":
+				hm.gesture = idx
+			for i in 30:
+				hm.call("_update_params", 0.05)
+				hm.tree.advance(0.05)
+			if kind == "g":
+				hm.call("_update_params", 0.0)
+				hm.tree.advance(fposmod(tt, GestureRig.GEST_LEN[idx]))
+			else:
+				hm.play_shot(idx)
+				var t2 := 0.0
+				while t2 < tt - 0.001:
+					var d := minf(0.05, tt - t2)
+					hm.call("_update_params", d)
+					hm.tree.advance(d)
+					t2 += d
+			hm.call("_post", 0.05)
+	elif what == "expr":
+		# --what=expr --list=neutral,happy,jaw:0.2+smile:1,... [--face=N]:
+		# a mesma cabeça com expressões diferentes, lado a lado
+		var items: PackedStringArray = str(args.get("list", "neutral,happy,sad,angry,fear,surprise")).split(",")
+		var gap := float(args.get("gap", "0.3"))
+		for i in items.size():
+			var lk: Dictionary = _looks()[int(args.get("lk", "4"))].duplicate()
+			lk["hat_style"] = 2
+			lk["bandana"] = Color(0, 0, 0, 0)
+			var hm := _human(lk)
+			hm.position = Vector3((float(i) - float(items.size() - 1) * 0.5) * gap, 0, 0)
+			var it := items[i]
+			if it.contains(":"):
+				for kv in it.split("+"):
+					var p2 := kv.split(":")
+					hm.face_extra[p2[0]] = float(p2[1])
+			else:
+				hm.set_emotion(it, 1.0)
 	elif what == "guns":
 		# armas ampliadas, vistas de lado (cano para a esquerda)
 		var rv := GunModel.create(GunModel.Kind.REVOLVER)
@@ -340,6 +393,11 @@ func _process(delta: float) -> void:
 		cam.size = float(args["ortho"])
 	if args.has("follow") and models.size() > 0:
 		tgt += models[0].global_position * Vector3(1, 0, 1)
+	if args.has("headcam") and models.size() > 0 and models[0] is HumanoidModel:
+		# a câmera acompanha a cabeça (closes de expressões)
+		var hd: Node3D = (models[0] as HumanoidModel).head
+		if hd:
+			tgt = hd.global_position + hd.global_transform.basis * Vector3(0, 0.07, -0.02)
 	cam.position = tgt + Vector3(sin(cam_yaw) * cam_d, cam_h - cam_ty, -cos(cam_yaw) * cam_d)
 	cam.look_at(tgt)
 	if args.has("out") and _t >= t_total and not _shot:

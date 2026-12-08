@@ -9,6 +9,9 @@ robóticas: equalização, compressão leve, variação de altura e andamento.
   f0  festival "cmu_us_slt_arctic_hts"   (mulher)
   f1  pico2wave en-US                    (mulher)
   f2  festival slt mais grave e lenta    (mulher mais velha)
+  m3  festival "rab_diphone"            (homem com sotaque escocês)
+  m4  flite "awb" mais grave             (homem, voz rouca)
+  f3  pico2wave en-GB                    (mulher com sotaque inglês)
   s0  festival "ked_diphone" bem grave, rouca e oca (o esqueleto; só as
       falas skel_*), com o envelope de volume para a sincronia labial
       gravado em audio/voice/lipsync.json
@@ -149,6 +152,137 @@ LINES = {
     "table_3": ("Full house! Read 'em and weep, boys.", "Full house! Chorem, rapazes."),
     "table_4": ("This stew's better than yesterday.", "Esse ensopado está melhor que ontem."),
     "table_5": ("To your health!", "À sua saúde!"),
+    # ---- conversas novas: histórias, reclamações, discussões e piadas
+    # (o terceiro campo é a emoção de quem fala: o rosto e o corpo mudam)
+    "conv_16_0": ("You remember old Hank, the mule skinner?", "Lembra do velho Hank, o tropeiro?", "neutral"),
+    "conv_16_1": ("The one who wrestled a bear for a bottle of rye?", "Aquele que lutou com um urso por uma garrafa de uísque?", "happy"),
+    "conv_16_2": ("Turned out the bear was his brother-in-law in a fur coat.", "No fim o urso era o cunhado dele de casaco de pele.", "happy"),
+    "conv_16_3": ("And Hank still lost!", "E o Hank ainda perdeu!", "laugh"),
+    "conv_17_0": ("That banker charged me interest on interest.", "Aquele banqueiro me cobrou juros sobre juros.", "angry"),
+    "conv_17_1": ("That's how they get rich and we stay dusty.", "É assim que eles enriquecem e a gente continua na poeira.", "angry"),
+    "conv_17_2": ("One day I'll put my money under the mattress like grandpa.", "Um dia eu guardo o dinheiro debaixo do colchão, como o vovô.", "sad"),
+    "conv_18_0": ("You let your hogs into my corn again!", "Você deixou seus porcos entrarem no meu milho de novo!", "angry"),
+    "conv_18_1": ("Your fence has more holes than a sieve!", "A sua cerca tem mais buraco que peneira!", "angry"),
+    "conv_18_2": ("Then mend it with your hog money!", "Então conserta com o dinheiro dos seus porcos!", "angry"),
+    "conv_18_3": ("Fine. Bring the hammer, I'll bring the nails.", "Tá bom. Traz o martelo, eu levo os pregos.", "worry"),
+    "conv_19_0": ("We buried the Miller boy this morning.", "Enterramos o menino dos Miller hoje de manhã.", "sad"),
+    "conv_19_1": ("Fever took him, poor soul. Only nine years old.", "Foi a febre, coitado. Só nove anos.", "sad"),
+    "conv_19_2": ("I'll bring his mother a pie tonight.", "Vou levar uma torta pra mãe dele hoje à noite.", "sad"),
+    "conv_20_0": ("Did you hear? The stage was robbed near the canyon.", "Soube? A diligência foi assaltada perto do cânion.", "worry"),
+    "conv_20_1": ("Again? Third time since spring.", "De novo? Terceira vez desde a primavera.", "surprise"),
+    "conv_20_2": ("The sheriff can't be everywhere at once.", "O xerife não pode estar em todo lugar.", "worry"),
+    "conv_20_3": ("Then the sheriff ought to hire more deputies.", "Então o xerife devia contratar mais ajudantes.", "angry"),
+    "conv_21_0": ("My wife made biscuits so hard I shod my horse with them.", "Minha mulher fez um biscoito tão duro que ferrei o cavalo com ele.", "happy"),
+    "conv_21_1": ("Better tell her that before she hears it from me.", "Melhor contar pra ela antes que ela saiba por mim.", "laugh"),
+    "conv_21_2": ("You do and I'll feed you the whole batch.", "Se contar, te faço comer a fornada inteira.", "laugh"),
+    "conv_22_0": ("Back in Tennessee my pa raised tobacco.", "Lá no Tennessee meu pai plantava fumo.", "neutral"),
+    "conv_22_1": ("Why'd you come west?", "Por que veio pro oeste?", "neutral"),
+    "conv_22_2": ("The war took the farm. Took my brothers too.", "A guerra levou a fazenda. Levou meus irmãos também.", "sad"),
+    "conv_22_3": ("Out here, at least the dust don't ask which side you were on.", "Aqui, pelo menos, a poeira não pergunta de que lado você lutou.", "sad"),
+    "conv_23_0": ("That coffee at the boarding house could raise the dead.", "O café da pensão ressuscita defunto.", "happy"),
+    "conv_23_1": ("Don't let the undertaker hear you. He'll lose business.", "Não deixa o agente funerário ouvir. Ele perde freguesia.", "laugh"),
+    "conv_23_2": ("Ha! He'd bury the pot just to be sure.", "Ha! Ele enterrava o bule só por garantia.", "laugh"),
+    "conv_24_0": ("I don't trust that new fellow at the hotel.", "Não confio naquele sujeito novo do hotel.", "suspicious"),
+    "conv_24_1": ("The one with the fancy boots? Says he sells Bibles.", "O de bota chique? Diz que vende Bíblia.", "suspicious"),
+    "conv_24_2": ("A Bible salesman with a gun on each hip.", "Vendedor de Bíblia com um revólver em cada lado.", "suspicious"),
+    "conv_24_3": ("Maybe he sells the Old Testament. Eye for an eye.", "Vai ver vende o Velho Testamento. Olho por olho.", "happy"),
+    "conv_25_0": ("My back is killing me. I've been splitting rails all week.", "Minhas costas estão me matando. Rachei mourão a semana toda.", "tired"),
+    "conv_25_1": ("Go see Doc. He's got a liniment that smells like a mule.", "Vai no doutor. Ele tem um unguento com cheiro de mula.", "neutral"),
+    "conv_25_2": ("Does it work?", "Funciona?", "neutral"),
+    "conv_25_3": ("No, but you'll forget about your back.", "Não, mas você esquece das costas.", "laugh"),
+    "conv_26_0": ("You owe me two dollars from the card game.", "Você me deve dois dólares do carteado.", "angry"),
+    "conv_26_1": ("I owe you nothing. You had an ace in your sleeve.", "Não te devo nada. Você tinha um ás na manga.", "angry"),
+    "conv_26_2": ("That's a lie and you know it!", "Isso é mentira e você sabe!", "angry"),
+    "conv_26_3": ("Then roll up your sleeve and prove it.", "Então arregaça a manga e prova.", "suspicious"),
+    "conv_27_0": ("The church needs a new bell rope.", "A igreja precisa de uma corda nova pro sino.", "neutral"),
+    "conv_27_1": ("The old one snapped during the wedding last Sunday.", "A velha arrebentou no casamento de domingo.", "surprise"),
+    "conv_27_2": ("The groom took it as a sign and ran off.", "O noivo achou que era sinal e fugiu.", "laugh"),
+    "conv_28_0": ("Have you seen my boy? He went to the creek at noon.", "Viu meu menino? Ele foi pro riacho ao meio-dia.", "worry"),
+    "conv_28_1": ("I saw him by the livery, feeding the horses.", "Vi ele no estábulo, dando comida pros cavalos.", "neutral"),
+    "conv_28_2": ("Thank the Lord. I'll tan his hide when I find him.", "Graças a Deus. Vou dar uma coça nele quando achar.", "angry"),
+    "conv_29_0": ("When I was young I rode with the Pony Express.", "Quando era moço eu cavalgava no correio a cavalo.", "happy"),
+    "conv_29_1": ("Must've been a hard life.", "Devia ser uma vida dura.", "neutral"),
+    "conv_29_2": ("Two hundred miles a day, Indians, rivers, blizzards.", "Trezentos quilômetros por dia, rios, nevascas.", "neutral"),
+    "conv_29_3": ("And now I can't climb the hotel stairs without a rest.", "E agora não subo a escada do hotel sem descansar.", "sad"),
+    "conv_30_0": ("They're raising the price of whiskey again.", "Vão aumentar o preço do uísque de novo.", "angry"),
+    "conv_30_1": ("That's it. I'm taking the pledge.", "Pronto. Vou largar a bebida.", "worry"),
+    "conv_30_2": ("You took the pledge last month.", "Você largou mês passado.", "suspicious"),
+    "conv_30_3": ("And it was the worst week of my life.", "E foi a pior semana da minha vida.", "laugh"),
+    "conv_31_0": ("The doctor's daughter is getting married.", "A filha do doutor vai casar.", "happy"),
+    "conv_31_1": ("To that telegraph boy? He blushes when he says hello.", "Com aquele rapaz do telégrafo? Ele fica vermelho pra dar bom dia.", "surprise"),
+    "conv_31_2": ("Well, he must've said more than hello.", "Bom, ele deve ter dito mais que bom dia.", "laugh"),
+    # ---- comentários sobre o que acontece na cidade
+    "ev_shots_0": ("Gunshots! Get off the street!", "Tiros! Saiam da rua!", "fear"),
+    "ev_shots_1": ("Lord almighty, somebody's shooting!", "Deus do céu, alguém está atirando!", "fear"),
+    "ev_shots_2": ("Somebody fetch the sheriff!", "Alguém chame o xerife!", "fear"),
+    "ev_after_0": ("Did you hear that shooting earlier?", "Ouviu aquele tiroteio mais cedo?", "worry"),
+    "ev_after_1": ("This town ain't safe no more.", "Essa cidade não é mais segura.", "worry"),
+    "ev_after_2": ("I nearly dropped my groceries when the shooting started.", "Quase derrubei as compras quando começou o tiroteio.", "worry"),
+    "ev_body_0": ("Lord have mercy, that man's dead!", "Deus tenha piedade, esse homem está morto!", "fear"),
+    "ev_body_1": ("Somebody cover him up. There's children around.", "Alguém cubra ele. Tem criança por perto.", "sad"),
+    "ev_train_0": ("There goes the train. Right on time for once.", "Lá vai o trem. Na hora, pra variar.", "happy"),
+    "ev_train_1": ("I'm waiting on a package from Saint Louis.", "Estou esperando uma encomenda de Saint Louis.", "neutral"),
+    "ev_rain_0": ("Rain! Finally, praise be!", "Chuva! Finalmente, graças a Deus!", "happy"),
+    "ev_rain_1": ("Get inside before you're soaked to the bone.", "Entra antes de ficar encharcado até os ossos.", "worry"),
+    "ev_storm_0": ("That thunder's close. Get the horses in!", "Esse trovão está perto. Recolhe os cavalos!", "fear"),
+    "ev_dust_0": ("Dust storm coming! Cover your face!", "Tempestade de areia! Cubra o rosto!", "fear"),
+    "ev_late_0": ("Getting late. I ought to be in bed.", "Está ficando tarde. Eu já devia estar na cama.", "tired"),
+    "ev_heat_0": ("Hot enough to fry an egg on a saddle.", "Calor de fritar ovo na sela.", "tired"),
+    "ev_morning_0": ("Another day, another dollar. If I'm lucky.", "Mais um dia, mais um dólar. Se eu tiver sorte.", "tired"),
+    # ---- reações ao jogador
+    "react_aim_0": ("Easy, mister! I ain't armed!", "Calma, moço! Eu não estou armado!", "fear"),
+    "react_aim_1": ("Please, don't shoot! I got a family!", "Por favor, não atire! Eu tenho família!", "fear"),
+    "react_aim_2": ("Take whatever you want, just put that gun down!", "Leva o que quiser, só abaixa essa arma!", "fear"),
+    "react_gun_0": ("Put that iron away, friend. This is a peaceful town.", "Guarda esse ferro, amigo. Essa cidade é pacata.", "worry"),
+    "react_gun_1": ("Careful where you point that thing.", "Cuidado pra onde aponta essa coisa.", "worry"),
+    "react_bump_0": ("Hey! Watch where you're going!", "Ei! Olha por onde anda!", "angry"),
+    "react_bump_1": ("Mind your elbows, stranger.", "Cuidado com os cotovelos, forasteiro.", "angry"),
+    "react_bump_2": ("Well, excuse you!", "Ora, com licença, hein!", "angry"),
+    "react_stare_0": ("Something on my face, mister?", "Tem alguma coisa na minha cara, moço?", "suspicious"),
+    "react_stare_1": ("You lost, stranger?", "Está perdido, forasteiro?", "suspicious"),
+    "react_hero_0": ("Thank you for what you did for this town, mister.", "Obrigado pelo que fez por essa cidade, moço.", "happy"),
+    "react_hero_1": ("There goes a good man. They don't make many like him.", "Lá vai um homem bom. Não fazem muitos assim.", "happy"),
+    "react_villain_0": ("Stay away from my family.", "Fique longe da minha família.", "fear"),
+    "react_villain_1": ("That's the one they talk about. Don't look at him.", "É aquele de quem falam. Não olha pra ele.", "fear"),
+    "react_wanted_0": ("That's the face from the poster! Sheriff!", "É a cara do cartaz! Xerife!", "fear"),
+    "react_shot_near_0": ("You nearly took my head off, you fool!", "Quase arrancou minha cabeça, seu doido!", "angry"),
+    "react_hello_0": ("Afternoon, mister.", "Boa tarde, moço.", "neutral"),
+    "react_hello_1": ("Nice day, ain't it?", "Bonito dia, não é?", "happy"),
+    "react_hello_2": ("Evening.", "Boa noite.", "neutral"),
+    "react_hello_3": ("Welcome to Pedra Seca, stranger.", "Bem-vindo a Pedra Seca, forasteiro.", "happy"),
+    # ---- pedir ajuda e resposta da lei
+    "help_0": ("Sheriff! There's trouble in the street!", "Xerife! Tem confusão na rua!", "fear"),
+    "help_1": ("Deputy! Somebody's shooting near the saloon!", "Ajudante! Tem gente atirando perto do saloon!", "fear"),
+    "law_reply_0": ("Stay here. I'll handle it.", "Fique aqui. Eu cuido disso.", "angry"),
+    "law_reply_1": ("Get inside and bar the door.", "Entre e tranque a porta.", "worry"),
+    # ---- informações sobre a cidade (quando o jogador pergunta)
+    "info_0": ("The bank's on the main street. Don't get any ideas.", "O banco fica na rua principal. Nem pense besteira.", "suspicious"),
+    "info_1": ("Best coffee is at Rosa's boarding house. Best whiskey too, if you ask quietly.", "O melhor café é na pensão da Rosa. O melhor uísque também, se pedir baixinho.", "happy"),
+    "info_2": ("If you need a doctor, Doc Amaral is across from the store.", "Se precisar de médico, o doutor Amaral fica em frente ao armazém.", "neutral"),
+    "info_3": ("The train stops twice a day at the station, east end of town.", "O trem para duas vezes por dia na estação, na ponta leste.", "neutral"),
+    "info_4": ("Poço Fundo is the adobe village down the west road. Good people.", "Poço Fundo é o vilarejo de adobe na estrada oeste. Gente boa.", "happy"),
+    "info_5": ("Águas Claras is down the green valley, by the river. Prettier than here.", "Águas Claras fica no vale verde, perto do rio. Mais bonita que aqui.", "neutral"),
+    "info_6": ("Stay clear of the canyon at night. The Varga gang rides there.", "Fique longe do cânion à noite. A gangue Varga anda por lá.", "worry"),
+    "info_7": ("The livery will keep your horse fed for a few coins.", "O estábulo cuida do seu cavalo por umas moedas.", "neutral"),
+    "info_8": ("Church bell rings at six, noon and six. Mass at nine on Sundays.", "O sino toca às seis, ao meio-dia e às seis. Missa às nove no domingo.", "neutral"),
+    # ---- profissões novas
+    "stable_0": ("Mornin'. I'll brush him down and give him oats.", "Bom dia. Vou escovar ele e dar aveia.", "happy"),
+    "stable_1": ("That's a fine animal. Treat him right and he'll carry you to Mexico.", "Bonito animal. Trate bem que ele te leva até o México.", "happy"),
+    "stable_2": ("Mind the gray mare. She bites.", "Cuidado com a égua tordilha. Ela morde.", "worry"),
+    "thief_0": ("Oh, pardon me, mister. Clumsy me.", "Ah, desculpe, moço. Que desastrado.", "happy"),
+    "thief_1": ("Alright, alright! Here's your money back!", "Tá bom, tá bom! Toma seu dinheiro de volta!", "fear"),
+    "thief_2": ("You'll never catch me, old timer!", "Você nunca vai me pegar, velhote!", "laugh"),
+    "traveler_0": ("Long ride from Kansas City. Is there a decent hotel?", "Longa viagem de Kansas City. Tem hotel decente aqui?", "tired"),
+    "traveler_1": ("I'm heading to California. Gold or nothing!", "Estou indo pra Califórnia. Ouro ou nada!", "happy"),
+    "traveler_2": ("Nice little town. Quiet. Too quiet, maybe.", "Cidadezinha bonita. Calma. Calma demais, talvez.", "suspicious"),
+    "cowboy_0": ("Herd's thirsty. Creek's dry. Same old story.", "A boiada está com sede. O riacho secou. A mesma história.", "tired"),
+    "cowboy_1": ("Spent three days chasing a stray calf. Found it asleep by the windmill.", "Passei três dias atrás de um bezerro perdido. Achei dormindo no catavento.", "laugh"),
+    "farmer_0": ("If it don't rain soon, the corn won't make it.", "Se não chover logo, o milho não vinga.", "worry"),
+    "farmer_1": ("Crows ate half my seed. The scarecrow's useless.", "Os corvos comeram metade da semente. O espantalho não serve pra nada.", "angry"),
+    "gambler_0": ("Care for a hand of poker, friend? Friendly stakes.", "Quer uma mão de pôquer, amigo? Apostas amigáveis.", "happy"),
+    "gambler_1": ("Lady Luck's been cold to me all week.", "A sorte anda fria comigo a semana toda.", "sad"),
+    # ---- tosse, bocejo e outras pequenas falas sem palavras
+    "yawn_0": ("Aaah... hmm.", "(boceja)", "tired"),
     # Zé Ossada, o esqueleto (só na voz s0)
     "skel_greet_0": ("Howdy, partner! Don't mind me, I'm all skin and bones. Mostly bones.", "Olá, parceiro! Não repare, sou só pele e osso. Mais osso."),
     "skel_greet_1": ("Well, look who's still breathing! Lucky you.", "Ora, vejam quem ainda respira! Sorte sua."),
@@ -174,7 +308,7 @@ LINES = {
     "skel_barber_0": ("Just a little off the top. There ain't much left.", "Só aparar em cima. Não sobrou muita coisa."),
 }
 
-VOICES = ["m0", "m1", "m2", "f0", "f1", "f2"]
+VOICES = ["m0", "m1", "m2", "m3", "m4", "f0", "f1", "f2", "f3"]
 
 
 def run(cmd, **kw):
@@ -192,6 +326,12 @@ def synth(text, voice, wav):
         run(["text2wave", "-eval", "(voice_cmu_us_slt_arctic_hts)", "-o", wav], input=text.encode())
     elif voice == "f1":
         run(["pico2wave", "-l", "en-US", "-w", wav, text])
+    elif voice == "m3":
+        run(["text2wave", "-eval", "(voice_rab_diphone)", "-o", wav], input=text.encode())
+    elif voice == "m4":
+        run(["flite", "-voice", "awb", "-t", text, "-o", wav])
+    elif voice == "f3":
+        run(["pico2wave", "-l", "en-GB", "-w", wav, text])
     elif voice == "s0":
         run(["text2wave", "-eval", "(voice_ked_diphone)", "-o", wav], input=text.encode())
 
@@ -204,6 +344,9 @@ POST = {
     "f0": ["tempo", "0.97", "bass", "+2"],
     "f1": ["pitch", "+40", "tempo", "0.95", "treble", "-2"],
     "f2": ["pitch", "-180", "tempo", "0.92", "bass", "+3"],
+    "m3": ["pitch", "-90", "tempo", "0.95", "bass", "+4"],
+    "m4": ["pitch", "-160", "tempo", "0.93", "bass", "+5", "overdrive", "2", "treble", "-2"],
+    "f3": ["pitch", "-40", "tempo", "0.96", "bass", "+2", "treble", "-2"],
     # esqueleto: grave, arrastado, rouco e "oco" (eco curto de caixa vazia)
     "s0": ["gain", "-5", "pitch", "-300", "tempo", "0.9", "bass", "+6", "overdrive", "4", "echo", "0.8", "0.6", "14", "0.3", "reverb", "18", "channels", "1"],
 }
@@ -214,22 +357,43 @@ def voices_for(lid):
 
 
 def lipsync(paths):
-    """Envelope de volume (30 por segundo) de cada fala do esqueleto, para a
-    mandíbula acompanhar o áudio: letras de 'a' (fechada) a 'z' (aberta)."""
+    """Sincronia labial de cada fala, 30 quadros por segundo:
+    "e" = volume (abertura da boca), "t" = timbre (centróide do espectro:
+    agudo = boca larga, como em "ee"; grave = bico, como em "oo"). Letras de
+    'a' (0) a 'z' (1)."""
     import numpy as np
     out = {}
     for key, path in paths:
-        raw = subprocess.run(["sox", path, "-t", "raw", "-e", "signed", "-b", "16", "-c", "1", "-r", "6000", "-"],
+        raw = subprocess.run(["sox", path, "-t", "raw", "-e", "signed", "-b", "16", "-c", "1", "-r", "8000", "-"],
                              check=True, capture_output=True).stdout
         x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-        hop = 200
+        hop = 8000 // 30
         n = max(1, len(x) // hop)
-        rms = np.array([np.sqrt(np.mean(x[i * hop:(i + 1) * hop] ** 2) + 1e-9) for i in range(n)])
+        rms = np.zeros(n)
+        cen = np.zeros(n)
+        win = np.hanning(hop)
+        freqs = np.fft.rfftfreq(hop, 1.0 / 8000.0)
+        for i in range(n):
+            seg = x[i * hop:(i + 1) * hop]
+            if len(seg) < hop:
+                seg = np.pad(seg, (0, hop - len(seg)))
+            rms[i] = np.sqrt(np.mean(seg ** 2) + 1e-9)
+            sp = np.abs(np.fft.rfft(seg * win))
+            band = (freqs > 200) & (freqs < 3500)
+            cen[i] = np.sum(freqs[band] * sp[band]) / (np.sum(sp[band]) + 1e-9)
         ref = np.percentile(rms, 95) + 1e-6
         v = np.clip((rms / ref - 0.12) / 0.88, 0.0, 1.0) ** 0.8
-        # suaviza um quadro para a mandíbula não tremer
         v = np.convolve(v, [0.25, 0.5, 0.25], mode="same")
-        out[key] = "".join(chr(97 + int(round(min(25, max(0, a * 25))))) for a in v)
+        voiced = v > 0.15
+        if voiced.any():
+            lo, hi = np.percentile(cen[voiced], 10), np.percentile(cen[voiced], 90)
+        else:
+            lo, hi = 800.0, 2000.0
+        t = np.clip((cen - lo) / max(hi - lo, 1.0), 0.0, 1.0)
+        t = np.where(voiced, t, 0.5)
+        t = np.convolve(t, [0.25, 0.5, 0.25], mode="same")
+        enc = lambda a: "".join(chr(97 + int(round(min(25, max(0, q * 25))))) for q in a)
+        out[key] = {"e": enc(v), "t": enc(t)}
     return out
 
 
@@ -248,10 +412,11 @@ def main():
             only = a[7:]
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "lines.json"), "w", encoding="utf-8") as f:
-        json.dump({k: {"en": v[0], "pt": v[1]} for k, v in LINES.items()}, f, ensure_ascii=False, indent=1)
+        json.dump({k: ({"en": v[0], "pt": v[1], "emo": v[2]} if len(v) > 2 else {"en": v[0], "pt": v[1]}) for k, v in LINES.items()}, f, ensure_ascii=False, indent=1)
     with tempfile.TemporaryDirectory() as tmp:
         n = 0
-        for lid, (en, _pt) in LINES.items():
+        for lid, ln in LINES.items():
+            en = ln[0]
             if only and not lid.startswith(only):
                 continue
             for v in voices_for(lid):
@@ -263,7 +428,7 @@ def main():
                 process(raw, v, dst)
                 n += 1
         print("falas geradas:", n)
-    paths = [(f"{lid}_s0", os.path.join(OUT, f"{lid}_s0.ogg")) for lid in LINES if lid.startswith("skel_")]
+    paths = [(f"{lid}_{v}", os.path.join(OUT, f"{lid}_{v}.ogg")) for lid in LINES for v in voices_for(lid)]
     paths = [(k, p) for k, p in paths if os.path.exists(p)]
     with open(os.path.join(OUT, "lipsync.json"), "w", encoding="utf-8") as f:
         json.dump(lipsync(paths), f, indent=0)

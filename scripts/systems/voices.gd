@@ -2,8 +2,10 @@ class_name Voices
 extends RefCounted
 ## Falas gravadas em inglês americano (vozes sintetizadas offline e tratadas;
 ## ver tools/gen_voices.py). Cada fala tem um id e existe em várias vozes:
-## m0..m2 (homens) e f0..f2 (mulheres). O texto aparece no balão e na
-## legenda (com a tradução).
+## m0..m4 (homens) e f0..f3 (mulheres). O texto aparece no balão e na
+## legenda (inglês, tradução ou os dois, conforme Game.subtitles). Cada fala
+## tem uma emoção, que aparece no rosto e no corpo de quem fala, e um
+## envelope de sincronia labial (audio/voice/lipsync.json).
 
 static var _index := {}       # "id" -> {"en": texto, "pt": tradução}
 static var _loaded := false
@@ -32,6 +34,12 @@ static func text(id: String) -> String:
 	return str(e.get("en", ""))
 
 
+static func emotion(id: String) -> String:
+	_load()
+	var e: Dictionary = _index.get(id, {})
+	return str(e.get("emo", ""))
+
+
 static func translation(id: String) -> String:
 	_load()
 	var e: Dictionary = _index.get(id, {})
@@ -55,7 +63,7 @@ static func stream(id: String, voice: String) -> AudioStream:
 		return load(path)
 	# a voz pedida não existe: usa a primeira do mesmo sexo
 	var g := voice.substr(0, 1)
-	for v in ["0", "1", "2"]:
+	for v in ["0", "1", "2", "3", "4"]:
 		var p2 := "res://audio/voice/%s_%s%s.ogg" % [id, g, v]
 		if ResourceLoader.exists(p2):
 			return load(p2)
@@ -89,14 +97,36 @@ static func speak(who: Node3D, speaker: String, id: String, voice: String, pitch
 		p.finished.connect(p.queue_free)
 	var m: Variant = who.get("model")
 	if m is HumanoidModel:
-		(m as HumanoidModel).talking = dur
+		var hm := m as HumanoidModel
+		hm.talking = dur
+		# a boca acompanha o áudio e o rosto mostra a emoção da fala
+		hm.lip_sync(_path_key(st), pitch)
+		var emo := emotion(id)
+		if emo != "" and emo != "neutral":
+			if emo == "laugh":
+				hm.set_emotion("happy", 1.0, dur + 1.5)
+				hm.laugh(minf(dur, 2.5))
+			else:
+				hm.set_emotion(emo, 1.0, dur + 2.5)
+	var tr := translation(id)
 	if Dialogues.inst:
-		Dialogues.inst.bubble(who, en, dur)
+		Dialogues.inst.bubble(who, tr if Game.subtitles == 3 and tr != "" else en, dur)
 	var pl: Node3D = Game.player
-	if pl and pl.global_position.distance_to(who.global_position) < 14.0 and (Dialogues.inst == null or not Dialogues.inst.quiet):
-		var tr := translation(id)
-		Game.subtitle.emit(speaker, en + ("\n(" + tr + ")" if tr != "" else ""), dur)
+	if Game.subtitles > 0 and pl and pl.global_position.distance_to(who.global_position) < 14.0 and (Dialogues.inst == null or not Dialogues.inst.quiet):
+		var line := en
+		if Game.subtitles == 2 and tr != "":
+			line = en + "\n(" + tr + ")"
+		elif Game.subtitles == 3 and tr != "":
+			line = tr
+		Game.subtitle.emit(speaker, line, dur)
 	return dur
+
+
+## Chave da sincronia labial ("id_voz") a partir do arquivo de áudio.
+static func _path_key(st: AudioStream) -> String:
+	if st == null:
+		return ""
+	return st.resource_path.get_file().get_basename()
 
 
 ## Fala de um morador conforme a profissão (ou um cumprimento).
@@ -121,5 +151,6 @@ static func say_job(n: Node3D, job: String, voice: String, speaker: String) -> f
 	return speak(n, speaker, options[randi() % options.size()], voice, _pitch_of(n))
 
 
+## Cada personagem tem um tom de voz próprio (mais grave ou mais agudo).
 static func _pitch_of(n: Node) -> float:
-	return 0.94 + float(hash(n.name) % 100) * 0.0012
+	return 0.91 + float(absi(hash(str(n.name))) % 100) * 0.0018

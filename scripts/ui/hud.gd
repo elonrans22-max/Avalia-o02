@@ -354,7 +354,7 @@ func _build_menus() -> void:
 	var ctl := _label(
 		"WASD mover · Shift correr/esporear · Espaço pular · Mouse olhar · Botão direito mirar · Esquerdo atirar\n" +
 		"Q Foco (câmera lenta: marque alvos e solte) · R recarregar · 1/2 trocar arma · E interagir/montar · H assobiar cavalo\n" +
-		"T tônico · V trocar ombro · M mapa · Esc pausa · F5 salvar · F9 carregar", 18, Color(0.9, 0.85, 0.72), font_body)
+		"T tônico · V trocar ombro · M mapa · L legendas · Esc pausa · F5 salvar · F9 carregar", 18, Color(0.9, 0.85, 0.72), font_body)
 	ctl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	ctl.position = Vector2(-700, -180)
 	ctl.size = Vector2(1400, 100)
@@ -376,6 +376,10 @@ func _build_menus() -> void:
 		var i := (levels.find(Game.mouse_sensitivity) + 1) % 3
 		Game.mouse_sensitivity = levels[i]
 		sens_btn.text = "Sensibilidade do mouse: " + names[i])
+	var sub_btn := _button(vb, "Legendas: " + Game.SUBTITLE_NAMES[Game.subtitles], func(): pass)
+	sub_btn.pressed.connect(func():
+		Game.subtitles = (Game.subtitles + 1) % 4
+		sub_btn.text = "Legendas: " + Game.SUBTITLE_NAMES[Game.subtitles])
 	_button(vb, "Salvar jogo", func(): Game.save_game())
 	_button(vb, "Carregar jogo", func():
 		set_paused(false)
@@ -580,6 +584,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("map") and not pause_panel.visible:
 		toggle_map()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("subtitles"):
+		Game.subtitles = (Game.subtitles + 1) % 4
+		notify("Legendas: " + Game.SUBTITLE_NAMES[Game.subtitles])
 	elif event.is_action_pressed("quick_save"):
 		Game.save_game()
 	elif event.is_action_pressed("quick_load"):

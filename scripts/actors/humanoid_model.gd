@@ -89,6 +89,58 @@ var _glance_to := Vector2.ZERO
 var _glance_t := 2.0
 var _exert := 0.0
 var _life_t := 0.0
+## ---- gestos (GestureRig): em laço (gesture, -1 nenhum) e de uma vez
+var gesture := -1
+var shot_until := 0.0
+var _shot_t := 0.0
+var _gest_props := -1
+var _smoke_t := 0.0
+var _jaw_pulse: Array = []      # [início, fim, abertura] (bocejo, tosse)
+## ---- rosto
+## Emoção atual (ver EMOTIONS) e quanto dela aparece (0..1). emotion_time > 0
+## faz a emoção voltar sozinha para "neutral" depois desse tempo.
+var emotion := "neutral"
+var emotion_amt := 0.0
+var emotion_time := 0.0
+var face_extra := {}       # pesos fixos somados (prévia e cenas)
+var jaw_extra := 0.0       # abertura extra da boca (bocejo, susto...)
+var laughing := 0.0        # > 0: gargalhando por esse tempo
+var face_mi: MeshInstance3D
+var _bsi := PackedInt32Array()
+var _fw := PackedFloat32Array()   # pesos atuais das formas
+var _jaw := 0.0
+var _blink := 0.0
+var _blink_t := 2.0
+var _blink_dir := 0
+var _eye := Vector2.ZERO
+var _sacc := Vector2.ZERO
+var _sacc_t := 0.5
+var _look_tgt := Vector2.ZERO
+var _lip := PackedByteArray()
+var _lip_tim := PackedByteArray()
+var _lip_t := -1.0
+var _lip_rate := 30.0
+var _face_near := false
+var _gest := Vector3.ZERO     # gesto das mãos ao falar (lado, força, fase)
+var _gest_t := 0.0
+var _emo_body := 0.0
+static var _lipsync: Dictionary = {}
+static var EYE_DIV := 0.16
+static var _lipsync_loaded := false
+
+## Expressões: pesos das formas (FaceRig.SHAPES), abertura da boca e postura.
+const EMOTIONS := {
+	"neutral": {},
+	"happy": {"smile": 0.75, "squint": 0.35, "brow_up": 0.12},
+	"laugh": {"smile": 1.0, "squint": 0.75, "brow_up": 0.25, "jaw": 0.1},
+	"sad": {"frown": 0.75, "brow_sad": 0.95, "squint": 0.1},
+	"angry": {"brow_angry": 1.0, "frown": 0.35, "sneer": 0.35, "squint": 0.3},
+	"fear": {"brow_up": 0.75, "brow_sad": 0.7, "wide": 0.55, "jaw": 0.05},
+	"surprise": {"brow_up": 1.0, "pucker": 0.25, "jaw": 0.13},
+	"worry": {"brow_sad": 0.65, "frown": 0.3, "pucker": 0.12},
+	"suspicious": {"squint": 0.65, "sneer": 0.35, "brow_angry": 0.35},
+	"tired": {"brow_sad": 0.25, "blink": 0.45, "frown": 0.15},
+}
 
 
 func _ready() -> void:
@@ -155,6 +207,7 @@ func _build() -> void:
 	set_holding(0)
 	_build_tree()
 	_last_pos = global_position
+	_face_setup()
 
 
 ## Malhas do corpo, da cabeça e do chapéu (subclasses podem trocar).
@@ -225,6 +278,8 @@ func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	if ec.a <= 0.0:
 		ec = [Color(0.3, 0.19, 0.1), Color(0.22, 0.14, 0.08), Color(0.3, 0.42, 0.5), Color(0.33, 0.38, 0.25), Color(0.4, 0.4, 0.42)][rng.randi() % 5]
 	m["eyes"] = _shader_mat("res://shaders/char/eye.gdshader", {"iris_color": ec})
+	m["teeth"] = _shader_mat("res://shaders/char/teeth.gdshader", {"stain": rng.randf_range(0.15, 0.7)})
+	m["mouth"] = _shader_mat("res://shaders/char/mouth.gdshader", {})
 	m["hair"] = _shader_mat("res://shaders/char/hair.gdshader", {"color": hair, "gray": 0.45 if older else 0.0})
 	var pat_col := shirt.darkened(0.45).lerp(Color(0.45, 0.1, 0.08), 0.4)
 	m["shirt"] = _fabric(shirt, 0, {"pattern": shirt_pattern, "pattern_color": pat_col, "pattern_scale": 18.0 if shirt_pattern == 1 else 30.0, "wear": 0.3})
@@ -328,7 +383,21 @@ func _build_tree() -> void:
 	bt.connect_node("act", 1, "act_bs")
 	bt.connect_node("cower", 0, "act")
 	bt.connect_node("cower", 1, "cower_a")
-	bt.connect_node("carry", 0, "cower")
+	# gestos: os de corpo inteiro por cima de tudo que é "parado", os de
+	# tronco só na parte de cima (dá para andar acenando)
+	var full_pts: Array = []
+	var up_pts: Array = []
+	for e in GestureRig.Gest.size():
+		(full_pts if GestureRig.is_full(e) else up_pts).append(["gest_%d" % e, float(e)])
+	bt.add_node("gest_f_bs", _bs(full_pts, true))
+	bt.add_node("gest_f", AnimationNodeBlend2.new())
+	bt.add_node("gest_u_bs", _bs(up_pts, true))
+	bt.add_node("gest_u", _filtered(HumanRig.UPPER))
+	bt.connect_node("gest_f", 0, "cower")
+	bt.connect_node("gest_f", 1, "gest_f_bs")
+	bt.connect_node("gest_u", 0, "gest_f")
+	bt.connect_node("gest_u", 1, "gest_u_bs")
+	bt.connect_node("carry", 0, "gest_u")
 	bt.connect_node("carry", 1, "carry_bs")
 	bt.connect_node("aim", 0, "carry")
 	bt.connect_node("aim", 1, "aim_bs")
@@ -338,7 +407,28 @@ func _build_tree() -> void:
 	bt.connect_node("dis_seek", 0, "dis_a")
 	bt.connect_node("dis", 0, "reload")
 	bt.connect_node("dis", 1, "dis_seek")
-	bt.connect_node("death", 0, "dis")
+	var fpts: Array = []
+	var upts: Array = []
+	for sh in GestureRig.Shot.size():
+		(upts if GestureRig.is_upper_shot(sh) else fpts).append(["shot_%d" % sh, float(sh)])
+	bt.add_node("shot_f_bs", _bs(fpts, true))
+	bt.add_node("shot_u_bs", _bs(upts, true))
+	var osf := AnimationNodeOneShot.new()
+	osf.fadein_time = 0.2
+	osf.fadeout_time = 0.3
+	bt.add_node("shot_f", osf)
+	var osu := AnimationNodeOneShot.new()
+	osu.fadein_time = 0.15
+	osu.fadeout_time = 0.25
+	osu.filter_enabled = true
+	for n: String in HumanRig.UPPER:
+		osu.set_filter_path(NodePath("Skeleton:" + n), true)
+	bt.add_node("shot_u", osu)
+	bt.connect_node("shot_f", 0, "dis")
+	bt.connect_node("shot_f", 1, "shot_f_bs")
+	bt.connect_node("shot_u", 0, "shot_f")
+	bt.connect_node("shot_u", 1, "shot_u_bs")
+	bt.connect_node("death", 0, "shot_u")
 	bt.connect_node("death", 1, "seek")
 	bt.connect_node("output", 0, "death")
 	tree.tree_root = bt
@@ -346,7 +436,7 @@ func _build_tree() -> void:
 	add_child(tree)
 	tree.active = true
 	tree.set("parameters/idle/blend_position", float(idle_style))
-	for k: String in ["move", "air", "riding", "sitting", "act", "cower", "carry", "aim", "reload", "dis", "death"]:
+	for k: String in ["move", "air", "riding", "sitting", "act", "cower", "carry", "aim", "reload", "dis", "death", "gest_f", "gest_u"]:
 		_w[k] = 0.0
 	# começa já posado
 	_frame = randi() % 8
@@ -417,6 +507,36 @@ func play_death(push_dir: Vector3) -> void:
 		tree.set("parameters/seek/seek_request", 0.0)
 	_death_t = 0.0
 	reloading = false
+
+
+## Toca uma animação de uma vez (GestureRig.Shot). Devolve a duração.
+func play_shot(kind: int) -> float:
+	if tree == null or dead:
+		return 0.0
+	var up := GestureRig.is_upper_shot(kind)
+	var node := "shot_u" if up else "shot_f"
+	tree.set("parameters/%s_bs/blend_position" % node, float(kind))
+	tree.set("parameters/%s/request" % node, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	var L: float = GestureRig.SHOT_LEN[kind]
+	shot_until = _shot_t + L
+	# o rosto acompanha
+	match kind:
+		GestureRig.Shot.YAWN:
+			_jaw_pulse = [_shot_t + 0.5, _shot_t + 2.1, 0.26]
+			set_emotion("tired", 0.8, L + 1.0)
+		GestureRig.Shot.COUGH:
+			_jaw_pulse = [_shot_t + 0.3, _shot_t + 1.3, 0.09]
+			set_emotion("worry", 0.5, L)
+		GestureRig.Shot.STARTLE, GestureRig.Shot.STUMBLE:
+			set_emotion("surprise", 1.0, 1.6)
+		GestureRig.Shot.STRETCH, GestureRig.Shot.WAKE_UP:
+			_jaw_pulse = [_shot_t + 0.6, _shot_t + 1.6, 0.18]
+			set_emotion("tired", 0.6, L)
+	return L
+
+
+func shot_playing() -> bool:
+	return _shot_t < shot_until
 
 
 ## Toca a descida do cavalo (estado "dismount"; quem chama volta para
@@ -512,6 +632,40 @@ func _update_params(dt: float) -> void:
 	tree.set("parameters/aim_bs/blend_position", float(hold))
 	_blend("reload", 1.0 if reloading and not riding else 0.0, 6.0, dt)
 	_blend("dis", 1.0 if state == "dismount" else 0.0, 20.0, dt)
+	# gestos: só com as mãos livres (sem arma, sem cavalo, sem atividade)
+	_shot_t += dt
+	var free := not riding and not aiming and state != "cower" and state != "dismount" and holding == 0
+	var full := gesture >= 0 and GestureRig.is_full(gesture)
+	_blend("gest_f", 1.0 if (full and free and not acting) else 0.0, 4.0, dt)
+	if full:
+		# os de corpo inteiro somem quando a pessoa anda
+		_w["gest_f"] = minf(float(_w["gest_f"]), 1.0 - mw)
+		tree.set("parameters/gest_f/blend_amount", _w["gest_f"])
+		tree.set("parameters/gest_f_bs/blend_position", float(gesture))
+	var gu := _blend("gest_u", 1.0 if (gesture >= 0 and not full and free and not acting) else 0.0, 5.0, dt)
+	if gesture >= 0 and not full:
+		tree.set("parameters/gest_u_bs/blend_position", float(gesture))
+	# objetos do gesto (cigarro, xícara, garrafa)
+	var gp := gesture if (gesture >= 0 and GestureRig.GEST_PROPS.has(gesture) and maxf(gu, float(_w["gest_f"])) > 0.5) else -1
+	if gp != _gest_props and _prop_act < 0:
+		_gest_props = gp
+		for c in prop_r.get_children():
+			c.queue_free()
+		for c in prop_l.get_children():
+			c.queue_free()
+		if gp >= 0:
+			var pr: Array = GestureRig.GEST_PROPS[gp]
+			if str(pr[0]) != "":
+				HandProps.attach(prop_r, str(pr[0]))
+			if str(pr[1]) != "":
+				HandProps.attach(prop_l, str(pr[1]))
+	# fumaça: solta a baforada depois de tragar
+	if gesture == GestureRig.Gest.SMOKE and gp >= 0:
+		var L: float = GestureRig.GEST_LEN[gesture]
+		var ph := fposmod(_shot_t, L) / L
+		if ph > 0.44 and _smoke_t < 0.44:
+			Fx.smoke_puff(head.global_position + global_transform.basis * Vector3(0, 0.0, -0.15), global_transform.basis * Vector3(0.0, 0.25, -0.6))
+		_smoke_t = ph
 
 
 func _rot_global(b: int, r: Basis) -> void:
@@ -550,6 +704,7 @@ func _post(dt: float) -> void:
 			var yaw := atan2(-to.x, -to.z)
 			if absf(yaw) < 1.9:
 				tgt = Vector2(clampf(yaw, -1.0, 1.0), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.4, 0.35))
+		_look_tgt = tgt
 		_look = _look.lerp(tgt, clampf(dt * 3.0, 0.0, 1.0))
 		if _look.length_squared() > 0.0001:
 			if state == "ride" or state == "sit" or state == "act":
@@ -558,8 +713,10 @@ func _post(dt: float) -> void:
 			_rot_global(_B["neck"], Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, -_look.y * 0.4))
 			_rot_global(_B["head"], Basis(Vector3.UP, _look.x * 0.6) * Basis(Vector3.RIGHT, -_look.y * 0.6))
 		_life(dt)
+		_emotion_body(dt)
 		if talking > 0.0:
 			_talk_motion(dt)
+		_face(dt)
 	if _skirt:
 		_update_skirt(dt)
 
@@ -618,6 +775,233 @@ func _talk_motion(dt: float) -> void:
 	_rot_global(_B["neck"], Basis(Vector3.UP, 0.05 * sin(t * 0.9) * k))
 
 
+# ------------------------------------------------------------ rosto
+func _face_setup() -> void:
+	for c in skeleton.get_children():
+		if c is MeshInstance3D and c.name == "Head":
+			face_mi = c
+	if face_mi == null or face_mi.mesh == null:
+		return
+	_bsi.resize(FaceRig.SHAPES.size())
+	_fw.resize(FaceRig.SHAPES.size())
+	for i in FaceRig.SHAPES.size():
+		_bsi[i] = face_mi.find_blend_shape_by_name(FaceRig.SHAPES[i])
+	_blink_t = randf_range(0.5, 4.0)
+
+
+## Muda a emoção (com tempo para voltar ao normal; 0 = fica).
+func set_emotion(e: String, amount := 1.0, hold := 0.0) -> void:
+	if not EMOTIONS.has(e):
+		e = "neutral"
+	emotion = e
+	emotion_amt = amount
+	emotion_time = hold
+
+
+## Gargalhada: rosto, boca abrindo em soluços e ombros sacudindo.
+func laugh(t := 2.2) -> void:
+	laughing = maxf(laughing, t)
+
+
+## Carrega a sincronia labial de uma fala (envelope gravado por
+## tools/gen_voices.py). rate acompanha o pitch com que o áudio toca.
+func lip_sync(key: String, rate := 1.0) -> void:
+	if not _lipsync_loaded:
+		_lipsync_loaded = true
+		var f := FileAccess.open("res://audio/voice/lipsync.json", FileAccess.READ)
+		if f:
+			var d: Variant = JSON.parse_string(f.get_as_text())
+			if d is Dictionary:
+				_lipsync = d
+	if not _lipsync.has(key):
+		_lip = PackedByteArray()
+		_lip_t = -1.0
+		return
+	var e: Variant = _lipsync[key]
+	if e is Dictionary:
+		_lip = str(e.get("e", "")).to_ascii_buffer()
+		_lip_tim = str(e.get("t", "")).to_ascii_buffer()
+	else:
+		_lip = str(e).to_ascii_buffer()
+		_lip_tim = PackedByteArray()
+	_lip_t = 0.0
+	_lip_rate = 30.0 * rate
+
+
+func _face(dt: float) -> void:
+	if face_mi == null or _bsi.is_empty():
+		return
+	if emotion_time > 0.0:
+		emotion_time -= dt
+		if emotion_time <= 0.0:
+			emotion = "neutral"
+	laughing = maxf(0.0, laughing - dt)
+	# longe da câmera o rosto não aparece: deixa neutro uma vez e para
+	var cam := get_viewport().get_camera_3d()
+	var near := cam != null and global_position.distance_squared_to(cam.global_position) < 700.0
+	if not near:
+		if _face_near:
+			_face_near = false
+			for i in _bsi.size():
+				if _bsi[i] >= 0:
+					face_mi.set_blend_shape_value(_bsi[i], 0.0)
+			face_mi.set_instance_shader_parameter("mouth_open", 0.0)
+			skeleton.set_bone_pose_rotation(_B["jaw"], Quaternion.IDENTITY)
+		return
+	_face_near = true
+	var want := PackedFloat32Array()
+	want.resize(_bsi.size())
+	var emo: Dictionary = EMOTIONS.get(emotion, {})
+	var ea := emotion_amt
+	var jaw_t := 0.0
+	var blink_hold := 0.0
+	if laughing > 0.0:
+		emo = EMOTIONS["laugh"]
+		ea = clampf(laughing * 2.0, 0.0, 1.0)
+	for k: String in emo:
+		var v: float = emo[k] * ea
+		if k == "jaw":
+			jaw_t += v
+		elif k == "blink":
+			blink_hold = v
+		else:
+			var i := FaceRig.SHAPES.find(k)
+			if i >= 0:
+				want[i] += v
+	for k: String in face_extra:
+		if k == "jaw":
+			jaw_t += float(face_extra[k])
+		else:
+			var i := FaceRig.SHAPES.find(k)
+			if i >= 0:
+				want[i] += float(face_extra[k])
+	if dead:
+		want.fill(0.0)
+		blink_hold = 0.7
+		jaw_t = 0.08
+	# ---- fala: mandíbula pelo volume, boca larga ou em bico pelo timbre
+	if _lip_t >= 0.0:
+		_lip_t += dt
+		var fi := _lip_t * _lip_rate
+		var i0 := int(fi)
+		if i0 + 1 >= _lip.size():
+			_lip_t = -1.0
+		else:
+			var f := fi - float(i0)
+			var a := lerpf(float(_lip[i0] - 97), float(_lip[i0 + 1] - 97), f) / 25.0
+			jaw_t += a * 0.16
+			if _lip_tim.size() > i0 + 1:
+				var tm := lerpf(float(_lip_tim[i0] - 97), float(_lip_tim[i0 + 1] - 97), f) / 25.0
+				want[FaceRig.S.WIDE] += clampf((tm - 0.5) * 1.6, 0.0, 0.7) * minf(a * 2.0, 1.0)
+				want[FaceRig.S.PUCKER] += clampf((0.45 - tm) * 1.6, 0.0, 0.6) * minf(a * 2.0, 1.0)
+	elif talking > 0.0:
+		# sem envelope gravado: sílabas no ritmo da fala
+		var t := _life_t
+		var syl := maxf(0.0, sin(t * 13.0)) * (0.55 + 0.45 * sin(t * 3.1))
+		jaw_t += syl * 0.11 * clampf(talking * 3.0, 0.0, 1.0)
+		want[FaceRig.S.WIDE] += maxf(0.0, sin(t * 4.3)) * 0.25
+	if laughing > 0.0:
+		# "ha-ha-ha": a boca abre e fecha em soluços
+		jaw_t += (0.1 + 0.08 * absf(sin(_life_t * 17.0))) * clampf(laughing * 2.0, 0.0, 1.0)
+	jaw_t += jaw_extra
+	if _jaw_pulse.size() == 3:
+		var a0: float = _jaw_pulse[0]
+		var a1: float = _jaw_pulse[1]
+		if _shot_t > a1:
+			_jaw_pulse = []
+		elif _shot_t > a0:
+			jaw_t += float(_jaw_pulse[2]) * sin(PI * (_shot_t - a0) / (a1 - a0))
+	# ---- olhos: vão antes da cabeça e dão pequenas sacadas
+	_sacc_t -= dt
+	if _sacc_t <= 0.0:
+		_sacc_t = randf_range(0.35, 2.2) if talking <= 0.0 else randf_range(0.6, 1.6)
+		_sacc = Vector2(randf_range(-0.09, 0.09), randf_range(-0.05, 0.04))
+		if emotion == "fear" or emotion == "suspicious":
+			_sacc *= 3.0
+			_sacc_t *= 0.5
+	var eye_t := (_look_tgt - _look) * 1.1 + (_glance_to - _glance) * 1.2 + _sacc
+	eye_t = Vector2(clampf(eye_t.x, -0.45, 0.45), clampf(eye_t.y, -0.3, 0.25))
+	_eye = _eye.lerp(eye_t, clampf(dt * 22.0, 0.0, 1.0))
+	# cada olho diverge um pouquinho para fora (olhar paralelo, não vesgo)
+	skeleton.set_bone_pose_rotation(_B["eye_l"], Quaternion(Basis(Vector3.UP, _eye.x + EYE_DIV) * Basis(Vector3.RIGHT, _eye.y)))
+	skeleton.set_bone_pose_rotation(_B["eye_r"], Quaternion(Basis(Vector3.UP, _eye.x - EYE_DIV) * Basis(Vector3.RIGHT, _eye.y)))
+	# ---- piscar (mais quando fala, com medo ou cansado; às vezes duas vezes)
+	_blink_t -= dt
+	if _blink_t <= 0.0 and _blink_dir == 0:
+		_blink_dir = 1
+		var base := 3.8 if talking <= 0.0 else 2.4
+		if emotion == "fear":
+			base = 1.4
+		_blink_t = randf_range(0.18, 0.3) if randf() < 0.18 else randf_range(base * 0.4, base * 1.6)
+	if _blink_dir == 1:
+		_blink = minf(1.0, _blink + dt * 16.0)
+		if _blink >= 1.0:
+			_blink_dir = -1
+	elif _blink_dir == -1:
+		_blink = maxf(0.0, _blink - dt * 9.0)
+		if _blink <= 0.0:
+			_blink_dir = 0
+	# olhando para baixo a pálpebra acompanha
+	var lid := maxf(_blink, blink_hold) + maxf(0.0, -_eye.y) * 0.9
+	want[FaceRig.S.BLINK_L] += lid
+	want[FaceRig.S.BLINK_R] += lid
+	# ---- aplica com suavidade
+	var rate := clampf(dt * 9.0, 0.0, 1.0)
+	for i in _bsi.size():
+		var w := clampf(want[i], 0.0, 1.0)
+		if i == FaceRig.S.BLINK_L or i == FaceRig.S.BLINK_R:
+			_fw[i] = w
+		else:
+			_fw[i] = lerpf(_fw[i], w, rate)
+		if _bsi[i] >= 0:
+			face_mi.set_blend_shape_value(_bsi[i], _fw[i])
+	_jaw = lerpf(_jaw, clampf(jaw_t, 0.0, 0.32), clampf(dt * 18.0, 0.0, 1.0))
+	skeleton.set_bone_pose_rotation(_B["jaw"], Quaternion(Vector3.RIGHT, -_jaw))
+	face_mi.set_instance_shader_parameter("mouth_open", _jaw)
+
+
+## A emoção também muda o corpo: triste encolhe e baixa a cabeça, bravo
+## projeta o peito, com medo se encolhe e olha em volta, alegre fica mais
+## solto; gargalhando os ombros sacodem e a cabeça vai para trás.
+func _emotion_body(dt: float) -> void:
+	var tgt := emotion_amt if emotion != "neutral" else 0.0
+	if laughing > 0.0:
+		tgt = 1.0
+	_emo_body = move_toward(_emo_body, tgt, dt * 2.0)
+	if _emo_body < 0.01 or float(_w["aim"]) > 0.3:
+		return
+	var k := _emo_body
+	var t := _life_t
+	var e := "laugh" if laughing > 0.0 else emotion
+	match e:
+		"sad":
+			_rot_global(_B["chest"], Basis(Vector3.RIGHT, -0.12 * k))
+			_rot_global(_B["neck"], Basis(Vector3.RIGHT, -0.18 * k))
+			_rot_global(_B["clav_l"], Basis(Vector3(0, 0, 1), 0.06 * k))
+			_rot_global(_B["clav_r"], Basis(Vector3(0, 0, 1), -0.06 * k))
+		"angry":
+			_rot_global(_B["chest"], Basis(Vector3.RIGHT, -0.06 * k))
+			_rot_global(_B["neck"], Basis(Vector3.RIGHT, -0.08 * k))
+			_rot_global(_B["clav_l"], Basis(Vector3(0, 0, 1), -0.05 * k))
+			_rot_global(_B["clav_r"], Basis(Vector3(0, 0, 1), 0.05 * k))
+		"fear", "worry":
+			var tr := sin(t * 23.0) * 0.012 * k if e == "fear" else 0.0
+			_rot_global(_B["chest"], Basis(Vector3.RIGHT, -0.08 * k + tr))
+			_rot_global(_B["clav_l"], Basis(Vector3(0, 0, 1), -0.09 * k))
+			_rot_global(_B["clav_r"], Basis(Vector3(0, 0, 1), 0.09 * k))
+		"happy":
+			_rot_global(_B["chest"], Basis(Vector3.RIGHT, 0.03 * k))
+			_rot_global(_B["head"], Basis(Vector3(0, 0, 1), 0.05 * sin(t * 1.3) * k))
+		"laugh":
+			var sh := absf(sin(t * 17.0)) * k
+			_rot_global(_B["chest"], Basis(Vector3.RIGHT, 0.05 * k + 0.025 * sh))
+			_rot_global(_B["neck"], Basis(Vector3.RIGHT, 0.12 * k))
+			_rot_global(_B["clav_l"], Basis(Vector3(0, 0, 1), -0.05 * sh))
+			_rot_global(_B["clav_r"], Basis(Vector3(0, 0, 1), 0.05 * sh))
+		"suspicious":
+			_rot_global(_B["head"], Basis(Vector3(0, 0, 1), 0.1 * k) * Basis(Vector3.RIGHT, -0.05 * k))
+
+
 ## Lampião aceso na mão esquerda (vigias de madrugada).
 func set_lantern(on: bool) -> void:
 	if on == (_lantern != null):
@@ -646,6 +1030,7 @@ func set_lantern(on: bool) -> void:
 ## Troca os objetos das mãos conforme a atividade.
 func _set_props(act: int) -> void:
 	_prop_act = act
+	_gest_props = -1
 	for c in prop_r.get_children():
 		c.queue_free()
 	for c in prop_l.get_children():

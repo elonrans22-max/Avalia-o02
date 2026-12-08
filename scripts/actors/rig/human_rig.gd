@@ -66,13 +66,16 @@ static func _make_rig() -> Rig:
 		r.add("skirt_f" + s, "hips", Vector3(0.085 * x, 1.0, -0.06))
 		r.add("skirt_b" + s, "hips", Vector3(0.085 * x, 1.0, 0.07))
 	# Ossos extras (no fim, para não mudar os índices anteriores): mandíbula
-	# e indicador independente, usados pelo esqueleto (apontar, falar).
-	r.add("jaw", "head", Vector3(0, 1.664, -0.004))
+	# (na articulação na frente da orelha) e indicador independente.
+	r.add("jaw", "head", HumanMesh.HEAD_C + FaceRig.TMJ)
 	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
 		var s: String = side[0]
 		var x: float = side[1]
 		r.add("index" + s, "hand" + s, Vector3(0.234 * x, 0.8, -0.033))
 		r.add("indextip" + s, "index" + s, Vector3(0.236 * x, 0.755, -0.037))
+	# olhos (giram no centro do globo)
+	r.add("eye_l", "head", HumanMesh.HEAD_C + Vector3(-FaceRig.EYE.x, FaceRig.EYE.y, FaceRig.EYE.z))
+	r.add("eye_r", "head", HumanMesh.HEAD_C + FaceRig.EYE)
 	return r
 
 
@@ -1026,6 +1029,7 @@ static func library() -> AnimationLibrary:
 		lib.add_animation("act_%d" % a, r.bake_cycle(func(t: float) -> Rig.Pose: return _act_pose(a, t), ACT_LEN[a], 24 if a != Act.HAMMER else 16))
 	lib.add_animation("death_back", r.bake_keys(_death_keys(true)))
 	lib.add_animation("death_front", r.bake_keys(_death_keys(false)))
+	GestureRig.add_to(lib)
 	_lib = lib
 	return lib
 

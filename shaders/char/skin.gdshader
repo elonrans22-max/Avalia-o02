@@ -10,8 +10,14 @@ uniform float brows = 1.0;
 uniform float sss = 0.35;
 uniform float age = 0.0;
 uniform float dirt = 0.25;
+// abertura da boca (por personagem): recorta a pele entre os lábios
+instance uniform float mouth_open = 0.0;
 
 void fragment() {
+	// UV2: x = peso da mandíbula, y = região da abertura da boca
+	if (mouth_open > 0.003 && UV2.y > 0.5 && UV2.x > 0.1 && UV2.x < 0.9) {
+		discard;
+	}
 	vec2 uv = UV;
 	float n_low = ch_fbm(uv * 14.0);
 	float pores = ch_noise(uv * 520.0) * ch_fade(uv, 520.0);

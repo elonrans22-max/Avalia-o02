@@ -91,7 +91,7 @@ static func voice_of(n: Node) -> String:
 	var m: Variant = n if n is HumanoidModel else n.get("model")
 	if m is HumanoidModel:
 		fem = (m as HumanoidModel).dress or (m as HumanoidModel).hat_style == 4
-	return ("f" if fem else "m") + str(absi(hash(str(n.name))) % 3)
+	return ("f%d" % (absi(hash(str(n.name))) % 4)) if fem else ("m%d" % (absi(hash(str(n.name))) % 5))
 
 
 ## Fala gravada se existir (inglês com tradução na legenda); senão o texto.
@@ -148,12 +148,30 @@ func _try_start() -> void:
 				return
 
 
+## Quantas conversas gravadas existem (conv_NN_0, conv_NN_1...).
+static var _conv_count := -1
+
+
+static func conv_count() -> int:
+	if _conv_count < 0:
+		_conv_count = 0
+		while Voices.has("conv_%02d_0" % _conv_count):
+			_conv_count += 1
+	return _conv_count
+
+
 func _start(a: NPC, b: NPC) -> void:
-	var k := randi() % 16
 	var lines: Array = []
-	for j in 3:
-		var id := "conv_%02d_%d" % [k, j]
-		lines.append(id if Voices.has(id) else str(CONVERSATIONS[k % CONVERSATIONS.size()][j]))
+	var cn := conv_count()
+	if cn > 0:
+		var k := randi() % cn
+		var j := 0
+		while Voices.has("conv_%02d_%d" % [k, j]):
+			lines.append("conv_%02d_%d" % [k, j])
+			j += 1
+	else:
+		var k := randi() % CONVERSATIONS.size()
+		lines = (CONVERSATIONS[k] as Array).duplicate()
 	for n: NPC in [a, b]:
 		n.state = "talk"
 		n.talk_partner = b if n == a else a
@@ -196,6 +214,13 @@ func _run_talks(delta: float) -> void:
 		var dur := 0.0
 		if text.begins_with("conv_"):
 			dur = Voices.speak(spk, spk.display_name, text, voice_of(spk), Voices._pitch_of(spk))
+			# quem ouve se contagia: tristeza, preocupação, susto e raiva
+			var lis: NPC = b if spk == a else a
+			var emo := Voices.emotion(text)
+			if lis.model and emo in ["sad", "worry", "fear", "surprise", "angry", "suspicious"]:
+				lis.model.set_emotion(emo, 0.6, dur + 2.0)
+			elif lis.model and emo in ["happy", "laugh"]:
+				lis.model.set_emotion("happy", 0.7, dur + 2.0)
 		else:
 			dur = clampf(1.4 + text.length() * 0.06, 2.0, 5.5)
 			say(spk, spk.display_name, text, _female(spk), dur)
@@ -216,7 +241,8 @@ func laugh(n: Node3D) -> void:
 	Sfx.play_3d("laugh_f" if fem else "laugh_m", n.global_position + Vector3(0, 1.6, 0), -4.0, 0.12, 35.0)
 	var m: Variant = n.get("model")
 	if m is HumanoidModel:
-		(m as HumanoidModel).talking = 1.4
+		(m as HumanoidModel).laugh(1.8)
+		(m as HumanoidModel).set_emotion("happy", 1.0, 4.0)
 
 
 ## Cavaleiro passando por um pedestre: cumprimento e resposta.
