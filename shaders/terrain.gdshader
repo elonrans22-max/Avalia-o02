@@ -122,12 +122,19 @@ void fragment() {
 	float lid = floor(lk);
 	float lh = fract(sin(lid * 12.9898) * 43758.5453);
 	float lh2 = fract(sin(lid * 78.233) * 12345.6789);
-	vec3 lcol = lh < 0.38 ? vec3(0.62, 0.29, 0.16) : (lh < 0.66 ? vec3(0.75, 0.43, 0.24) : (lh < 0.84 ? vec3(0.8, 0.58, 0.38) : vec3(0.5, 0.3, 0.2)));
+	vec3 lcol = lh < 0.4 ? vec3(0.66, 0.29, 0.15) : (lh < 0.7 ? vec3(0.8, 0.43, 0.23) : (lh < 0.84 ? vec3(0.84, 0.6, 0.4) : vec3(0.52, 0.26, 0.16)));
 	lcol *= 0.9 + 0.2 * lh2;
 	// junta entre camadas: risco escuro
 	float joint = smoothstep(0.06, 0.0, fract(lk)) * (0.6 + 0.4 * lh2);
 	rock = mix(rock, lcol, 0.62);
 	rock *= 1.0 - joint * 0.42;
+	// juntas verticais: fendas que racham cada camada em blocos (deslocadas de
+	// uma camada para a outra), só nas paredes íngremes e de perto/meia distância
+	float ju = abs(wnorm.x) > abs(wnorm.z) ? wpos.z : wpos.x;
+	float jf = fract(ju / (6.0 + 4.0 * lh2) + lh * 0.7 + (n2(vec2(ju * 0.02, wpos.y * 0.03)) - 0.5) * 0.35);
+	float vj = (1.0 - smoothstep(0.0, 0.03, abs(jf - 0.5))) * smoothstep(0.55, 0.85, slope) * (1.0 - smoothstep(150.0, 450.0, dist));
+	rock *= 1.0 - vj * 0.4;
+	rock = mix(rock, rock * 1.12, smoothstep(0.03, 0.08, abs(jf - 0.5)) * (1.0 - smoothstep(0.08, 0.2, abs(jf - 0.5))) * smoothstep(0.55, 0.85, slope) * 0.5);
 	rock *= 0.8 + 0.3 * n2(vec2(wpos.x + wpos.z, wpos.y) * 0.08);
 	if (lush > 0.001) {
 		vec3 lr = mix(lush_rock, lush_rock2, bands * 0.6 + bands2 * 0.4) * (0.8 + 0.3 * n2(vec2(wpos.x + wpos.z, wpos.y) * 0.08));
@@ -161,7 +168,7 @@ void fragment() {
 		float talus = smoothstep(0.12, 0.3, slope) * (1.0 - rockw);
 		ground = mix(ground, mix(rock, sand_color, 0.45) * (0.9 + 0.2 * fine), talus * mtn * 0.7);
 		float scrub = smoothstep(0.6, 0.72, n2(wpos.xz * 0.11) * 0.7 + n2(wpos.xz * 0.6) * 0.3) * (1.0 - smoothstep(0.35, 0.6, slope));
-		ground = mix(ground, vec3(0.3, 0.3, 0.2) * (0.8 + 0.3 * fine), scrub * mtn * 0.55);
+		ground = mix(ground, vec3(0.22, 0.27, 0.16) * (0.8 + 0.3 * fine), scrub * mtn * 0.6);
 	}
 	vec3 col = mix(ground, rock, rockw);
 

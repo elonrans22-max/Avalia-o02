@@ -46,8 +46,8 @@ func _ready() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_white = 6.0
 	e.ssao_enabled = true
-	if args.get("what", "") == "guns":
-		# céu para os reflexos do metal
+	if args.get("what", "") in ["guns", "cliffs"]:
+		# céu para os reflexos do metal (e para os paredões)
 		var sky := Sky.new()
 		var sm := ProceduralSkyMaterial.new()
 		sm.sky_top_color = Color(0.35, 0.5, 0.75)
@@ -417,6 +417,37 @@ func _ready() -> void:
 		for k in 3:
 			MF.add_mesh(self, MF.rock_mesh(31 + k, 1.0, [0.6, 0.8, 0.5][k], 16), Vector3(-1.6 + k * 1.4, -0.05, 1.8), MF.rock_mat(2), Vector3(0, k * 2.0, 0), Vector3.ONE * 0.45)
 		MF.add_mesh(self, MF.butte_mesh(5, 3.0, 9.0), Vector3(-9.0, -0.5, -8.0), MF.rock_mat(0))
+	elif what == "cliffs":
+		# --what=cliffs: mesa, butte e agulha de arenito em blocos com zimbros,
+		# entulho no talude, ao sol baixo da tarde
+		sun.rotation = Vector3(-0.32, float(args.get("sun", "2.2")), 0)
+		sun.light_color = Color(1.0, 0.78, 0.55)
+		sun.light_energy = 1.9
+		sun.directional_shadow_max_distance = 400.0
+		e.fog_enabled = true
+		e.fog_density = 0.0012
+		e.fog_light_color = Color(0.78, 0.72, 0.66)
+		e.fog_aerial_perspective = 0.5
+		ground.mesh.size = Vector2(1200, 1200)
+		gm.albedo_color = Color(0.62, 0.38, 0.24)
+		var rm := MF.rock_mat(0)
+		var jm: Array[ArrayMesh] = [MF.juniper_mesh(0), MF.juniper_mesh(1), MF.juniper_mesh(2)]
+		var rr := RandomNumberGenerator.new()
+		rr.seed = 5
+		var items := [[11, 38.0, 70.0, 0, 1.6, Vector3(0, -2, -60)], [23, 18.0, 62.0, 1, 1.0, Vector3(-75, -2, -20)], [37, 7.0, 46.0, 2, 1.0, Vector3(52, -2, -10)], [41, 60.0, 90.0, 0, 1.3, Vector3(40, -4, -190)]]
+		for it in items:
+			var res: Array = MF.cliff_mesh(it[0], it[1], it[2], it[3], it[4], 1)
+			var mi := MF.add_mesh(self, res[0], it[5], rm)
+			var pts: PackedVector3Array = res[1]
+			for q in pts:
+				var sc := rr.randf_range(1.8, 3.6)
+				MF.add_mesh(self, jm[rr.randi() % 3], it[5] + q, null, Vector3(0, rr.randf() * TAU, 0), Vector3.ONE * sc)
+			for k in 40:
+				var a := rr.randf() * TAU
+				var d: float = float(it[1]) * float(it[4] if absf(cos(a)) > 0.7 else 1.0) * rr.randf_range(1.0, 1.5)
+				var bp: Vector3 = it[5] + Vector3(cos(a) * d, 2.0, sin(a) * d)
+				MF.add_mesh(self, MF.rock_mesh(60 + k % 6, 1.0, 0.6, 12), bp, MF.rock_mat(4), Vector3(rr.randf(), rr.randf() * TAU, 0), Vector3.ONE * rr.randf_range(0.6, 3.0))
+			mi.name = "cliff"
 	elif what == "walkstrip":
 		# --what=walkstrip [--speed=V --n=N --look=L]: N quadros de um ciclo de
 		# passada lado a lado, vistos de lado; cada um avançado pela distância

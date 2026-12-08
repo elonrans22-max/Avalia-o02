@@ -67,38 +67,42 @@ func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> boo
 	return true
 
 
-# ------------------------------------------------------------ mesas/buttes
+# ------------------------------------------------------------ paredões/mesas
+## Paredões de arenito em blocos (Terrain.cliffs): mesas soltas, a muralha da
+## borda e as mesas do horizonte. Em volta de cada um, blocos caídos no talude e
+## zimbros nos patamares e na borda do topo. Os sorteios do rng do mundo que as
+## mesas antigas faziam continuam iguais (o resto do cenário não muda); o
+## formato dos paredões vem do sorteio próprio do terreno.
 func _buttes() -> void:
-	var spots := [
-		Vector3(-260, 0, -560), Vector3(-560, 0, -200), Vector3(560, 0, 120), Vector3(120, 0, -620),
-		Vector3(-620, 0, 520), Vector3(620, 0, -620), Vector3(-90, 0, 600), Vector3(560, 0, 560),
-		Vector3(-420, 0, -40), Vector3(660, 0, -280), Vector3(-660, 0, -640), Vector3(40, 0, 380),
-	]
 	var mat := MF.rock_mat(0)
 	var boulder_mat := MF.rock_mat(3)
-	for i in spots.size():
-		var p: Vector3 = spots[i]
-		if terrain.is_keepout(p.x, p.z) > 0.3:
+	var by_spot := {}
+	for c in terrain.cliffs:
+		if int(c["spot"]) >= 0:
+			by_spot[int(c["spot"])] = c
+	for i in Terrain.BUTTE_SPOTS.size():
+		var sp: Vector2 = Terrain.BUTTE_SPOTS[i]
+		if terrain.is_keepout(sp.x, sp.y) > 0.3:
 			continue
 		var r := rng.randf_range(14.0, 34.0)
-		var h := rng.randf_range(30.0, 70.0)
-		p.y = terrain.get_height(p.x, p.z) - 3.0
-		var mesh := MF.butte_mesh(i * 13 + 5, r, h)
-		var mi := MF.add_mesh(self, mesh, p, mat, Vector3(0, rng.randf() * TAU, 0))
-		mi.visibility_range_end = 0.0
-		var body := StaticBody3D.new()
-		var cs := CollisionShape3D.new()
-		cs.shape = mesh.create_trimesh_shape()
-		body.add_child(cs)
-		mi.add_child(body)
+		var _h := rng.randf_range(30.0, 70.0)
+		var _rot := rng.randf() * TAU
+		var c: Dictionary = by_spot.get(i, {})
+		var cr: float = c.get("r", r)
+		var cex: float = c.get("ex", 1.0)
+		var crot: float = c.get("rot", 0.0)
 		# pedregulhos caídos em volta
 		for k in 10:
 			var a := rng.randf() * TAU
-			var d := r * rng.randf_range(1.6, 2.6)
-			var bp := p + Vector3(cos(a) * d, 0, sin(a) * d)
-			bp.y = terrain.get_height(bp.x, bp.z) - 0.3
+			var d := rng.randf_range(1.6, 2.6) * r
 			var s := rng.randf_range(1.0, 3.2)
-			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75, 28), bp, boulder_mat, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * s)
+			var brot := rng.randf() * TAU
+			if c.is_empty():
+				continue
+			var l := Vector2(cos(a) * cr * cex, sin(a) * cr) * (d / r * 0.55 + 0.25)
+			var q: Vector2 = sp + l.rotated(crot)
+			var bp := Vector3(q.x, terrain.get_height(q.x, q.y) - 0.3, q.y)
+			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75, 28), bp, boulder_mat, Vector3(0, brot, 0), Vector3.ONE * s)
 			rm.visibility_range_end = 700.0
 			var sb := StaticBody3D.new()
 			var sc := CollisionShape3D.new()
@@ -107,6 +111,61 @@ func _buttes() -> void:
 			sc.shape = sph
 			sb.add_child(sc)
 			rm.add_child(sb)
+	var jun: Array[ArrayMesh] = [MF.juniper_mesh(0), MF.juniper_mesh(1), MF.juniper_mesh(2)]
+	var rubble: Array[ArrayMesh] = [MF.rock_mesh(71, 1.0, 0.55, 10), MF.rock_mesh(72, 1.0, 0.7, 10), MF.rock_mesh(73, 1.0, 0.45, 10)]
+	var rubble_mat := MF.rock_mat(4)
+	for c in terrain.cliffs:
+		var far: bool = c["far"]
+		var p2: Vector2 = c["pos"]
+		var res: Array = MF.cliff_mesh(int(c["seed"]), float(c["r"]), float(c["h"]), int(c["style"]), float(c["ex"]), 0 if far else 1)
+		var mesh: ArrayMesh = res[0]
+		var pos := Vector3(p2.x, float(c["y"]), p2.y)
+		var mi := MF.add_mesh(self, mesh, pos, mat, Vector3(0, -float(c["rot"]), 0))
+		mi.visibility_range_end = 0.0
+		if far:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		cs.shape = mesh.create_trimesh_shape()
+		body.add_child(cs)
+		mi.add_child(body)
+		var xf := mi.transform
+		var lr := RandomNumberGenerator.new()
+		lr.seed = int(c["seed"]) * 31 + 7
+		# zimbros nos patamares, nas rampas e na borda do topo
+		var pts: PackedVector3Array = res[1]
+		var jx: Array = [[], [], []]
+		for q in pts:
+			var v := lr.randi() % 3
+			var sc := lr.randf_range(1.8, 3.8) * (0.7 if v == 2 else 1.0)
+			var b := Basis(Vector3.UP, lr.randf() * TAU).scaled(Vector3(sc, sc * lr.randf_range(0.8, 1.15), sc))
+			jx[v].append(Transform3D(b, xf * q))
+		for v in 3:
+			var arr: Array[Transform3D] = []
+			arr.assign(jx[v])
+			if arr.size() > 0:
+				_mm(jun[v], arr, null, 520.0, true)
+		# blocos caídos no talude: maiores perto da parede, menores longe
+		var rx: Array = [[], [], []]
+		var r: float = c["r"]
+		var ex: float = c["ex"]
+		for k in int(clampf(r * 1.1, 24.0, 70.0)):
+			var a := lr.randf() * TAU
+			var f := lr.randf_range(0.92, 1.75)
+			var l := Vector2(cos(a) * r * ex, sin(a) * r) * f
+			var q: Vector2 = p2 + l.rotated(float(c["rot"]))
+			if terrain.road_weight(q.x, q.y) > 0.05 or absf(q.y - Terrain.RAIL_Z) < 8.0:
+				continue
+			var sz := lr.randf_range(0.5, 2.0) * (1.8 - f * 0.6) * clampf(r / 40.0, 0.7, 1.4)
+			var b := Basis.from_euler(Vector3(lr.randf_range(-0.4, 0.4), lr.randf() * TAU, lr.randf_range(-0.4, 0.4))).scaled(Vector3(sz * lr.randf_range(0.9, 1.5), sz, sz * lr.randf_range(0.8, 1.3)))
+			var y := terrain.get_height(q.x, q.y) - sz * 0.25
+			rx[k % 3].append(Transform3D(b, Vector3(q.x, y, q.y)))
+		for v in 3:
+			var arr: Array[Transform3D] = []
+			arr.assign(rx[v])
+			if arr.size() > 0:
+				_mm(rubble[v], arr, rubble_mat, 600.0, true)
 
 
 # ------------------------------------------------------------ dispersão

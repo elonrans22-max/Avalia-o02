@@ -21,6 +21,7 @@ uniform vec3 color_c : source_color = vec3(0.45, 0.24, 0.15);
 uniform float band_scale = 0.55;
 uniform vec3 top_color : source_color = vec3(0.70, 0.55, 0.38);
 uniform vec3 lichen_color : source_color = vec3(0.62, 0.60, 0.38);
+uniform vec3 cream_color : source_color = vec3(0.88, 0.70, 0.50);   // estrato claro (COLOR.b acima de 0.5)
 
 #include "res://shaders/ground_detail.gdshaderinc"
 
@@ -75,9 +76,20 @@ void fragment() {
 	} else {
 		col *= 0.78 + 0.35 * grain;
 	}
-	// manchas escuras de escorrimento (desert varnish), mais fortes nas faces expostas
+	// tom de cada estrato que a malha marca no COLOR.b: até 0.5 mais escuro e
+	// vinho (folhelho), acima de 0.5 arenito creme
+	float tone = vcol.b;
+	float dark_k = clamp(tone * 2.0, 0.0, 1.0) * (1.0 - step(0.5, tone));
+	float cream_k = clamp((tone - 0.5) * 2.0, 0.0, 1.0);
+	col = mix(col, col * vec3(0.78, 0.6, 0.6), dark_k * 0.85);
+	col = mix(col, cream_color * (0.86 + 0.28 * grain) * mix(vec3(1.0), col / max(color_b, vec3(0.05)), 0.35), cream_k * 0.8);
+	// manchas escuras de escorrimento (desert varnish): listras verticais que
+	// descem das bordas, mais fortes nas faces expostas (COLOR.g)
 	float streak = texture(noise_tex, vec2((wpos.x + wpos.z) * 0.15, wpos.y * 0.01)).r;
+	float streak2 = texture(noise_tex, vec2((wpos.x - wpos.z) * 0.37 + 0.31, wpos.y * 0.004)).r;
+	float vert = 1.0 - smoothstep(0.35, 0.7, abs(wnorm.y));
 	col *= 1.0 - smoothstep(0.6, 0.85, streak) * (0.25 + 0.25 * vcol.g);
+	col = mix(col, col * vec3(0.42, 0.33, 0.3), smoothstep(0.58, 0.8, streak2) * vcol.g * vert * 0.55);
 	// líquen claro em pontinhos, só nas faces de cima e protegidas
 	float lich = smoothstep(0.66, 0.74, texture(noise_tex, wpos.xz * 0.9 + wpos.y * 0.7).r)
 		* smoothstep(0.3, 0.8, wnorm.y) * (1.0 - vcol.g) * tex_on;

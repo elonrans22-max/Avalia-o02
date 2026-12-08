@@ -186,6 +186,23 @@ static func rock_mat(variant := 0) -> ShaderMaterial:
 		ta = "worn_rock_natural_01"
 		m.set_shader_parameter("tex_scale", 0.55)
 		m.set_shader_parameter("tex_b_amount", 0.35)
+	elif variant == 0:  # paredões e mesas: arenito vermelho-alaranjado
+		m.set_shader_parameter("color_a", Color(0.72, 0.33, 0.17))
+		m.set_shader_parameter("color_b", Color(0.86, 0.5, 0.29))
+		m.set_shader_parameter("color_c", Color(0.52, 0.23, 0.13))
+		m.set_shader_parameter("top_color", Color(0.74, 0.52, 0.34))
+		m.set_shader_parameter("band_scale", 0.9)
+		m.set_shader_parameter("tex_scale", 0.16)
+		m.set_shader_parameter("tex_b_amount", 0.3)
+	elif variant == 4:  # entulho do talude: blocos do mesmo arenito vermelho
+		ta = "rock_face"
+		tb = "worn_rock_natural_01"
+		m.set_shader_parameter("color_a", Color(0.68, 0.34, 0.19))
+		m.set_shader_parameter("color_b", Color(0.8, 0.5, 0.31))
+		m.set_shader_parameter("color_c", Color(0.5, 0.25, 0.15))
+		m.set_shader_parameter("band_scale", 1.6)
+		m.set_shader_parameter("tex_scale", 0.45)
+		m.set_shader_parameter("tex_b_amount", 0.35)
 	elif variant == 3:  # pedregulhos caídos das mesas: granito manchado
 		ta = "tiger_rock"
 		tb = "rock_face"
@@ -461,87 +478,359 @@ static func rock_mesh(seed: int, radius := 1.0, squash := 0.7, detail := 16) -> 
 	return out
 
 
-## Formação de arenito tipo "butte": coluna com degraus/estratos e topo plano.
-## Camadas que recuam e ressaltam (cornijas), sulcos verticais de erosão e talude
-## de entulho na base; no COLOR vão oclusão e pátina como nas pedras.
+## Formação de arenito tipo "butte" (mesas espalhadas e a pedra perto da cidade):
+## agora é o mesmo paredão em blocos de cliff_mesh, no estilo butte.
 static func butte_mesh(seed: int, radius: float, height: float) -> ArrayMesh:
-	var n := FastNoiseLite.new()
-	n.seed = seed
-	n.frequency = 0.6
-	n.fractal_octaves = 3
-	var ng := FastNoiseLite.new()
-	ng.seed = seed + 3
-	ng.frequency = 1.0
-	ng.fractal_octaves = 2
-	var seg := 72
-	var rings := 44
-	var layers := 7 + seed % 4
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var key := "butte_%d_%.1f_%.1f" % [seed, radius, height]
+	if not _meshes.has(key):
+		_meshes[key] = cliff_mesh(seed, radius, height, 1)[0]
+	return _meshes[key]
+
+
+## Raio de uma elipse de semi-eixos a (X) e b (Z) na direção do ângulo t.
+static func _ell_r(t: float, a: float, b: float) -> float:
+	return a * b / sqrt(pow(b * cos(t), 2.0) + pow(a * sin(t), 2.0))
+
+
+## Paredão de arenito como os dos cânions do deserto: camadas duras viram
+## paredes a prumo cortadas por juntas verticais (fendas que separam blocos de
+## faces planas, cada um um pouco à frente ou atrás do vizinho, alguns caídos
+## deixando um nicho); camadas moles recuam em rampa e deixam patamares por cima
+## da camada dura de baixo; onde a mole some por baixo da dura fica um balanço.
+## Topo plano (rocha de cobertura) com a borda quebrada, leve mergulho dos
+## estratos e base enterrada. No COLOR: oclusão (r), pátina/verniz das faces
+## (g) e o tom de cada estrato (b: 0 nada, até 0.5 mais escuro/vinho, acima
+## creme). style: 0 mesa larga, 1 butte, 2 agulha. ex: alongamento em X.
+## detail 0 = horizonte (poucos blocos, sem arbustos).
+## Devolve [ArrayMesh, PackedVector3Array pontos de arbusto (locais)].
+static func cliff_mesh(seed: int, radius: float, height: float, style := 0, ex := 1.0, detail := 1) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed * 7919 + 17
+	var nshape := FastNoiseLite.new()
+	nshape.seed = seed
+	nshape.frequency = 0.8
+	nshape.fractal_octaves = 3
+	var s := clampf(radius / 45.0, 0.35, 2.5)   # escala dos degraus em metros
+	var a_ax := radius * ex
+	var b_ax := radius
+	# blocos em volta: cada junta vertical atravessa todas as camadas
+	var perim := PI * (a_ax + b_ax)
+	var nb := clampi(int(perim / (8.0 * clampf(s, 0.6, 1.6) if detail > 0 else 24.0 * s)), 10 if detail > 0 else 7, 60 if detail > 0 else 22)
+	# larguras desiguais: blocos largos e estreitos
+	var ang := PackedFloat32Array()
+	var wsum := 0.0
+	var wl := PackedFloat32Array()
+	for b in nb:
+		var w := rng.randf_range(0.45, 1.7)
+		wl.append(w)
+		wsum += w
+	var acc := rng.randf() * TAU / nb
+	for b in nb:
+		ang.append(acc)
+		acc += TAU * wl[b] / wsum
+	# reentrâncias: gargantas que a erosão abriu no paredão
+	var notches: Array = []
+	for q in rng.randi_range(1, 3) if style != 2 else 0:
+		notches.append([rng.randf() * TAU, rng.randf_range(0.12, 0.3), rng.randf_range(0.12, 0.3)])
+	var foot := PackedFloat32Array()   # raio do contorno da base em cada bloco (início/fim)
+	foot.resize(nb * 2)
+	for b in nb:
+		var a0 := ang[b]
+		var a1 := ang[(b + 1) % nb] + (TAU if b == nb - 1 else 0.0)
+		var gap := 0.55 * s / radius
+		var t0 := a0 + gap
+		var t1 := a1 - gap
+		for q in 2:
+			var t := t0 if q == 0 else t1
+			var nn := nshape.get_noise_2d(cos(t) * 1.6, sin(t) * 1.6)
+			var f := 1.0 + 0.26 * nn
+			for nt in notches:
+				var da := wrapf(t - float(nt[0]), -PI, PI)
+				f -= float(nt[2]) * exp(-pow(da / float(nt[1]), 2.0))
+			foot[b * 2 + q] = _ell_r(t, a_ax, b_ax) * f
+	# camadas: [espessura relativa, dura?, tom]
+	var spec: Array = []
+	var cream_k := rng.randi_range(1, 3)
+	if style == 2:
+		spec.append([0.16, false, 0.3])
+		var nl := rng.randi_range(4, 6)
+		for k in nl:
+			spec.append([rng.randf_range(0.12, 0.2), true, 0.0 if k % 2 == 0 else 0.65])
+			if k < nl - 1:
+				spec.append([rng.randf_range(0.03, 0.06), false, 0.22])
+	else:
+		spec.append([rng.randf_range(0.12, 0.2), false, rng.randf_range(0.2, 0.38)])   # rampa de folhelho na base
+		var nl := rng.randi_range(2, 3)
+		for k in nl:
+			var tone := 0.0
+			if k == cream_k:
+				tone = rng.randf_range(0.62, 0.8)
+			elif rng.randf() < 0.3:
+				tone = rng.randf_range(0.36, 0.48)
+			spec.append([rng.randf_range(0.22, 0.42), true, tone])
+			if k < nl - 1:
+				spec.append([rng.randf_range(0.03, 0.07), false, rng.randf_range(0.15, 0.35)])
+		spec.append([rng.randf_range(0.06, 0.1), true, rng.randf_range(0.55, 0.72)])   # rocha de cobertura
+	var tot := 0.0
+	for l in spec:
+		tot += float(l[0])
+	# recuos (m): a mole recua em rampa; a dura de cima pode ficar em balanço
+	var insets: Array = []   # [inset_baixo, inset_cima] de cada camada
+	var cur := -1.5 * s
+	var max_in := radius * (0.55 if style == 2 else 0.4)
+	for k in spec.size():
+		var hard: bool = spec[k][1]
+		var lo := cur
+		var hi := cur
+		if hard:
+			if k > 0:
+				lo = cur - rng.randf_range(0.4, 1.6) * s   # balanço sobre a mole
+			hi = lo + rng.randf_range(0.0, 0.7) * s
+		else:
+			if k > 0:
+				lo = cur + rng.randf_range(1.2, 4.5) * s   # patamar em cima da dura
+			hi = lo + (rng.randf_range(7.0, 13.0) if k == 0 else rng.randf_range(1.5, 4.0)) * s
+		if style == 2:
+			hi += radius * 0.06
+		lo = minf(lo, max_in)
+		hi = minf(hi, max_in)
+		insets.append([lo, hi])
+		cur = hi
+	# colunas: o mesmo bloco tende a avançar em todas as camadas duras (pilares
+	# altos separados por juntas), e cada lado do paredão recua de um jeito
+	var col_off := PackedFloat32Array()
+	var side_k := PackedFloat32Array()
+	for b in nb:
+		col_off.append(rng.randf_range(-1.0, 1.0) * 1.6 * s)
+		var t := ang[b]
+		side_k.append(clampf(0.55 + 0.9 * nshape.get_noise_2d(cos(t) * 2.3 + 7.0, sin(t) * 2.3), 0.05, 1.6))
+	# deslocamento de cada bloco em cada camada (faces que avançam/recuam)
+	var offs: Array = []
+	var tilts: Array = []
+	var cracks: Array = []
+	for k in spec.size():
+		var hard: bool = spec[k][1]
+		var o := PackedFloat32Array()
+		var tl := PackedFloat32Array()
+		var ck := PackedFloat32Array()
+		for b in nb:
+			var v := rng.randf_range(-1.0, 1.0) * (0.7 if hard else 0.45) * s + col_off[b] * (1.0 if hard else 0.5)
+			if hard and rng.randf() < 0.1:
+				v -= rng.randf_range(2.0, 4.5) * s   # bloco caído: nicho
+			o.append(v)
+			tl.append(rng.randf_range(-0.6, 0.6) * s * (1.0 if hard else 0.4))
+			ck.append(rng.randf_range(0.6, 1.8) * s * (1.0 if hard else 0.35))
+		offs.append(o)
+		tilts.append(tl)
+		cracks.append(ck)
+	var dip := Vector2(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.03, 0.03))
+	# anéis: cada um = [y, PackedFloat32Array raios (3 por bloco), ao, pátina, tom, camada, frac]
+	var rings: Array = []
+	var nv := nb * 3
+
+	var make_ring := func(y: float, k: int, f: float, wob: float, ao: float, pat: float) -> Array:
+		var rr := PackedFloat32Array()
+		rr.resize(nv)
+		var ins: Array = insets[k]
+		var inset := lerpf(float(ins[0]), float(ins[1]), f)
+		var o: PackedFloat32Array = offs[k]
+		var tl: PackedFloat32Array = tilts[k]
+		var ck: PackedFloat32Array = cracks[k]
+		for b in nb:
+			var w := rng.randf_range(-wob, wob) * s
+			var ib := inset * side_k[b]
+			var r0 := foot[b * 2] - ib + o[b] + tl[b] + w
+			var r1 := foot[b * 2 + 1] - ib + o[b] - tl[b] + w
+			rr[b * 3] = r0
+			rr[b * 3 + 1] = r1
+			rr[b * 3 + 2] = 0.0
+		for b in nb:
+			var bn := (b + 1) % nb
+			rr[b * 3 + 2] = minf(rr[b * 3 + 1], rr[bn * 3]) - ck[b]
+		return [y, rr, ao, pat, float(spec[k][2]), k, f]
+
+	var y := -6.0
+	rings.append(make_ring.call(y, 0, 0.0, 0.0, 0.45, 0.1))
+	var yb := 0.0
+	for k in spec.size():
+		var hard: bool = spec[k][1]
+		var th: float = float(spec[k][0]) / tot * height
+		var y0 := yb + (0.3 * s if k > 0 else 0.0)
+		var y1 := yb + th
+		if hard:
+			rings.append(make_ring.call(y0, k, 0.0, 0.15, 0.62, 0.45))
+			# paredes altas ganham mais fraturas horizontais (anéis do meio)
+			var nm := clampi(1 + int(th / (16.0 * s)), 1, 3)
+			for m in nm:
+				var fm := (m + rng.randf_range(0.6, 1.4) * 0.5 + 0.25) / (nm + 0.5)
+				fm = clampf(fm, 0.15, 0.9)
+				rings.append(make_ring.call(lerpf(y0, y1, fm), k, fm, 0.35, 0.9 + 0.1 * fm, 0.55 + 0.35 * fm))
+			rings.append(make_ring.call(y1, k, 1.0, 0.1, 1.0, 0.95))
+		else:
+			rings.append(make_ring.call(y0, k, 0.0, 0.2, 0.85 if k > 0 else 0.7, 0.15))
+			rings.append(make_ring.call(lerpf(y0, y1, 0.5), k, 0.62, 0.3, 0.8, 0.2))
+			rings.append(make_ring.call(y1, k, 1.0, 0.2, 0.62, 0.3))
+		yb = y1
+	# borda do topo arredondada e o platô (levemente abaulado, irregular)
+	var last: Array = rings[rings.size() - 1]
+	var lk: int = last[5]
+	var top_r: PackedFloat32Array = last[1]
+	var cap: Array = []
+	for f in [0.985, 0.8, 0.5, 0.22]:
+		var rr := PackedFloat32Array()
+		rr.resize(nv)
+		for i in nv:
+			rr[i] = top_r[i] * f - (0.35 * s if f > 0.9 else 0.0)
+		var yy: float = height + (0.35 * s if f > 0.9 else (1.0 - f) * 1.2 * s)
+		cap.append([yy, rr, 1.0, 0.05, float(spec[lk][2]) * 0.8, lk, 1.0])
+	rings.append_array(cap)
+
+	# vértices
+	var vang := PackedFloat32Array()
+	vang.resize(nv)
+	for b in nb:
+		var a0 := ang[b]
+		var a1 := ang[(b + 1) % nb] + (TAU if b == nb - 1 else 0.0)
+		var gap := 0.55 * s / radius
+		vang[b * 3] = a0 + gap
+		vang[b * 3 + 1] = a1 - gap
+		vang[b * 3 + 2] = a1
+	# borda de cima quebrada: cada bloco da rocha de cobertura com a sua altura
+	var sky_j := PackedFloat32Array()
+	for b in nb:
+		var j := rng.randf_range(-1.0, 1.0) * 1.4 * s
+		if rng.randf() < 0.12:
+			j -= rng.randf_range(2.0, 4.0) * s   # pedaço da borda que caiu
+		sky_j.append(j)
+	var n_top := rings.size() - 5   # anel do topo da rocha de cobertura
 	var grid: Array = []
 	var cgrid: Array = []
-	for r in rings + 1:
-		var t := float(r) / rings
-		var y := t * height
-		# perfil: base larga com talude, coluna, leve recuo no topo
-		var prof := 1.0
-		if t < 0.25:
-			prof = lerpf(1.9, 1.05, smoothstep(0.0, 0.25, t))
-		elif t > 0.92:
-			prof = lerpf(1.0, 0.94, (t - 0.92) / 0.08)
-		# degraus de estrato: cada camada tem a sua largura; a dura ressalta
-		# (cornija) no topo, a mole recua na junta de baixo
-		var lt := t * layers
-		var lk := floorf(lt)
-		var lfr := lt - lk
-		var hard := 0.5 + 0.5 * sin(lk * 2.7 + seed)
-		prof *= 1.0 + 0.05 * sin(lk * 2.7 + seed)
-		var joint := 1.0 - smoothstep(0.0, 0.12, lfr)
-		var cap := smoothstep(0.8, 0.97, lfr) * hard
-		prof *= 1.0 - 0.045 * joint + 0.03 * cap
-		var row: Array = []
-		var crow: Array = []
-		for s in seg:
-			var a := TAU * s / seg
-			var dir := Vector2(cos(a), sin(a))
-			var nn := n.get_noise_3d(dir.x * 2.0, t * 3.0, dir.y * 2.0)
-			# sulcos verticais (onde a chuva escorre)
-			var gul := absf(ng.get_noise_2d(dir.x * 3.0 + dir.y * 0.5, dir.y * 3.0 - dir.x * 0.5 + t * 0.6))
-			var gully := 1.0 - 0.09 * (1.0 - smoothstep(0.0, 0.12, gul)) * smoothstep(0.1, 0.35, t)
-			var rr := radius * prof * (1.0 + nn * 0.28) * gully
-			row.append(Vector3(dir.x * rr, y - 2.0, dir.y * rr))
-			var ao := (0.55 + 0.45 * smoothstep(0.0, 0.08, t)) * (1.0 - 0.3 * joint) * (1.0 - 0.25 * (1.0 - gully) / 0.09)
-			crow.append(Color(clampf(ao, 0.3, 1.0), 0.75 - 0.35 * cap, 0.0, 1.0))
+	for ri in rings.size():
+		var R: Array = rings[ri]
+		var rr: PackedFloat32Array = R[1]
+		var row := PackedVector3Array()
+		var crow := PackedColorArray()
+		row.resize(nv)
+		crow.resize(nv)
+		var ry: float = R[0]
+		for i in nv:
+			var t := vang[i]
+			var r := maxf(rr[i], radius * 0.08)
+			var p := Vector3(cos(t) * r, ry, sin(t) * r)
+			if ri > 0:
+				p.y += p.x * dip.x + p.z * dip.y
+			if ri > n_top + 1:
+				p.y += nshape.get_noise_2d(p.x * 0.05, p.z * 0.05) * 1.5 * s
+			if ri >= n_top and style != 2:
+				var bj := sky_j[i / 3] if i % 3 != 2 else minf(sky_j[i / 3], sky_j[(i / 3 + 1) % nb])
+				p.y += bj * (1.0 if ri < rings.size() - 2 else 0.5)
+			row[i] = p
+			var ao: float = R[2]
+			var pat: float = R[3]
+			if i % 3 == 2:   # fenda da junta
+				ao *= 0.55 if bool(spec[int(R[5])][1]) else 0.8
+				pat *= 0.6
+			crow[i] = Color(clampf(ao, 0.25, 1.0), pat, R[4], 1.0)
 		grid.append(row)
 		cgrid.append(crow)
-	for r in rings:
-		for s in seg:
-			var s2 := (s + 1) % seg
-			var a: Vector3 = grid[r][s]
-			var b: Vector3 = grid[r][s2]
-			var c: Vector3 = grid[r + 1][s]
-			var d: Vector3 = grid[r + 1][s2]
-			var ca: Color = cgrid[r][s]
-			var cb: Color = cgrid[r][s2]
-			var cc: Color = cgrid[r + 1][s]
-			var cd: Color = cgrid[r + 1][s2]
-			st.set_color(ca); st.add_vertex(a)
-			st.set_color(cc); st.add_vertex(c)
-			st.set_color(cb); st.add_vertex(b)
-			st.set_color(cb); st.add_vertex(b)
-			st.set_color(cc); st.add_vertex(c)
-			st.set_color(cd); st.add_vertex(d)
-	# tampa superior
-	var top: Array = grid[rings]
-	var center := Vector3(0, height - 2.0 + 0.6, 0)
-	var ctop := Color(1.0, 0.4, 0.0, 1.0)
-	for s in seg:
-		var s2 := (s + 1) % seg
-		st.set_color(ctop); st.add_vertex(center)
-		st.set_color(ctop); st.add_vertex(top[s2])
-		st.set_color(ctop); st.add_vertex(top[s])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ri in rings.size() - 1:
+		# faces planas nos paredões (blocos de junta); o platô do topo é suave
+		st.set_smooth_group(1 if ri >= n_top + 1 else -1)
+		var ra: PackedVector3Array = grid[ri]
+		var rb: PackedVector3Array = grid[ri + 1]
+		var ca: PackedColorArray = cgrid[ri]
+		var cb: PackedColorArray = cgrid[ri + 1]
+		for i in nv:
+			var j := (i + 1) % nv
+			st.set_color(ca[i]); st.add_vertex(ra[i])
+			st.set_color(ca[j]); st.add_vertex(ra[j])
+			st.set_color(cb[i]); st.add_vertex(rb[i])
+			st.set_color(ca[j]); st.add_vertex(ra[j])
+			st.set_color(cb[j]); st.add_vertex(rb[j])
+			st.set_color(cb[i]); st.add_vertex(rb[i])
+	var inner: PackedVector3Array = grid[grid.size() - 1]
+	var cc: PackedColorArray = cgrid[cgrid.size() - 1]
+	var center := Vector3(0, height + 1.3 * s, 0)
+	for i in nv:
+		var j := (i + 1) % nv
+		st.set_color(cc[i]); st.add_vertex(center)
+		st.set_color(cc[i]); st.add_vertex(inner[i])
+		st.set_color(cc[j]); st.add_vertex(inner[j])
 	st.generate_normals()
-	return st.commit()
+	var mesh := st.commit()
+
+	# pontos para zimbros e arbustos: patamares, rampas moles, borda e topo
+	var shrubs := PackedVector3Array()
+	if detail > 0:
+		for ri in range(1, rings.size() - 4):
+			var R: Array = rings[ri]
+			var k: int = R[5]
+			var hard: bool = spec[k][1]
+			var row: PackedVector3Array = grid[ri]
+			if hard and float(R[6]) >= 1.0 and ri + 1 < rings.size():
+				# patamar entre o topo da dura e a base da mole de cima
+				var up: PackedVector3Array = grid[ri + 1]
+				for b in nb:
+					var i := b * 3 + rng.randi_range(0, 1)
+					var w := Vector2(row[i].x, row[i].z).length() - Vector2(up[i].x, up[i].z).length()
+					if w > 1.1 * s and rng.randf() < 0.6:
+						shrubs.append(row[i].lerp(up[i], rng.randf_range(0.35, 0.7)) + Vector3(0, 0.1, 0))
+						if w > 2.5 * s and rng.randf() < 0.5:
+							var i2 := b * 3 + (1 if i % 3 == 0 else 0)
+							shrubs.append(row[i2].lerp(up[i2], rng.randf_range(0.3, 0.8)) + Vector3(0, 0.1, 0))
+			elif not hard and float(R[6]) > 0.0 and float(R[6]) < 0.9:
+				for b in nb:
+					if rng.randf() < 0.3:
+						var i := b * 3 + rng.randi_range(0, 1)
+						shrubs.append(row[i] * Vector3(0.97, 1.0, 0.97))
+		# borda do topo e o platô
+		var rim: PackedVector3Array = grid[rings.size() - 4]
+		for b in nb:
+			if rng.randf() < 0.55:
+				var i := b * 3 + rng.randi_range(0, 1)
+				var f := rng.randf_range(0.88, 0.96)
+				shrubs.append(Vector3(rim[i].x * f, rim[i].y + 0.4 * s, rim[i].z * f))
+			if rng.randf() < 0.4:
+				var ring2: PackedVector3Array = grid[rings.size() - rng.randi_range(1, 3)]
+				var i2 := b * 3 + rng.randi_range(0, 1)
+				shrubs.append(ring2[i2] * Vector3(rng.randf_range(0.8, 1.1), 1.0, rng.randf_range(0.8, 1.1)))
+	return [mesh, shrubs]
+
+
+## Zimbro do deserto: tronco torto e copa em tufos escuros e desiguais.
+static func juniper_mesh(variant: int) -> ArrayMesh:
+	var key := "juniper%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var bark := mat(Color(0.3, 0.24, 0.19), 0.95)
+	var leaves := foliage_mat(Color(0.2, 0.25, 0.15), Color(0.36, 0.4, 0.24), 0.02)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1300 + variant
+	var parts: Array = []
+	var lean := Vector3(rng.randf_range(-0.3, 0.3), 1.0, rng.randf_range(-0.3, 0.3)).normalized()
+	var th := rng.randf_range(0.25, 0.5)
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.06
+	trunk.bottom_radius = 0.12
+	trunk.height = th
+	trunk.radial_segments = 6
+	var tb := Basis(Vector3.UP.cross(lean).normalized() if lean.cross(Vector3.UP).length() > 0.01 else Vector3.RIGHT, Vector3.UP.angle_to(lean))
+	parts.append([trunk, Transform3D(tb, lean * th * 0.5), bark])
+	var top := lean * th
+	var n := 7 + variant % 3 * 2
+	for i in n:
+		var a := TAU * i / n + rng.randf_range(-0.3, 0.3)
+		var rad := rng.randf_range(0.15, 0.6) if i > 0 else 0.0
+		var p := top + Vector3(cos(a) * rad, rng.randf_range(-0.1, 0.45) - rad * 0.4, sin(a) * rad)
+		if variant == 2:
+			p.y -= 0.2   # arbusto rasteiro
+		var sz := rng.randf_range(0.32, 0.55)
+		parts.append([rock_mesh(1400 + variant * 10 + i, 1.0, 0.75, 8), xf(p, Vector3(0, rng.randf() * TAU, 0), Vector3(sz, sz * 0.85, sz)), leaves])
+	var m := merge(parts)
+	_meshes[key] = m
+	return m
 
 
 ## Cacto saguaro com braços (malha única).
