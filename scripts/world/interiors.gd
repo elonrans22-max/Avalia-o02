@@ -122,7 +122,7 @@ static func _mats() -> void:
 	M["orange"] = MF.mat(Color(0.88, 0.5, 0.1), 0.5)
 	M["potato"] = MF.mat(Color(0.6, 0.45, 0.28), 0.95)
 	M["sack"] = MF.cloth_mat(Color(0.72, 0.64, 0.48))
-	M["stone"] = MF.mat(Color(0.45, 0.4, 0.36), 0.95)
+	M["stone"] = MF.masonry_mat(Color(0.78, 0.74, 0.7), 2.4, 0.1)
 	M["brick"] = MF.mat(Color(0.5, 0.25, 0.18), 0.95)
 	M["coal"] = MF.mat(Color(0.05, 0.04, 0.04), 0.9)
 	var ember := StandardMaterial3D.new()

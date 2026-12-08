@@ -296,6 +296,16 @@ func _ready() -> void:
 				mats[k].set_shader_parameter("tex_on", 0.0)
 			MF.add_box(self, Vector3(2.0, 3.0, 0.2), Vector3(-7.35 + k * 2.1, 1.5, 0), mats[k])
 		MF.add_box(self, Vector3(16.8, 0.1, 2.2), Vector3(0, 3.6, -0.4), sm.call(3, Color(0.28, 0.23, 0.19), Color(0.42, 0.35, 0.29), 0.8), Vector3(0.45, 0, 0))
+	elif what == "masonry":
+		# --what=masonry: alvenaria de arenito (ambientCG): calçamento, fundação,
+		# chaminé, degraus, bocal de poço e parede da cadeia
+		MF.add_cyl(self, 4.5, 4.6, 0.12, Vector3(0, 0.06, 0), MF.masonry_mat(Color(1.0, 0.97, 0.92), 2.0, 0.45), Vector3.ZERO, 40)
+		MF.add_box(self, Vector3(4.2, 0.5, 2.2), Vector3(-1.6, 0.25, -1.6), MF.masonry_mat(Color(0.92, 0.88, 0.84)))
+		MF.add_box(self, Vector3(0.6, 2.2, 0.6), Vector3(-2.6, 1.6, -2.0), MF.masonry_mat(Color(0.92, 0.88, 0.84)))
+		for i in 3:
+			MF.add_box(self, Vector3(1.6, 0.25, 0.4), Vector3(1.4, 0.125 + i * 0.25, 1.4 - i * 0.4), MF.masonry_mat(Color(0.84, 0.8, 0.76)))
+		MF.add_cyl(self, 1.15, 1.25, 0.85, Vector3(2.0, 0.42, -1.4), MF.masonry_mat(Color(0.9, 0.86, 0.82), 1.8), Vector3.ZERO, 20)
+		MF.add_box(self, Vector3(3.0, 3.0, 0.2), Vector3(0.6, 1.5, -3.6), MF.masonry_mat(Color(0.78, 0.74, 0.7), 2.4, 0.1))
 	elif what == "cows":
 		# --what=cows --list=hereford:cow:0:1,angus:calf:1:0,... [--pose=stand|graze|moo|lie|walk|trot|dead|bloat]
 		# [--gap=2.8]: gado lado a lado, de lado para a câmera (olhando para -X)

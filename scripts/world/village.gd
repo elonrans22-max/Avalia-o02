@@ -335,7 +335,7 @@ func _cantina(lx: float, lz: float) -> void:
 func _well(lx: float, lz: float) -> void:
 	var n := _node(lx, lz, 0.0)
 	var body := tb._body(n)
-	var stone := MF.rock_mat(1)
+	var stone := MF.masonry_mat(Color(0.9, 0.86, 0.82), 1.8)
 	# bocal de pedra, água escura lá no fundo
 	MF.add_cyl(n, 1.15, 1.25, 0.85, Vector3(0, 0.42, 0), stone, Vector3.ZERO, 20)
 	MF.add_cyl(n, 1.2, 1.2, 0.12, Vector3(0, 0.88, 0), tb.m_stone, Vector3.ZERO, 20)

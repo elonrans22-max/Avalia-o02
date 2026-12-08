@@ -22,7 +22,8 @@ var m_roof: ShaderMaterial
 var m_floor: ShaderMaterial
 var m_trim: StandardMaterial3D
 var m_iron: StandardMaterial3D
-var m_stone: StandardMaterial3D
+var m_stone: Material
+var m_grave: StandardMaterial3D
 var m_canvas: StandardMaterial3D
 var m_rope: StandardMaterial3D
 var font: SystemFont
@@ -38,7 +39,9 @@ func build(t: Terrain) -> void:
 	m_floor = MF.wood_mat(Color(0.38, 0.29, 0.2), Color(0.5, 0.4, 0.3), 2, 0.0, Color.BLACK, 0.18)
 	m_trim = MF.mat(Color(0.86, 0.8, 0.68), 0.8)
 	m_iron = MF.metal_mat()
-	m_stone = MF.mat(Color(0.5, 0.45, 0.4), 0.95)
+	# alvenaria de arenito (foto do ambientCG); lápides seguem lisas
+	m_stone = MF.masonry_mat(Color(0.92, 0.88, 0.84))
+	m_grave = MF.mat(Color(0.5, 0.45, 0.4), 0.95)
 	m_canvas = MF.cloth_mat(Color(0.82, 0.76, 0.62))
 	m_rope = MF.mat(Color(0.6, 0.5, 0.35), 0.95)
 	font = SystemFont.new()
@@ -516,8 +519,9 @@ func _plaza(c: Vector3) -> void:
 	n.name = "Praca"
 	var b := _body(n)
 	var P: Array = []
-	var stone := MF.mat(Color(0.62, 0.56, 0.48), 0.95)
-	var stone2 := MF.mat(Color(0.52, 0.47, 0.4), 0.95)
+	# calçamento e alvenaria em blocos de arenito (ambientCG, CC0)
+	var stone := MF.masonry_mat(Color(1.0, 0.97, 0.92), 2.0, 0.45)
+	var stone2 := MF.masonry_mat(Color(0.84, 0.8, 0.76), 2.4)
 	var white := MF.mat(Color(0.9, 0.88, 0.82), 0.7)
 	var green := MF.mat(Color(0.25, 0.4, 0.2), 0.9)
 	var soil := MF.mat(Color(0.32, 0.22, 0.14), 1.0)
@@ -528,7 +532,7 @@ func _plaza(c: Vector3) -> void:
 	P.append([MF.cyl_mesh(5.6, 5.6, 0.13, 40), MF.xf(Vector3(0, 0.064, 0)), stone])
 	# coreto: base de alvenaria com degraus, 8 colunas, guarda-corpo e telhado
 	var R := 3.6
-	P.append([MF.cyl_mesh(R + 0.2, R + 0.35, 0.75, 8), MF.xf(Vector3(0, 0.375, 0), Vector3(0, PI / 8, 0)), MF.mat(Color(0.7, 0.62, 0.52), 0.95)])
+	P.append([MF.cyl_mesh(R + 0.2, R + 0.35, 0.75, 8), MF.xf(Vector3(0, 0.375, 0), Vector3(0, PI / 8, 0)), MF.masonry_mat(Color(1.05, 1.0, 0.95), 2.0)])
 	P.append([MF.cyl_mesh(R + 0.1, R + 0.1, 0.08, 8), MF.xf(Vector3(0, 0.79, 0), Vector3(0, PI / 8, 0)), m_dark])
 	MF.add_collision_cyl(b, R + 0.3, 0.8, Vector3(0, 0.4, 0))
 	for i in 3:
@@ -1423,7 +1427,7 @@ func _build_cemetery() -> void:
 				MF.add_box(gn, Vector3(0.12, 1.3, 0.1), Vector3(0, 0.65, 0), m_weathered, Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.1, 0.1)))
 				MF.add_box(gn, Vector3(0.7, 0.12, 0.1), Vector3(0, 0.95, 0), m_weathered)
 			else:
-				MF.add_box(gn, Vector3(0.7, 0.9, 0.18), Vector3(0, 0.45, 0), m_stone, Vector3(rng.randf_range(-0.1, 0.1), 0, 0))
+				MF.add_box(gn, Vector3(0.7, 0.9, 0.18), Vector3(0, 0.45, 0), m_grave, Vector3(rng.randf_range(-0.1, 0.1), 0, 0))
 				var l := _sign(gn, names[k % names.size()], Vector3(0, 0.6, 0.1), 16, Color(0.2, 0.18, 0.16), Color(0, 0, 0, 0))
 				l.outline_size = 0
 				k += 1

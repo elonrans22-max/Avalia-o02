@@ -1,6 +1,6 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo, rocha, madeira e reboco de domínio público (CC0, [Poly Haven](https://polyhaven.com)), usadas como detalhe por cima das cores do jogo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo, rocha, madeira e reboco de domínio público (CC0, [Poly Haven](https://polyhaven.com)) e a alvenaria de blocos de arenito "Bricks 109 A" (CC0, [ambientCG](https://ambientcg.com)), usadas como detalhe por cima das cores do jogo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
@@ -142,6 +142,8 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - o corpo se inclina para dentro das curvas, para a frente ao acelerar e para trás ao frear;
   - quando não há nada para olhar, a cabeça dá olhadas rápidas em volta e segura o olhar;
   - depois de correr, o peito e os ombros arfam e o fôlego volta aos poucos.
+- **Alvenaria de pedra com foto do ambientCG** (rodada 18): as fundações das casas e lojas, as chaminés, os degraus da igreja, o bocal dos poços, o calçamento e a base do coreto da praça, a parede de pedra da cadeia e as chaminés de Águas Claras usam agora a textura **Bricks 109 A** do [ambientCG](https://ambientcg.com) (CC0): blocos de arenito de tamanhos alternados, com cor, relevo (normal OpenGL), rugosidade e oclusão da própria foto. O shader novo `shaders/masonry.gdshader` projeta a foto nos três eixos no espaço da peça (as fiadas ficam alinhadas com as quinas, sem depender das UVs), começa cada peça num ponto diferente da foto, varia o tom de longe e assenta poeira do deserto nas faces de cima. As lápides do cemitério continuam lisas. Foto: `docs/alvenaria.jpg` (cena de prévia `--what=masonry`).
+  - As outras fotos (solo, rocha, madeira e reboco) ainda são do Poly Haven: o site ambientcg.com está bloqueado na rede deste ambiente de nuvem, então nesta rodada não deu para baixar outras texturas de lá; só foi usada a Bricks 109 A que veio junto com o pedido.
 - **Caminhada refeita, sem "pulinhos"**: antes o quadril subia e descia 14 cm andando e 25 a 37 cm correndo, caindo de uma vez a cada passo (parecia que o personagem saltitava). Agora a altura do quadril é uma curva lisa calculada para cada andadura: 5 cm andando, 8 cm no passo rápido, 2 cm no trote e 9 cm correndo. O pé toca o chão pouco à frente do corpo e o resto do apoio fica para trás, onde o calcanhar sobe e a ponta empurra; a ponta do pé de trás pode sair do chão um pouco antes, como no impulso de verdade. Os braços são um pêndulo: o ombro vai junto, o cotovelo dobra na ida e abre na volta, e o punho vem atrasado. O peito assenta logo depois de cada toque do pé.
 - **O pistoleiro anda por padrão** (passo firme, 1,85 m/s), como num faroeste: segurando Shift ele corre e, depois de um instante correndo e com fôlego, abre em disparada; Ctrl anda devagar. Antes o padrão era um trote de corrida.
 - Duas animações novas:
@@ -337,9 +339,11 @@ textures/ground/       fotos CC0 do Poly Haven (cor + relevo, 1k): gravelly_sand
                        rocky_trail_02, rock_face, tiger_rock, worn_rock_natural_01
 textures/walls/        fotos CC0 do Poly Haven (1k): rough_wood (veio), clay_block_wall (reboco),
                        wood_peeling_paint_weathered (máscara de tinta descascada)
+textures/stone/        foto CC0 do ambientCG (1k): Bricks109A (cor, NormalGL, rugosidade, oclusão)
 shaders/ground_detail.gdshaderinc  usa as fotos como detalhe sobre a paleta (relevo em espaço de mundo, triplanar)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
+shaders/masonry.gdshader alvenaria de arenito (Bricks 109 A, triplanar no espaço da peça, poeira)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
 shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águas Claras)
 shaders/grass_blades.gdshader capim de fios (cores, vento em rajadas, pisoteio)
@@ -414,6 +418,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=grass`: capim do deserto e capim verde de pasto lado a lado, com uma vaca holandesa pastando e pisando o capim.
 - `--what=carrion --kind=fresh|opened|skeleton --birds=N`: um lugar de carniça com N urubus.
 - `--what=walls`: amostras de cada tipo de parede (Pedra Seca, Águas Claras, adobe) e telhado; `--notex` mostra sem as fotos.
+- `--what=masonry`: alvenaria de arenito (Bricks 109 A do ambientCG): calçamento, fundação, chaminé, degraus, poço e parede.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
 
@@ -457,6 +462,10 @@ Vacas holandesas refeitas (prévia): pastando, de três quartos, lado a lado com
 Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral com capim verde dentro do jogo:
 
 ![Capim](docs/capim.jpg)
+
+Alvenaria de arenito (rodada 18, foto Bricks 109 A do ambientCG): na prévia, calçamento, fundação, chaminé, degraus e poço; e no jogo, a praça com o coreto:
+
+![Alvenaria](docs/alvenaria.jpg)
 
 O jogador parado (rodada 17): olhando o revólver e rodando o tambor, batendo a poeira, ajeitando o cinturão, enxugando a testa e espantando moscas:
 

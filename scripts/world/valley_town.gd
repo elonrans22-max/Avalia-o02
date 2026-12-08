@@ -254,7 +254,7 @@ func _materials() -> void:
 	m_wire = MF.mat(Color(0.12, 0.11, 0.1), 0.5, 0.6, "wire")
 	m_straw = MF.mat(Color(0.78, 0.66, 0.36), 1.0)
 	m_sack = MF.cloth_mat(Color(0.7, 0.62, 0.48))
-	m_stone = MF.rock_mat(1)
+	m_stone = MF.masonry_mat(Color(0.86, 0.84, 0.82))
 
 
 # ------------------------------------------------------------ rua
