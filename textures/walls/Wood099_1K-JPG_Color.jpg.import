@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c072e4bosey1d"
-path.s3tc="res://.godot/imported/rough_wood_nor_gl.jpg-4cac0498d190c6e8dee3f3806187a378.s3tc.ctex"
+uid="uid://dcebyqx6c4vg"
+path.s3tc="res://.godot/imported/Wood099_1K-JPG_Color.jpg-31aacc3ed52ce9fb7acccb47c63a1a36.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/walls/rough_wood_nor_gl.jpg"
-dest_files=["res://.godot/imported/rough_wood_nor_gl.jpg-4cac0498d190c6e8dee3f3806187a378.s3tc.ctex"]
+source_file="res://textures/walls/Wood099_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Wood099_1K-JPG_Color.jpg-31aacc3ed52ce9fb7acccb47c63a1a36.s3tc.ctex"]
 
 [params]
 
