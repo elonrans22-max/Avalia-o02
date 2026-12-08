@@ -44,6 +44,7 @@ var n_ridge := FastNoiseLite.new()
 var n_mesa := FastNoiseLite.new()
 var n_detail := FastNoiseLite.new()
 var n_grass := FastNoiseLite.new()
+var n_gully := FastNoiseLite.new()   # espigões e sulcos de erosão das montanhas
 
 var terrain_mat: ShaderMaterial
 var splat_image: Image
@@ -72,6 +73,11 @@ func _init() -> void:
 	n_grass.seed = 77
 	n_grass.frequency = 0.012
 	n_grass.fractal_octaves = 3
+	n_gully.seed = 313
+	n_gully.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	n_gully.frequency = 0.0075
+	n_gully.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	n_gully.fractal_octaves = 4
 	_define_paths()
 
 
@@ -120,6 +126,17 @@ func analytic_height(x: float, z: float, ko := 0.0) -> float:
 	h += wall * wall * 150.0 + wall * ridge * ridge * 90.0
 	var far := smoothstep(850.0, 2500.0, e)
 	h += far * (ridge * 260.0 + 40.0)
+	# montanhas mais reais: espigões separados por sulcos de erosão e degraus de
+	# estrato (paredão íngreme + patamar de talude), como as serras do deserto
+	var mt := clampf(wall + far * 1.5, 0.0, 1.5)
+	if mt > 0.001:
+		var g := n_gully.get_noise_2d(x, z) * 0.5 + 0.5
+		h += mt * (g * g * 34.0 - 10.0)
+		var S := 24.0
+		var k := (h + ridge * 7.0) / S
+		var fl := floorf(k)
+		var th := (fl + smoothstep(0.3, 0.62, k - fl)) * S - ridge * 7.0
+		h = lerpf(h, th, clampf(mt, 0.0, 1.0) * 0.6)
 	return maxf(h, WATER_LEVEL + 1.6)
 
 
@@ -534,7 +551,7 @@ func _chunk_mesh(cx: int, cz: int, step: int, skirt: bool) -> ArrayMesh:
 
 func _build_outer() -> void:
 	# anel de montanhas distantes (horizonte)
-	var step := 40.0
+	var step := 25.0
 	var half := 3200.0
 	var cnt := int(half * 2.0 / step) + 1
 	var verts := PackedVector3Array()

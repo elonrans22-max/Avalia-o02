@@ -109,9 +109,25 @@ void fragment() {
 	ground *= mix(gdet, mix(vec3(1.0), gdet, 0.55), clamp(g * 0.75 + lush * 0.5, 0.0, 1.0));
 
 	// estratos de rocha (camadas horizontais) nas encostas
-	float bands = sin(wpos.y * 1.35 + n2(wpos.xz * 0.02) * 6.0) * 0.5 + 0.5;
-	float bands2 = sin(wpos.y * 4.1 + mid * 3.0) * 0.5 + 0.5;
+	// as listras finas somem com a distância (antes viravam um chiado listrado
+	// nas montanhas do horizonte)
+	float bfade = 1.0 - smoothstep(80.0, 260.0, dist);
+	float bands = mix(0.5, sin(wpos.y * 1.35 + n2(wpos.xz * 0.02) * 6.0) * 0.5 + 0.5, 1.0 - smoothstep(250.0, 700.0, dist));
+	float bands2 = mix(0.5, sin(wpos.y * 4.1 + mid * 3.0) * 0.5 + 0.5, bfade);
 	vec3 rock = mix(rock_color, rock_color2, bands * 0.7 + bands2 * 0.3);
+	// camadas grandes de sedimento (3 a 14 m), cada uma com a sua cor: vermelho
+	// fundo, laranja, bege e marrom, quase horizontais, só levemente onduladas
+	float ly = wpos.y + (n2(wpos.xz * 0.0021) - 0.5) * 9.0 + (n2(wpos.xz * 0.017) - 0.5) * 1.6;
+	float lk = ly / 8.5;
+	float lid = floor(lk);
+	float lh = fract(sin(lid * 12.9898) * 43758.5453);
+	float lh2 = fract(sin(lid * 78.233) * 12345.6789);
+	vec3 lcol = lh < 0.38 ? vec3(0.62, 0.29, 0.16) : (lh < 0.66 ? vec3(0.75, 0.43, 0.24) : (lh < 0.84 ? vec3(0.8, 0.58, 0.38) : vec3(0.5, 0.3, 0.2)));
+	lcol *= 0.9 + 0.2 * lh2;
+	// junta entre camadas: risco escuro
+	float joint = smoothstep(0.06, 0.0, fract(lk)) * (0.6 + 0.4 * lh2);
+	rock = mix(rock, lcol, 0.62);
+	rock *= 1.0 - joint * 0.42;
 	rock *= 0.8 + 0.3 * n2(vec2(wpos.x + wpos.z, wpos.y) * 0.08);
 	if (lush > 0.001) {
 		vec3 lr = mix(lush_rock, lush_rock2, bands * 0.6 + bands2 * 0.4) * (0.8 + 0.3 * n2(vec2(wpos.x + wpos.z, wpos.y) * 0.08));
@@ -128,6 +144,24 @@ void fragment() {
 		vec3 rr = gd_ratio(gd_tri_color(rock_tex, rp, wnorm), r_avg, 0.45);
 		vec3 rr2 = gd_ratio(gd_tri_color(rock_tex, wpos / 23.0 + 0.3, wnorm), r_avg, 0.3);
 		rock *= mix(rr2, rr * mix(vec3(1.0), rr2, 0.4), near_w * 0.8 + 0.2);
+		// a mesma foto em escala de montanha (~90 m e ~380 m): é o que continua
+		// dando textura de rocha quando a foto pequena já virou só a cor média
+		float far_w = smoothstep(60.0, 300.0, dist);
+		vec3 rr3 = gd_ratio_k(gd_tri_color(rock_tex, wpos / 90.0 + 0.61, wnorm), r_avg, 0.35, 1.35);
+		vec3 rr4 = gd_ratio_k(gd_tri_color(rock_tex, wpos / 380.0 + 0.17, wnorm), r_avg, 0.3, 1.5);
+		rock *= mix(vec3(1.0), rr3 * mix(vec3(1.0), rr4, 0.7), 0.35 + 0.65 * far_w);
+	}
+	// escorridos escuros de "verniz do deserto" descendo pelos paredões
+	float vstreak = n2(vec2((wpos.x - wpos.z) * 0.035 + wpos.y * 0.002, wpos.y * 0.0025));
+	rock *= 1.0 - smoothstep(0.55, 0.8, vstreak) * 0.35 * smoothstep(0.45, 0.8, slope);
+	// nos patamares das montanhas: talude de pedra solta (mais claro) e moitas
+	// escuras de arbusto espalhadas, que de longe salpicam a encosta
+	float mtn = smoothstep(40.0, 90.0, wpos.y) * (1.0 - lush);
+	if (mtn > 0.001) {
+		float talus = smoothstep(0.12, 0.3, slope) * (1.0 - rockw);
+		ground = mix(ground, mix(rock, sand_color, 0.45) * (0.9 + 0.2 * fine), talus * mtn * 0.7);
+		float scrub = smoothstep(0.6, 0.72, n2(wpos.xz * 0.11) * 0.7 + n2(wpos.xz * 0.6) * 0.3) * (1.0 - smoothstep(0.35, 0.6, slope));
+		ground = mix(ground, vec3(0.3, 0.3, 0.2) * (0.8 + 0.3 * fine), scrub * mtn * 0.55);
 	}
 	vec3 col = mix(ground, rock, rockw);
 
@@ -177,6 +211,9 @@ void fragment() {
 		vec3 wn = gd_top_normal(nt, wnorm, 1.1 * (0.55 + 0.45 * near_w) * (1.0 - sp.b * 0.5));
 		if (rockw > 0.01) {
 			vec3 rn = gd_tri_normal(rock_nrm, wpos / 5.5, wnorm, 1.4);
+			// relevo da foto em escala de montanha, para os paredões distantes
+			vec3 rnf = gd_tri_normal(rock_nrm, wpos / 90.0 + 0.61, wnorm, 1.2);
+			rn = normalize(mix(rn, rnf, smoothstep(60.0, 300.0, dist)));
 			wn = normalize(mix(wn, rn, rockw));
 		}
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
