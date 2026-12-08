@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0pkoexltmgii"
-path.s3tc="res://.godot/imported/gravelly_sand_nor_gl.jpg-2aca27566d306e80a219badedff9d373.s3tc.ctex"
+uid="uid://nd4u1t1fsxo4"
+path.s3tc="res://.godot/imported/Ground054_1K-JPG_NormalGL.jpg-b15f6da6226749075a16d48313aa7ce2.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/gravelly_sand_nor_gl.jpg"
-dest_files=["res://.godot/imported/gravelly_sand_nor_gl.jpg-2aca27566d306e80a219badedff9d373.s3tc.ctex"]
+source_file="res://textures/ground/Ground054_1K-JPG_NormalGL.jpg"
+dest_files=["res://.godot/imported/Ground054_1K-JPG_NormalGL.jpg-b15f6da6226749075a16d48313aa7ce2.s3tc.ctex"]
 
 [params]
 

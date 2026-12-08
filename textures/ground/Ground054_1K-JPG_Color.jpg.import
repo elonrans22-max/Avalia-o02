@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pp454moknaw5"
-path.s3tc="res://.godot/imported/gravelly_sand_diff.jpg-b1bae47f6b21bcb06c54ca38d150877b.s3tc.ctex"
+uid="uid://xyhf2le65usu"
+path.s3tc="res://.godot/imported/Ground054_1K-JPG_Color.jpg-a10a317ac339194ef251f97266bd4d64.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/gravelly_sand_diff.jpg"
-dest_files=["res://.godot/imported/gravelly_sand_diff.jpg-b1bae47f6b21bcb06c54ca38d150877b.s3tc.ctex"]
+source_file="res://textures/ground/Ground054_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Ground054_1K-JPG_Color.jpg-a10a317ac339194ef251f97266bd4d64.s3tc.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

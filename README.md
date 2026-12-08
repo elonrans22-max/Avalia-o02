@@ -1,6 +1,6 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo, rocha, madeira e reboco de domínio público (CC0, [Poly Haven](https://polyhaven.com)) e a alvenaria de blocos de arenito "Bricks 109 A" (CC0, [ambientCG](https://ambientcg.com)), usadas como detalhe por cima das cores do jogo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo, rocha, madeira e reboco de domínio público (CC0, [Poly Haven](https://polyhaven.com)), a areia do deserto "Ground 054" e a alvenaria de blocos de arenito "Bricks 109 A" (CC0, [ambientCG](https://ambientcg.com)), usadas como detalhe por cima das cores do jogo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
@@ -143,7 +143,8 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - quando não há nada para olhar, a cabeça dá olhadas rápidas em volta e segura o olhar;
   - depois de correr, o peito e os ombros arfam e o fôlego volta aos poucos.
 - **Alvenaria de pedra com foto do ambientCG** (rodada 18): as fundações das casas e lojas, as chaminés, os degraus da igreja, o bocal dos poços, o calçamento e a base do coreto da praça, a parede de pedra da cadeia e as chaminés de Águas Claras usam agora a textura **Bricks 109 A** do [ambientCG](https://ambientcg.com) (CC0): blocos de arenito de tamanhos alternados, com cor, relevo (normal OpenGL), rugosidade e oclusão da própria foto. O shader novo `shaders/masonry.gdshader` projeta a foto nos três eixos no espaço da peça (as fiadas ficam alinhadas com as quinas, sem depender das UVs), começa cada peça num ponto diferente da foto, varia o tom de longe e assenta poeira do deserto nas faces de cima. As lápides do cemitério continuam lisas. Foto: `docs/alvenaria.jpg` (cena de prévia `--what=masonry`).
-  - As outras fotos (solo, rocha, madeira e reboco) ainda são do Poly Haven: o site ambientcg.com está bloqueado na rede deste ambiente de nuvem, então nesta rodada não deu para baixar outras texturas de lá; só foi usada a Bricks 109 A que veio junto com o pedido.
+  - As outras fotos ainda são do Poly Haven: o site ambientcg.com está bloqueado na rede deste ambiente de nuvem, então só entram as texturas do ambientCG que vêm anexadas ao pedido.
+- **Areia do deserto com foto do ambientCG** (rodada 19): o chão de areia do deserto inteiro trocou a foto de areia com cascalho do Poly Haven (`gravelly_sand`, removida do projeto) pela **Ground 054** do [ambientCG](https://ambientcg.com) (CC0): areia fina e solta, cheia de covinhas e marcas, como chão pisado e varrido pelo vento. Entram a cor (só como variação sobre a paleta do jogo, que continua mandando no tom), o relevo (normal OpenGL), que faz cada covinha pegar a luz de lado, e a oclusão da foto, que escurece o fundo das covinhas de perto. Como a foto nova não tem cascalho, os pedregulhos escuros feitos por ruído voltaram em menor quantidade. A terra vermelha rachada, a estrada e a rocha continuam com as fotos do Poly Haven. Foto: `docs/areia.jpg`.
 - **Caminhada refeita, sem "pulinhos"**: antes o quadril subia e descia 14 cm andando e 25 a 37 cm correndo, caindo de uma vez a cada passo (parecia que o personagem saltitava). Agora a altura do quadril é uma curva lisa calculada para cada andadura: 5 cm andando, 8 cm no passo rápido, 2 cm no trote e 9 cm correndo. O pé toca o chão pouco à frente do corpo e o resto do apoio fica para trás, onde o calcanhar sobe e a ponta empurra; a ponta do pé de trás pode sair do chão um pouco antes, como no impulso de verdade. Os braços são um pêndulo: o ombro vai junto, o cotovelo dobra na ida e abre na volta, e o punho vem atrasado. O peito assenta logo depois de cada toque do pé.
 - **O pistoleiro anda por padrão** (passo firme, 1,85 m/s), como num faroeste: segurando Shift ele corre e, depois de um instante correndo e com fôlego, abre em disparada; Ctrl anda devagar. Antes o padrão era um trote de corrida.
 - Duas animações novas:
@@ -335,7 +336,8 @@ shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e p
 shaders/char/          pele (com rugas e cicatriz), olhos, dentes, boca, cabelo, tecido, couro e pelagem de cavalo
                        (horse_coat: castanho, tordilho rodado, rosilho, lista de mula, pampa)
 textures/horse_hair.png textura de pelo de cavalo (tom, relevo, fio e brilho)
-textures/ground/       fotos CC0 do Poly Haven (cor + relevo, 1k): gravelly_sand, cracked_red_ground,
+textures/ground/       Ground054 (ambientCG, CC0, 1k: cor, NormalGL, oclusão) = areia do deserto;
+                       fotos CC0 do Poly Haven (cor + relevo, 1k): cracked_red_ground,
                        rocky_trail_02, rock_face, tiger_rock, worn_rock_natural_01
 textures/walls/        fotos CC0 do Poly Haven (1k): rough_wood (veio), clay_block_wall (reboco),
                        wood_peeling_paint_weathered (máscara de tinta descascada)
@@ -462,6 +464,10 @@ Vacas holandesas refeitas (prévia): pastando, de três quartos, lado a lado com
 Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral com capim verde dentro do jogo:
 
 ![Capim](docs/capim.jpg)
+
+Areia do deserto (rodada 19, foto Ground 054 do ambientCG): de perto, as covinhas e marcas na areia fina pegando a luz de lado; e o deserto aberto no fim da tarde:
+
+![Areia](docs/areia.jpg)
 
 Alvenaria de arenito (rodada 18, foto Bricks 109 A do ambientCG): na prévia, calçamento, fundação, chaminé, degraus e poço; e no jogo, a praça com o coreto:
 

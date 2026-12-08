@@ -487,8 +487,14 @@ func build_meshes() -> void:
 	terrain_mat.set_shader_parameter("world_size", SIZE)
 	terrain_mat.set_shader_parameter("street_center", SITES["valley"])
 	terrain_mat.set_shader_parameter("street_dir", VALLEY_DIR)
-	# fotos de solo e rocha (Poly Haven, CC0) entram como detalhe sobre a paleta
-	for pair in [["sand", "gravelly_sand"], ["dirt", "cracked_red_ground"], ["road", "rocky_trail_02"], ["rock", "rock_face"]]:
+	# fotos de solo e rocha (CC0) entram como detalhe sobre a paleta: a areia do
+	# deserto é a "Ground 054" do ambientCG (cor, relevo e oclusão); terra,
+	# estrada e rocha são do Poly Haven
+	const SAND := "res://textures/ground/Ground054_1K-JPG_%s.jpg"
+	terrain_mat.set_shader_parameter("sand_tex", load(SAND % "Color"))
+	terrain_mat.set_shader_parameter("sand_nrm", load(SAND % "NormalGL"))
+	terrain_mat.set_shader_parameter("sand_ao", load(SAND % "AmbientOcclusion"))
+	for pair in [["dirt", "cracked_red_ground"], ["road", "rocky_trail_02"], ["rock", "rock_face"]]:
 		terrain_mat.set_shader_parameter(pair[0] + "_tex", load("res://textures/ground/%s_diff.jpg" % pair[1]))
 		terrain_mat.set_shader_parameter(pair[0] + "_nrm", load("res://textures/ground/%s_nor_gl.jpg" % pair[1]))
 

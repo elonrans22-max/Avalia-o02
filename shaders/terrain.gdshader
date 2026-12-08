@@ -10,6 +10,7 @@ uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap, repeat_enab
 // trilha pedregosa e paredão de rocha em camadas
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_ao : hint_default_white, filter_linear_mipmap, repeat_enable;   // oclusão das covinhas da areia
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D road_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -86,12 +87,15 @@ void fragment() {
 		vec3 rs = mix(gd_ratio(s_f, s_avg, 0.55), gd_ratio(s_n, s_avg, 0.55) * mix(vec3(1.0), gd_ratio(s_f, s_avg, 0.3), 0.5), near_w * (1.0 - tile_mix * 0.4));
 		vec3 rd = mix(gd_ratio(d_f, d_avg, 0.55), gd_ratio(d_n, d_avg, 0.55) * mix(vec3(1.0), gd_ratio(d_f, d_avg, 0.3), 0.5), near_w * (1.0 - tile_mix * 0.4));
 		gdet = mix(rs, rd, dirt_w);
+		// covinhas da areia: a oclusão da foto escurece o fundo de cada uma (só de perto)
+		float s_ao = mix(texture(sand_ao, uvf).r, texture(sand_ao, uvn).r, near_w);
+		gdet *= mix(1.0, mix(0.82, 1.0, s_ao), (1.0 - dirt_w) * (0.4 + 0.6 * near_w));
 		vec3 sn = mix(texture(sand_nrm, uvf).rgb, texture(sand_nrm, uvn).rgb, near_w);
 		vec3 dn0 = mix(texture(dirt_nrm, uvf * 0.9 + 0.11).rgb, texture(dirt_nrm, uvn * 0.8 + 0.37).rgb, near_w);
 		nt = mix(sn, dn0, dirt_w) * 2.0 - 1.0;
 	}
-	// pedregulhos escuros espalhados (só no modo sem fotos: a foto já tem cascalho)
-	float pebble = smoothstep(0.72, 0.78, n2(wpos.xz * 0.9)) * (1.0 - tex_on);
+	// pedregulhos escuros espalhados (com a foto de areia fina, só alguns)
+	float pebble = smoothstep(0.72, 0.78, n2(wpos.xz * 0.9)) * (1.0 - tex_on * 0.6);
 	ground = mix(ground, ground * 0.62, pebble * 0.6);
 
 	// capim seco em manchas
