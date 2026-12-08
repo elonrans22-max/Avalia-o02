@@ -26,7 +26,7 @@ extends Node3D
 @export var show_rifle := false
 @export var face := -1             # -1 escolhe pelo visual
 @export var build := -1            # 0 normal, 1 robusto
-@export var idle_style := -1       # 0 braços soltos, 1 polegares no cinto, 2 braços cruzados, 3 mãos juntas
+@export var idle_style := -1       # 0 braços soltos, 1 polegares no cinto, 2 braços cruzados, 3 mãos juntas, 4 vivo (jogador)
 @export var shirt_pattern := -1    # 0 liso, 1 xadrez, 2 listras
 @export var eye_color := Color(0, 0, 0, 0)
 @export var age := -1.0            # 0 jovem .. 1 velho (-1 escolhe pelo rosto)
@@ -106,6 +106,8 @@ var _shot_t := 0.0
 var _gest_props := -1
 var _smoke_t := 0.0
 var _jaw_pulse: Array = []      # [início, fim, abertura] (bocejo, tosse)
+var _gun_show := Vector2.ZERO   # janela (em _shot_t) com o revólver na mão sem sacar
+var _gun_peek := false
 ## ---- rosto
 ## Emoção atual (ver EMOTIONS) e quanto dela aparece (0..1). emotion_time > 0
 ## faz a emoção voltar sozinha para "neutral" depois desse tempo.
@@ -379,7 +381,7 @@ func _build_tree() -> void:
 	tree.add_animation_library("", HumanRig.library())
 	var bt := AnimationNodeBlendTree.new()
 	var gs := HumanRig.gait_speeds()
-	bt.add_node("idle", _bs([["idle_0", 0.0], ["idle_1", 1.0], ["idle_2", 2.0], ["idle_3", 3.0]], true))
+	bt.add_node("idle", _bs([["idle_0", 0.0], ["idle_1", 1.0], ["idle_2", 2.0], ["idle_3", 3.0], ["idle_4", 4.0]], true))
 	var loco_pts: Array = []
 	for i in gs.size():
 		loco_pts.append([HumanRig.GAIT_ORDER[i], gs[i]])
@@ -500,9 +502,9 @@ func set_holding(h: int) -> void:
 	elif h == 2 and gun_rifle == null:
 		gun_rifle = GunModel.create(GunModel.Kind.RIFLE)
 		rifle_hand.add_child(gun_rifle)
-	revolver_hand.visible = h == 1
+	revolver_hand.visible = h == 1 or _gun_peek
 	rifle_hand.visible = h == 2
-	revolver_holster.visible = h != 1 and not dress
+	revolver_holster.visible = h != 1 and not _gun_peek and not dress
 	rifle_back.visible = h != 2 and show_rifle
 
 
@@ -573,7 +575,26 @@ func play_shot(kind: int) -> float:
 		GestureRig.Shot.STRETCH, GestureRig.Shot.WAKE_UP:
 			_jaw_pulse = [_shot_t + 0.6, _shot_t + 1.6, 0.18]
 			set_emotion("tired", 0.6, L)
+		GestureRig.Shot.CHECK_GUN:
+			_gun_show = Vector2(_shot_t, _shot_t) + GestureRig.CHECK_GUN_SHOW
+			set_emotion("suspicious", 0.35, L)
+		GestureRig.Shot.SWAT_FLY:
+			set_emotion("angry", 0.45, L + 0.5)
+			_jaw_pulse = [_shot_t + 0.25, _shot_t + 0.6, 0.04]
+		GestureRig.Shot.WIPE_BROW:
+			set_emotion("tired", 0.55, L + 0.5)
 	return L
+
+
+## Interrompe o gesto de uma vez em andamento (sacar a arma, montar...).
+func cancel_shot() -> void:
+	if tree == null:
+		return
+	if shot_playing():
+		tree.set("parameters/shot_u/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+		tree.set("parameters/shot_f/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	shot_until = _shot_t
+	_gun_show = Vector2.ZERO
 
 
 func shot_playing() -> bool:
@@ -700,6 +721,14 @@ func _update_params(dt: float) -> void:
 	_blend("dis", 1.0 if state == "dismount" else 0.0, 20.0, dt)
 	# gestos: só com as mãos livres (sem arma, sem cavalo, sem atividade)
 	_shot_t += dt
+	# revólver na mão enquanto a pessoa olha a arma (CHECK_GUN)
+	var peek := holding == 0 and _shot_t >= _gun_show.x and _shot_t < _gun_show.y
+	if peek != _gun_peek:
+		_gun_peek = peek
+		if peek and gun_revolver == null and revolver_hand:
+			gun_revolver = GunModel.create(GunModel.Kind.REVOLVER)
+			revolver_hand.add_child(gun_revolver)
+		set_holding(holding)
 	var free := not riding and not aiming and state != "cower" and state != "dismount" and holding == 0
 	var full := gesture >= 0 and GestureRig.is_full(gesture)
 	_blend("gest_f", 1.0 if (full and free and not acting) else 0.0, 4.0, dt)

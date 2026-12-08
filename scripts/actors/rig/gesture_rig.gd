@@ -17,9 +17,14 @@ const FULL_GESTS := [Gest.DANCE, Gest.DRUNK, Gest.FRIGHT]
 ## Objeto na mão direita e na esquerda durante o gesto.
 const GEST_PROPS := {Gest.SMOKE: ["cigarette", ""], Gest.COFFEE: ["cup", ""], Gest.DRUNK: ["bottle", ""]}
 
-enum Shot {SIT_DOWN, STAND_UP, LIE_DOWN, WAKE_UP, DRAW, HOLSTER, TIP_HAT, MOUNT, SCRATCH, LOOK_BEHIND, STARTLE, COUGH, YAWN, STRETCH, STUMBLE, NOD}
-const SHOT_LEN := [1.2, 1.3, 2.4, 3.6, 0.55, 0.8, 1.4, 3.0, 1.8, 1.8, 0.9, 1.6, 2.8, 2.4, 2.2, 0.9]
-const UPPER_SHOTS := [Shot.DRAW, Shot.HOLSTER, Shot.TIP_HAT, Shot.SCRATCH, Shot.LOOK_BEHIND, Shot.COUGH, Shot.YAWN, Shot.NOD]
+enum Shot {SIT_DOWN, STAND_UP, LIE_DOWN, WAKE_UP, DRAW, HOLSTER, TIP_HAT, MOUNT, SCRATCH, LOOK_BEHIND, STARTLE, COUGH, YAWN, STRETCH, STUMBLE, NOD,
+	CHECK_GUN, SWAT_FLY, HITCH_BELT, WIPE_BROW, DUST_COAT}
+const SHOT_LEN := [1.2, 1.3, 2.4, 3.6, 0.55, 0.8, 1.4, 3.0, 1.8, 1.8, 0.9, 1.6, 2.8, 2.4, 2.2, 0.9,
+	5.2, 2.6, 1.9, 2.6, 2.4]
+const UPPER_SHOTS := [Shot.DRAW, Shot.HOLSTER, Shot.TIP_HAT, Shot.SCRATCH, Shot.LOOK_BEHIND, Shot.COUGH, Shot.YAWN, Shot.NOD,
+	Shot.CHECK_GUN, Shot.SWAT_FLY, Shot.HITCH_BELT, Shot.WIPE_BROW, Shot.DUST_COAT]
+## Revólver na mão durante CHECK_GUN (segundos do começo ao fim).
+const CHECK_GUN_SHOW := Vector2(0.62, 4.5)
 
 ## Boca e testa em relação ao osso da cabeça (espaço do osso).
 const MOUTH := Vector3(0.0, 0.027, -0.118)
@@ -430,7 +435,8 @@ static func _shot_anim(s: int) -> Animation:
 	match s:
 		Shot.MOUNT:
 			return r.bake_cycle(func(t: float) -> Rig.Pose: return HumanRig._dismount_pose(1.0 - t), L, 90, false)
-		Shot.SCRATCH, Shot.TIP_HAT, Shot.LOOK_BEHIND, Shot.COUGH, Shot.YAWN, Shot.NOD:
+		Shot.SCRATCH, Shot.TIP_HAT, Shot.LOOK_BEHIND, Shot.COUGH, Shot.YAWN, Shot.NOD, \
+				Shot.CHECK_GUN, Shot.SWAT_FLY, Shot.HITCH_BELT, Shot.WIPE_BROW, Shot.DUST_COAT:
 			var ss := s
 			return r.bake_cycle(func(t: float) -> Rig.Pose: return _upper_shot(ss, t * L), L, int(L * 30.0), false)
 		Shot.STRETCH:
@@ -569,4 +575,124 @@ static func _upper_shot(s: int, tt: float) -> Rig.Pose:
 		Shot.NOD:
 			var nd := sin(tt / L * TAU * 1.5) * (1.0 - tt / L)
 			HumanRig._stabilize_head(r, p, g, Rig.EB(-0.18 * nd, 0.0, 0.0), 0.3)
+		Shot.CHECK_GUN:
+			_check_gun(r, p, g, tt)
+		Shot.SWAT_FLY:
+			_swat_fly(r, p, g, tt)
+		Shot.HITCH_BELT:
+			# puxa o cinturão para cima com as duas mãos e assenta o peso
+			var up := smoothstep(0.35, 0.75, tt) * (1.0 - smoothstep(1.05, 1.4, tt))
+			p.rot[r.b("spine")] = Rig.E(0.04 * up, 0, 0)
+			p.root += Vector3(0, 0.012 * up, 0)
+			r.refresh(p, g)
+			HumanRig._stabilize_head(r, p, g, Rig.EB(-0.18 * k, 0.0, 0.0), 0.4)
+			for x: float in [-1.0, 1.0]:
+				var sd := "_l" if x < 0.0 else "_r"
+				var belt := Vector3(0.17 * x, 0.97 + 0.035 * up, -0.07)
+				HumanRig._arm_to(r, p, g, sd, Vector3(0.23 * x, 0.9, -0.01).lerp(belt, k), Basis().slerp(Rig.EB(0.3, -x * PI / 2, x * 0.3), k), Vector3(x, -0.2, 0.6).normalized())
+				HumanRig._fingers_side(r, p, sd, lerpf(0.45, 1.3, k), 0.2)
+		Shot.WIPE_BROW:
+			# o sol do deserto: empurra o chapéu para trás com a esquerda e
+			# passa o dorso do punho direito na testa
+			var tip := smoothstep(0.2, 0.6, tt) * (1.0 - smoothstep(1.9, 2.3, tt))
+			HumanRig._stabilize_head(r, p, g, Rig.EB(0.12 * tip, -0.05 * tip, 0.0), 0.4)
+			r.refresh(p, g)
+			var brim := _head_pt(r, g, Vector3(-0.06, 0.13, -0.14))
+			HumanRig._arm_to(r, p, g, "_l", Vector3(-0.23, 0.9, -0.01).lerp(brim + Vector3(-0.03, -0.04, 0.0), tip), Basis().slerp(HumanRig._hand_basis(Vector3(0.3, 0.9, -0.2).normalized(), Vector3(0.8, 0, -0.5).normalized()), tip), Vector3(-1, -0.6, 0.2).normalized())
+			HumanRig._fingers_side(r, p, "_l", lerpf(0.45, 1.0, tip), 0.6)
+			var wipe := smoothstep(0.7, 0.95, tt) * (1.0 - smoothstep(1.65, 1.95, tt))
+			var sweep := smoothstep(0.9, 1.6, tt)
+			var brow := _head_pt(r, g, Vector3(lerpf(-0.07, 0.09, sweep), 0.075, -0.13))
+			HumanRig._arm_to(r, p, g, "_r", rest.lerp(brow + Vector3(0.02, -0.05, -0.04), wipe), Basis().slerp(HumanRig._hand_basis(Vector3(-0.8, 0.45, -0.3).normalized(), Vector3(0, 0.5, -0.8).normalized()), wipe), Vector3(1, -0.7, 0.2).normalized())
+			HumanRig._fingers_side(r, p, "_r", lerpf(0.45, 1.2, wipe), 0.5)
+		Shot.DUST_COAT:
+			# bate a poeira da manga esquerda e da coxa com a mão direita
+			var lift := smoothstep(0.1, 0.45, tt) * (1.0 - smoothstep(1.0, 1.3, tt))
+			HumanRig._stabilize_head(r, p, g, Rig.EB(-0.35 * k, 0.35 * lift, 0.0), 0.5)
+			p.rot[r.b("chest")] = Rig.E(-0.03 * k, 0.12 * lift, 0)
+			r.refresh(p, g)
+			var arm_l := Vector3(-0.23, 0.9, -0.01).lerp(Vector3(-0.08, 1.12, -0.3), lift)
+			HumanRig._arm_to(r, p, g, "_l", arm_l, Basis().slerp(HumanRig._hand_basis(Vector3(0.5, -0.2, -0.85).normalized(), Vector3(0.2, 1.0, 0).normalized()), lift), Vector3(-1, -0.5, 0.3).normalized())
+			r.refresh(p, g)
+			var slap := absf(sin(tt * 15.0)) * 0.035
+			var sleeve := g[r.b("forearm_l")].origin.lerp(g[r.b("hand_l")].origin, 0.4) + Vector3(0.03, 0.06 + slap, -0.02)
+			var thigh := Vector3(0.12, 0.72 + slap, -0.12)
+			var where := sleeve.lerp(thigh, smoothstep(1.05, 1.35, tt))
+			var kk := smoothstep(0.15, 0.45, tt) * (1.0 - smoothstep(L - 0.5, L - 0.1, tt))
+			HumanRig._arm_to(r, p, g, "_r", rest.lerp(where + Vector3(0.0, 0.0, 0.0), kk), Basis().slerp(HumanRig._hand_basis(Vector3(-0.7, -0.5, -0.5).normalized(), Vector3(0, 0.6, -0.8).normalized()), kk), Vector3(1, -0.4, 0.6).normalized())
+			HumanRig._fingers_side(r, p, "_r", 0.25, 0.3)
+			if tt > 1.2:
+				p.rot[r.b("spine")] = Rig.E(-0.12 * kk, 0, 0)
 	return p
+
+
+## Olha o revólver: tira do coldre, traz para a frente do peito, gira a mão
+## para ver um lado e o outro, a esquerda roda o tambor, e guarda de volta.
+static func _check_gun(r: Rig, p: Rig.Pose, g: Array[Transform3D], tt: float) -> void:
+	var holster := Vector3(0.215, 0.99, 0.045)
+	var hb_holster := HumanRig._hand_basis(Vector3(0, -0.9, 0.3).normalized(), Vector3(0, 0, -1))
+	var front := Vector3(0.07, 1.17, -0.33)
+	var rest := g[r.b("hand_r")]
+	# 0-0,6 vai ao coldre; 0,6-1,3 sobe; 1,3-4,0 examina; 4,0-4,6 desce; 4,6-5,2 solta
+	var reach := smoothstep(0.0, 0.55, tt) * (1.0 - smoothstep(4.55, 5.15, tt))
+	var up := smoothstep(0.6, 1.3, tt) * (1.0 - smoothstep(3.95, 4.55, tt))
+	var roll := 0.0
+	roll += -0.9 * smoothstep(1.4, 1.9, tt) * (1.0 - smoothstep(2.2, 2.6, tt))
+	roll += 0.75 * smoothstep(2.4, 2.8, tt) * (1.0 - smoothstep(3.5, 3.9, tt))
+	var bar := Vector3(-0.72, 0.12, -0.68).normalized()
+	var top := Vector3(0, 1, 0)
+	top = (top - bar * top.dot(bar)).normalized().rotated(bar, roll)
+	var hb_front := HumanRig._hand_basis(bar, top)
+	# cabeça baixa olhando a arma; acompanha o giro
+	HumanRig._stabilize_head(r, p, g, Rig.EB(-0.48 * up - 0.06 * reach, 0.12 * up - 0.06 * roll * up, 0.04 * roll * up), 0.45)
+	p.rot[r.b("chest")] = Rig.E(-0.04 * up, 0.05 * up, 0)
+	r.refresh(p, g)
+	var pos := rest.origin.lerp(holster, reach).lerp(front + Vector3(0, 0.01 * sin(tt * 2.3), 0), up)
+	var hb := rest.basis.slerp(hb_holster, reach).slerp(hb_front, up)
+	HumanRig._arm_to(r, p, g, "_r", pos, hb, Vector3(1, -0.4, 0.5).normalized())
+	HumanRig._fingers_side(r, p, "_r", lerpf(0.45, 1.4, smoothstep(0.35, 0.6, tt) * (1.0 - smoothstep(4.6, 4.9, tt))), 0.6)
+	r.refresh(p, g)
+	# mão esquerda: segura o tambor e roda com o polegar (2,6-3,6)
+	var kl := smoothstep(2.3, 2.75, tt) * (1.0 - smoothstep(3.55, 3.95, tt))
+	if kl > 0.0:
+		var gun := g[r.b("hand_r")] * HumanRig.GUN_XF
+		var gx := (gun.basis * Vector3(1, 0, 0)).normalized()
+		var gy := (gun.basis * Vector3(0, 1, 0)).normalized()
+		var spin := sin(tt * 19.0) * smoothstep(2.75, 2.85, tt) * (1.0 - smoothstep(3.35, 3.45, tt))
+		var cyl := gun * Vector3(0, 0.022, -0.035)
+		var fing := (gx + gy * 0.3).normalized()
+		var wrist := cyl - fing * 0.075 - gy * 0.012 + gy * 0.006 * spin
+		var rest_l := g[r.b("hand_l")]
+		HumanRig._arm_to(r, p, g, "_l", rest_l.origin.lerp(wrist, kl), rest_l.basis.slerp(HumanRig._hand_basis(fing, (bar + gy * 0.2).normalized()), kl), Vector3(-1, -0.6, 0.3).normalized())
+		HumanRig._fingers_side(r, p, "_l", lerpf(0.45, 0.75 + 0.25 * spin, kl), lerpf(0.35, 0.2 + 0.4 * absf(spin), kl))
+
+
+## Espanta moscas: a cabeça dá um tranco para o lado, a direita abana na
+## frente do rosto, depois a esquerda (as moscas voltam), e um tapa no
+## pescoço no fim.
+static func _swat_fly(r: Rig, p: Rig.Pose, g: Array[Transform3D], tt: float) -> void:
+	var jerk := exp(-pow((tt - 0.3) / 0.09, 2.0)) - 0.8 * exp(-pow((tt - 1.25) / 0.09, 2.0))
+	var shake := sin(tt * 21.0) * 0.06 * smoothstep(0.2, 0.3, tt) * (1.0 - smoothstep(0.6, 0.8, tt))
+	HumanRig._stabilize_head(r, p, g, Rig.EB(-0.05 + 0.08 * jerk, -0.25 * jerk + shake, 0.15 * jerk), 0.5)
+	r.refresh(p, g)
+	for x: float in [1.0, -1.0]:
+		var sd := "_r" if x > 0.0 else "_l"
+		var t0 := 0.25 if x > 0.0 else 1.1
+		var u := clampf((tt - t0) / 0.75, 0.0, 1.0)
+		var k := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.75, 1.0, u))
+		if k <= 0.0:
+			continue
+		var sw := smoothstep(0.25, 0.55, u) - 0.6 * smoothstep(0.55, 0.75, u)
+		var a := _head_pt(r, g, Vector3(0.2 * x, 0.02, -0.12))
+		var b := _head_pt(r, g, Vector3(-0.08 * x, -0.04, -0.3))
+		var rest := g[r.b("hand" + sd)].origin
+		var hb := HumanRig._hand_basis(Vector3(-0.25 * x, 0.85, -0.45).normalized(), Vector3(-0.7 * x, 0.1, -0.7).normalized())
+		HumanRig._arm_to(r, p, g, sd, rest.lerp(a.lerp(b, sw), k), g[r.b("hand" + sd)].basis.slerp(hb, k), Vector3(x, -0.7, 0.2).normalized())
+		HumanRig._fingers_side(r, p, sd, lerpf(0.45, 0.08, k), lerpf(0.35, -0.2, k))
+	# tapa no pescoço (direita)
+	var kn := smoothstep(1.85, 2.0, tt) * (1.0 - smoothstep(2.2, 2.5, tt))
+	if kn > 0.0:
+		var neck := _head_pt(r, g, Vector3(0.08, -0.13, 0.05))
+		var rest := g[r.b("hand_r")]
+		HumanRig._arm_to(r, p, g, "_r", rest.origin.lerp(neck + Vector3(0.06, -0.02, 0.0), kn), rest.basis.slerp(HumanRig._hand_basis(Vector3(-0.6, 0.7, 0.3).normalized(), Vector3(0, 0.4, -0.9).normalized()), kn), Vector3(1, -0.7, 0.3).normalized())
+		HumanRig._fingers_side(r, p, "_r", lerpf(0.45, 0.15, kn), 0.1)

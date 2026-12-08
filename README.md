@@ -132,6 +132,11 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - **couro**: arranhões finos e claros, vincos escuros, poeira assentada e brilho de sebo onde é mais usado;
   - **pele**: sardas e pintas, variação de tom e manchas de suor que brilham.
 - Animações humanas: quatro jeitos de esperar parado (respirando, mudando o peso, polegares no cinto, braços cruzados), andar, trotar, correr e disparar com o pé apoiado no chão sem deslizar, mirar revólver e rifle (a mão de apoio segura a telha do rifle), recarregar, saltar, cavalgar, encolher-se de medo e quedas para frente e para trás. Por cima delas, uma camada procedural:
+- **O jogador parado não vira estátua** (rodada 17): saiu a pose de braços cruzados. Agora ele fica de braços soltos numa espera de 16 s em que tudo mexe: o peso passa de uma perna para a outra (o quadril acompanha e o ombro do outro lado cai), os braços balançam de leve, os dedos abrem e fecham, a mão direita vai descansar no cabo do revólver, depois o polegar esquerdo engancha no cinturão, e a cabeça olha em volta. A cada 2 a 5 s parado ele faz um gesto, sorteado sem repetir os últimos:
+  - **olhar o revólver**: tira do coldre, traz para a frente do peito, gira a mão para ver um lado e o outro, a mão esquerda roda o tambor (com os estalos da catraca e as balas que estão de fato no tambor) e guarda de volta;
+  - **espantar moscas**: as moscas chegam zumbindo e rodam em volta da cabeça; ele dá um tranco com a cabeça, abana com a direita, depois com a esquerda, dá um tapa no pescoço, e as moscas se espalham e vão embora (cara de irritado);
+  - **ajeitar o cinturão** com as duas mãos, **enxugar a testa** (empurra o chapéu para trás e passa o punho; mais comum nas horas quentes do dia), **bater a poeira** da manga e da coxa (sobe uma nuvenzinha), coçar a cabeça, olhar para trás, ajeitar o chapéu, bocejar (mais à noite), tossir e espreguiçar (só depois de muito tempo parado).
+  - Se ele mirar, atirar, recarregar, montar ou pular no meio de um gesto, o gesto é largado na hora; olhar o revólver e espreguiçar também param quando ele começa a andar (os outros continuam só nos braços enquanto ele anda). Foto: `docs/gestos_jogador.jpg` (cena de prévia `--what=gest --lk=0 --style=4 --list=s16@1.7,s17@0.6,...`).
   - inclinação da mira, coice da arma e tremor ao levar tiro;
   - a cabeça acompanha pontos de interesse, também a cavalo, quando o tronco gira junto;
   - o corpo se inclina para dentro das curvas, para a frente ao acelerar e para trás ao frear;
@@ -452,6 +457,10 @@ Vacas holandesas refeitas (prévia): pastando, de três quartos, lado a lado com
 Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral com capim verde dentro do jogo:
 
 ![Capim](docs/capim.jpg)
+
+O jogador parado (rodada 17): olhando o revólver e rodando o tambor, batendo a poeira, ajeitando o cinturão, enxugando a testa e espantando moscas:
+
+![Gestos do jogador](docs/gestos_jogador.jpg)
 
 Serras distantes (rodada 16): o deserto aberto com os contrafortes laranja e a serra de granito ao fundo:
 

@@ -372,8 +372,60 @@ static func _stand(sway := 0.0, breath := 0.0, look := 0.0, stagger := 0.0) -> A
 	return [p, g]
 
 
+const IDLE_ALIVE_LEN := 16.0
+
+
+## Parado "vivo" (estilo 4, o do jogador): o peso passa de uma perna para a
+## outra, o quadril acompanha e o ombro do lado oposto cai; os braços soltos
+## balançam de leve, os dedos mexem, a mão direita vai descansar no cabo do
+## revólver e depois o polegar esquerdo engancha no cinturão. A cabeça olha
+## em volta. t de 0 a 1 = 16 s.
+static func _idle_alive(t: float) -> Rig.Pose:
+	var r := rig()
+	var w := TAU * t
+	# peso: perna direita (0..0,45), passa para a esquerda (0,5..0,95)
+	var wt := smoothstep(0.02, 0.1, t) * (1.0 - smoothstep(0.45, 0.55, t)) - smoothstep(0.5, 0.58, t) * (1.0 - smoothstep(0.92, 1.0, t))
+	var sway := 0.028 * wt + 0.004 * sin(w * 5.0)
+	var breath := 0.5 + 0.5 * sin(w * 4.0)
+	var look := 0.22 * sin(w * 2.0 + 1.1) + 0.07 * sin(w * 5.0 + 0.4) - 0.1 * smoothstep(0.62, 0.7, t) * (1.0 - smoothstep(0.78, 0.86, t))
+	var st := _stand(sway, breath, look, 0.03 * wt)
+	var p: Rig.Pose = st[0]
+	var g: Array[Transform3D] = st[1]
+	# contrapeso: o peito inclina para o lado contrário do quadril, o ombro
+	# do lado do peso cai um pouco
+	p.rot[r.b("chest")] = Rig.E(0.01 - breath * 0.02, -0.05 * wt, 0.035 * wt)
+	r.refresh(p, g)
+	_stabilize_head(r, p, g, Rig.EB(0.03 + 0.04 * sin(w * 3.0), look, -0.03 * wt))
+	for side: Array in [["_l", -1.0], ["_r", 1.0]]:
+		var s: String = side[0]
+		var x: float = side[1]
+		p.rot[r.b("clav" + s)] = Rig.E(0, 0, x * (breath * 0.014 - 0.02 * wt * x))
+		var swing := 0.03 * sin(w * 3.0 + x) + 0.02 * sin(w * 7.0 + 2.0 * x)
+		p.rot[r.b("upperarm" + s)] = Rig.E(0.06 + swing, 0, x * (0.1 + breath * 0.012))
+		p.rot[r.b("forearm" + s)] = Rig.E(0.22 + 0.08 * sin(w * 2.0 + x * 1.3), 0, 0)
+		p.rot[r.b("hand" + s)] = Rig.E(0.05 * sin(w * 4.0 + x), -x * 0.2, 0)
+	r.refresh(p, g)
+	# mão direita no cabo do revólver (0,22..0,46)
+	var kr := smoothstep(0.2, 0.26, t) * (1.0 - smoothstep(0.43, 0.49, t))
+	if kr > 0.0:
+		var hb := _hand_basis(Vector3(0.1, -0.85, 0.5).normalized(), Vector3(-0.3, 0.2, -0.9).normalized())
+		var rest := g[r.b("hand_r")]
+		_arm_to(r, p, g, "_r", rest.origin.lerp(Vector3(0.2, 1.02, 0.02), kr), rest.basis.slerp(hb, kr), Vector3(1, 0.1, 0.7).normalized())
+	# polegar esquerdo no cinturão (0,62..0,9)
+	var kl := smoothstep(0.6, 0.66, t) * (1.0 - smoothstep(0.86, 0.92, t))
+	if kl > 0.0:
+		var rest := g[r.b("hand_l")]
+		_arm_to(r, p, g, "_l", rest.origin.lerp(Vector3(-0.13, 1.01, -0.11), kl), rest.basis.slerp(Rig.EB(0, -PI / 2, 0.2), kl), Vector3(-1, -0.2, 0.6))
+	# dedos: abrem e fecham devagar, cada mão no seu tempo
+	var cl := 0.45 + 0.18 * sin(w * 3.0) + 0.1 * sin(w * 11.0)
+	var cr := 0.45 + 0.18 * sin(w * 2.0 + 1.7) + 0.1 * sin(w * 9.0 + 0.6)
+	_fingers_side(r, p, "_l", lerpf(cl, 0.35, kl), lerpf(0.35, -0.5, kl))
+	_fingers_side(r, p, "_r", lerpf(cr, 0.8, kr), 0.35)
+	return p
+
+
 ## estilo 0 braços soltos, 1 polegares no cinturão, 2 braços cruzados,
-## 3 mãos juntas na frente.
+## 3 mãos juntas na frente (o 4, do jogador, é _idle_alive).
 static func _idle_pose(style: int, t: float) -> Rig.Pose:
 	var r := rig()
 	var w := TAU * t
@@ -1090,6 +1142,8 @@ static func library() -> AnimationLibrary:
 		lib.add_animation(gname, r.bake_cycle(func(t: float) -> Rig.Pose: return _loco_pose(gp, t), 1.0, 32))
 	for st in 4:
 		lib.add_animation("idle_%d" % st, r.bake_cycle(func(t: float) -> Rig.Pose: return _idle_pose(st, t), 8.0, 32))
+	# o do jogador é mais longo (16 s) e cheio de pequenas mudanças
+	lib.add_animation("idle_4", r.bake_cycle(_idle_alive, IDLE_ALIVE_LEN, 96))
 	lib.add_animation("aim_pistol", r.static_anim(_aim_pistol_pose()))
 	lib.add_animation("aim_rifle", r.static_anim(_aim_rifle_pose()))
 	lib.add_animation("hold_pistol", r.static_anim(_hold_pistol_pose()))

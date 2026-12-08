@@ -82,6 +82,7 @@ func _ready() -> void:
 	model.neckerchief = Color(0.45, 0.12, 0.08)
 	model.beard = true
 	model.hair = Color(0.2, 0.14, 0.09)
+	model.idle_style = 4
 	add_child(model)
 	model.footstep.connect(_on_footstep)
 
@@ -229,6 +230,7 @@ func _physics_process(delta: float) -> void:
 		_ride(delta)
 	else:
 		_walk(delta)
+	_fidgets(delta)
 	_gun_sync()
 	# coice na mira: o cano sobe e volta em parte
 	var back := minf(_recoil_back, delta * 0.9)
@@ -614,6 +616,163 @@ func _on_footstep(_foot: int) -> void:
 	Sfx.footstep(global_position, Vector2(velocity.x, velocity.z).length(), true)
 
 
+# ------------------------------------------------------------ gestos parado
+## Parado, ele não fica estátua: de tempos em tempos olha o revólver, espanta
+## as moscas, ajeita o cinturão, enxuga a testa, bate a poeira, coça a cabeça,
+## olha para trás... (sorteio próprio; não mexe no mundo).
+const FIDGETS := {
+	GestureRig.Shot.CHECK_GUN: 3.0, GestureRig.Shot.SWAT_FLY: 3.0, GestureRig.Shot.HITCH_BELT: 2.0,
+	GestureRig.Shot.WIPE_BROW: 2.0, GestureRig.Shot.DUST_COAT: 2.0, GestureRig.Shot.SCRATCH: 1.0,
+	GestureRig.Shot.LOOK_BEHIND: 1.2, GestureRig.Shot.TIP_HAT: 1.0, GestureRig.Shot.STRETCH: 0.6,
+	GestureRig.Shot.YAWN: 0.5, GestureRig.Shot.COUGH: 0.3,
+}
+var _still_t := 0.0
+var _fidget_next := 2.5
+var _fidget_hist: Array[int] = []
+var _fidget_rng := RandomNumberGenerator.new()
+var _fidget_kind := -1
+var _fidget_end := 0.0
+var _clock := 0.0
+var _flies: Node3D
+var _flies_t := 0.0
+var _flies_buzz: AudioStreamPlayer3D
+var _swat_at := -1.0
+
+
+func _fidgets(delta: float) -> void:
+	_clock += delta
+	_update_flies(delta)
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.4
+	var busy := aiming or _reloading or _fire_cd > -1.5 or mounted or dismounting > 0.0 or not is_on_floor()
+	var mine := _fidget_kind >= 0 and _clock < _fidget_end
+	# sacou a arma, montou, pulou: larga o gesto na hora
+	if mine and (busy or (moving and _fidget_kind in [GestureRig.Shot.CHECK_GUN, GestureRig.Shot.STRETCH])):
+		model.cancel_shot()
+		_fidget_end = 0.0
+		_swat_at = -1.0
+	if _swat_at >= 0.0 and _clock >= _swat_at:
+		_swat_at = -1.0
+		if not busy:
+			_start_fidget(GestureRig.Shot.SWAT_FLY)
+	if moving or busy or locked:
+		_still_t = 0.0
+		return
+	_still_t += delta
+	if model.shot_playing() or _swat_at >= 0.0:
+		return
+	_fidget_next -= delta
+	if _fidget_next > 0.0 or _still_t < 1.5:
+		return
+	var pick := _pick_fidget()
+	if pick == GestureRig.Shot.SWAT_FLY:
+		# as moscas chegam primeiro, zumbindo; o tapa vem depois
+		_spawn_flies(4.6)
+		_swat_at = _clock + 1.3
+		_fidget_next = 1.3 + _fidget_rng.randf_range(3.5, 6.0)
+	else:
+		_start_fidget(pick)
+		_fidget_next = float(GestureRig.SHOT_LEN[pick]) + _fidget_rng.randf_range(1.5, 4.5)
+	_fidget_hist.append(pick)
+	if _fidget_hist.size() > 3:
+		_fidget_hist.pop_front()
+
+
+func _pick_fidget() -> int:
+	var hour := Game.time_of_day
+	var tot := 0.0
+	var opts: Array = []
+	for k: int in FIDGETS:
+		if _fidget_hist.has(k):
+			continue
+		var wgt: float = FIDGETS[k]
+		if k == GestureRig.Shot.WIPE_BROW and (hour < 10.0 or hour > 17.0):
+			wgt *= 0.25
+		if k == GestureRig.Shot.YAWN and (hour > 21.0 or hour < 6.0):
+			wgt *= 4.0
+		if k == GestureRig.Shot.STRETCH and _still_t < 12.0:
+			wgt *= 0.2
+		opts.append([k, wgt])
+		tot += wgt
+	var x := _fidget_rng.randf() * tot
+	for o: Array in opts:
+		x -= float(o[1])
+		if x <= 0.0:
+			return int(o[0])
+	return GestureRig.Shot.SCRATCH
+
+
+func _start_fidget(kind: int) -> void:
+	var L := model.play_shot(kind)
+	_fidget_kind = kind
+	_fidget_end = _clock + L
+	if kind == GestureRig.Shot.CHECK_GUN:
+		# o tambor com as balas de verdade e os estalos da catraca ao rodar
+		get_tree().create_timer(0.75).timeout.connect(func() -> void:
+			if model.gun_revolver and _clock < _fidget_end:
+				model.gun_revolver.set_rounds(int(weapons["revolver"].clip)))
+		for i in 6:
+			get_tree().create_timer(2.85 + i * 0.09).timeout.connect(func() -> void:
+				if _clock < _fidget_end:
+					Sfx.play_3d("empty", global_position + Vector3(0, 1.2, 0), -22.0, 0.15, 20.0, 1.9))
+	elif kind == GestureRig.Shot.DUST_COAT:
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if _clock < _fidget_end:
+				Fx.smoke(model.global_transform * Vector3(-0.12, 1.1, -0.3), 0.25, Color(0.72, 0.6, 0.46, 0.5)))
+
+
+## Moscas: pontinhos pretos zumbindo em volta da cabeça; espalham com o tapa e
+## somem depois.
+func _spawn_flies(life: float) -> void:
+	if _flies == null:
+		_flies = Node3D.new()
+		_flies.top_level = true
+		add_child(_flies)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.03, 0.03, 0.03)
+		mat.roughness = 0.4
+		var mesh := MF.sphere_mesh(0.006, 6)
+		for i in 4:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = mat
+			mi.scale = Vector3(1.0, 0.8, 1.4)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_flies.add_child(mi)
+	_flies.visible = true
+	_flies_t = life
+	if _flies_buzz == null or not is_instance_valid(_flies_buzz):
+		_flies_buzz = Sfx.loop_at(self, "flies_loop", Vector3(0, 1.7, 0), -10.0, 2.0, 15.0)
+
+
+func _update_flies(delta: float) -> void:
+	if _flies == null or not _flies.visible:
+		return
+	_flies_t -= delta
+	if _flies_t <= 0.0:
+		_flies.visible = false
+		if _flies_buzz and is_instance_valid(_flies_buzz):
+			_flies_buzz.queue_free()
+		_flies_buzz = null
+		return
+	var hp := model.bone_world("head") + Vector3(0, 0.05, 0)
+	# raio: perto antes do tapa, longe logo depois, e vão embora no fim
+	var swat := _fidget_kind == GestureRig.Shot.SWAT_FLY and _clock < _fidget_end
+	var rad := 0.22
+	if swat:
+		rad = 0.22 + 0.5 * smoothstep(_fidget_end - 2.3, _fidget_end - 1.9, _clock) * (1.0 - 0.6 * smoothstep(_fidget_end - 1.6, _fidget_end - 0.8, _clock))
+	rad += 2.5 * (1.0 - smoothstep(0.0, 1.2, _flies_t))
+	var i := 0
+	for f: Node3D in _flies.get_children():
+		var a := _clock * (5.0 + i * 1.7) + i * 1.9
+		var b := _clock * (3.1 + i * 0.8) + i * 0.7
+		var off := Vector3(cos(a) * (0.7 + 0.3 * sin(b * 1.3)), 0.4 * sin(b) + 0.15 * sin(a * 2.7), sin(a) * (0.7 + 0.3 * cos(b))) * rad
+		off += Vector3(sin(_clock * 37.0 + i), sin(_clock * 41.0 + i * 2.0), cos(_clock * 33.0 + i)) * 0.012
+		f.global_position = hp + off
+		i += 1
+	if _flies_buzz and is_instance_valid(_flies_buzz):
+		_flies_buzz.position = to_local(hp)
+
+
 func _rebuild_model() -> void:
 	var old := model
 	model = HumanoidModel.new()
@@ -626,6 +785,7 @@ func _rebuild_model() -> void:
 	model.neckerchief = old.neckerchief
 	model.beard = old.beard
 	model.hair = old.hair
+	model.idle_style = 4
 	add_child(model)
 	model.footstep.connect(_on_footstep)
 
