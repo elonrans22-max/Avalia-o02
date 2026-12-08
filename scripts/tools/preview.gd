@@ -242,6 +242,15 @@ func _ready() -> void:
 			elif a == HumanRig.Act.LIE:
 				m.position.y = 0.5
 				MF.add_box(self, Vector3(0.9, 0.5, 2.0), m.position + Vector3(0, -0.25, 0.3), wood)
+	elif what == "tumbleweed":
+		# --what=tumbleweed: os dois rolos de capim, lado a lado, num chão de terra
+		MF.add_box(self, Vector3(6, 0.1, 6), Vector3(0, -0.05, 0), MF.mat(Color(0.66, 0.52, 0.36)))
+		for k in 2:
+			var mi := MeshInstance3D.new()
+			mi.mesh = Props._tumbleweed_mesh(4242 if k == 0 else 5151)
+			mi.position = Vector3(-0.3 + k * 0.6, 0.19, 0)
+			mi.rotation = Vector3(0.4 * k, 0.7 * k, 0)
+			add_child(mi)
 	elif what == "walkstrip":
 		# --what=walkstrip [--speed=V --n=N --look=L]: N quadros de um ciclo de
 		# passada lado a lado, vistos de lado; cada um avançado pela distância

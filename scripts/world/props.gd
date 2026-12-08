@@ -270,49 +270,138 @@ func _trees() -> void:
 
 
 # ------------------------------------------------------------ tumbleweeds
-func _tumbleweed_mesh() -> ArrayMesh:
-	var mat := MF.mat(Color(0.55, 0.43, 0.28), 1.0)
-	var parts: Array = []
+## Tubo fino de 3 lados ao longo de uma linha (fio de capim seco).
+static func _strand(st: SurfaceTool, pts: PackedVector3Array, r0: float, r1: float, col: Color) -> void:
+	var n := pts.size()
+	var rings: Array = []
+	for i in n:
+		var tan := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var ref := Vector3.UP if absf(tan.y) < 0.9 else Vector3.RIGHT
+		var side := tan.cross(ref).normalized()
+		var up := side.cross(tan).normalized()
+		var rr := lerpf(r0, r1, float(i) / maxf(n - 1, 1))
+		var ring: Array = []
+		for k in 3:
+			var a := TAU * k / 3.0
+			var nrm := side * cos(a) + up * sin(a)
+			ring.append([pts[i] + nrm * rr, nrm])
+		rings.append(ring)
+	for i in n - 1:
+		for k in 3:
+			var k2 := (k + 1) % 3
+			var a: Array = rings[i][k]
+			var b: Array = rings[i][k2]
+			var c: Array = rings[i + 1][k]
+			var d: Array = rings[i + 1][k2]
+			for v: Array in [a, c, b, b, c, d]:
+				st.set_color(col)
+				st.set_normal(v[1])
+				st.add_vertex(v[0])
+
+
+## Rolo de capim seco: um emaranhado vazado de fios finos e curvos que
+## dão voltas em torno de uma bola (uns 45 cm), alguns talos mais grossos
+## saindo do miolo e espinhos curtinhos espetados para fora.
+static func _tumbleweed_mesh(seed_v: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
-	r.seed = 4242
-	# bola pequena (uns 45 cm) de galhos finos emaranhados
-	for i in 40:
-		var c := MF.cyl_mesh(0.006, 0.006, r.randf_range(0.16, 0.32), 3)
-		var dir := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)).normalized()
-		var pos := dir * r.randf_range(0.05, 0.16)
-		parts.append([c, MF.xf(pos, Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU)), mat])
-	return MF.merge(parts)
+	r.seed = seed_v
+	var R := 0.21
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tips: Array[Vector3] = []
+	# fios em arco ao redor da bola
+	for i in 170:
+		var nax := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)).normalized()
+		var u := nax.cross(Vector3.UP if absf(nax.y) < 0.9 else Vector3.RIGHT).normalized()
+		var v := nax.cross(u)
+		var th0 := r.randf() * TAU
+		var span := r.randf_range(1.0, 2.8)
+		var rad := R * r.randf_range(0.62, 1.04)
+		var wob := r.randf_range(0.06, 0.18)
+		var ph := r.randf() * TAU
+		var pts := PackedVector3Array()
+		var segs := 12
+		for k in segs + 1:
+			var th := th0 + span * k / segs
+			var rr := rad * (1.0 + 0.07 * sin(th * 4.0 + ph))
+			var p := (u * cos(th) + v * sin(th)) * rr + nax * rad * wob * sin(th * 2.0 + ph)
+			pts.append(Vector3(p.x, p.y * 0.86, p.z))
+		var tone := r.randf()
+		var col := Color(0.78, 0.67, 0.47).lerp(Color(0.58, 0.5, 0.38), tone)
+		_strand(st, pts, r.randf_range(0.0012, 0.0018), 0.0007, col)
+		for k in 3:
+			tips.append(pts[r.randi_range(1, segs)])
+	# talos do miolo, um pouco mais grossos e escuros
+	for i in 22:
+		var dir := Vector3(r.randf_range(-1, 1), r.randf_range(-0.6, 1), r.randf_range(-1, 1)).normalized()
+		var bend := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * 0.25
+		var pts := PackedVector3Array()
+		# cada talo nasce num ponto diferente do miolo (não numa estrela)
+		var base := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * R * 0.22
+		var reach := r.randf_range(0.75, 0.95)
+		for k in 6:
+			var t := float(k) / 5.0
+			var p := base * (1.0 - t) + (dir + bend * t * t).normalized() * R * lerpf(0.05, reach, t)
+			pts.append(Vector3(p.x, p.y * 0.86 - 0.02 * (1.0 - t), p.z))
+		_strand(st, pts, 0.003, 0.0012, Color(0.5, 0.4, 0.28))
+	# espinhos curtos para fora (o "pelo" do rolo visto de perto)
+	for p in tips:
+		var out := (p.normalized() + Vector3(r.randf_range(-0.6, 0.6), r.randf_range(-0.6, 0.6), r.randf_range(-0.6, 0.6))).normalized()
+		var ln := r.randf_range(0.015, 0.05)
+		var mid := p + out * ln * 0.5 + Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * ln * 0.15
+		var pts := PackedVector3Array([p, mid, p + out * ln])
+		_strand(st, pts, 0.0008, 0.0003, Color(0.84, 0.74, 0.54))
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	# a luz atravessa um pouco os fios secos
+	mat.backlight_enabled = true
+	mat.backlight = Color(0.35, 0.28, 0.18)
+	st.set_material(mat)
+	return st.commit()
 
 
 func _tumbleweeds() -> void:
-	var mesh := _tumbleweed_mesh()
+	var meshes := [_tumbleweed_mesh(4242), _tumbleweed_mesh(5151)]
 	for i in 12:
-		# sorteia as 12 posições como antes, mas só 4 bolas existem
+		# sorteia as 12 posições como antes, mas só 4 rolos existem
 		var px := rng.randf_range(-100, 100)
 		var pz := rng.randf_range(-100, 100)
 		if i >= 4:
 			continue
+		var sc: float = [1.0, 0.85, 1.12, 0.94][i]
 		var rb := RigidBody3D.new()
-		rb.mass = 0.3
+		# leve: capim seco quase não pesa (uns 150 g)
+		rb.mass = 0.15
 		rb.collision_layer = 8
 		rb.collision_mask = 1
-		rb.linear_damp = 0.9
-		rb.angular_damp = 0.4
+		rb.linear_damp = 0.15
+		rb.angular_damp = 0.6
+		rb.continuous_cd = true
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
-		sh.radius = 0.21
+		sh.radius = 0.19 * sc
 		cs.shape = sh
 		rb.add_child(cs)
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		mi.mesh = meshes[i % 2]
+		mi.scale = Vector3.ONE * sc
+		mi.visibility_range_end = 110.0
+		mi.visibility_range_end_margin = 10.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		rb.add_child(mi)
 		var pm := PhysicsMaterial.new()
-		pm.bounce = 0.15
-		pm.friction = 0.8
+		pm.bounce = 0.3
+		pm.friction = 0.9
+		pm.rough = true
 		rb.physics_material_override = pm
+		rb.set_meta("sc", sc)
+		# cada rolo pega o vento do seu jeito (fase das rajadas e "pegada")
+		rb.set_meta("ph", float(i) * 2.37 + 0.6)
+		rb.set_meta("grip", [0.5, 0.36, 0.62, 0.44][i])
 		add_child(rb)
 		tumbleweeds.append(rb)
-		rb.global_position = Vector3(px, terrain.get_height(px, pz) + 0.4, pz)
+		rb.global_position = Vector3(px, terrain.get_height(px, pz) + 0.3, pz)
 
 
 func _dust() -> void:
@@ -448,13 +537,29 @@ func _physics_process(delta: float) -> void:
 			np.y = terrain.get_height(np.x, np.z) + 0.4
 			rb.global_position = np
 			rb.linear_velocity = Vector3.ZERO
-		# rola pelo chão com o vento, com pulinhos baixos; não sai voando:
-		# longe do chão o vento quase não empurra e a subida é limitada
+		# leve como é, o rolo vai quase na velocidade do vento rente ao chão
+		# (arrasto: empurra pela diferença de velocidade, não com força fixa).
+		# Rola girando, dá pulinhos nas lombadas e nas rajadas, oscila de
+		# lado (não é uma bola perfeita) e quase para quando o vento cai.
 		var gh := terrain.get_height(rb.global_position.x, rb.global_position.z)
-		var air := clampf((rb.global_position.y - gh - 0.25) / 0.8, 0.0, 1.0)
-		rb.apply_central_force(wind_dir * 0.9 * gust * (1.0 - air * 0.8) + Vector3.UP * 0.25 * (1.0 - air) * maxf(0.0, sin(_wind_time * 2.3 + rb.get_instance_id())))
-		if rb.linear_velocity.y > 1.2:
-			rb.linear_velocity.y = 1.2
+		var hgt := rb.global_position.y - gh
+		var air := clampf((hgt - 0.22) / 0.9, 0.0, 1.0)
+		var wid: float = rb.get_meta("ph", 0.0)
+		var gust2 := gust * (0.75 + 0.5 * sin(_wind_time * (0.7 + 0.11 * wid) + wid))
+		var wind_v := wind_dir.rotated(Vector3.UP, 0.25 * sin(_wind_time * 0.37 + wid)) * (0.6 + 5.4 * gust2 * gust2)
+		var hv := Vector3(rb.linear_velocity.x, 0.0, rb.linear_velocity.z)
+		var drag := (wind_v - hv) * float(rb.get_meta("grip", 0.5)) * (1.0 - air * 0.6)
+		rb.apply_central_force(drag)
+		var spd := hv.length()
+		if air < 0.05 and spd > 1.0:
+			# pulinho baixo de vez em quando (lombada, galho pegando no chão)
+			var hop := sin(_wind_time * (2.1 + wid * 0.013) + wid)
+			if hop > 0.985:
+				rb.apply_central_impulse(Vector3.UP * 0.12 * clampf(spd / 4.0, 0.3, 1.0))
+			# bamboleio: o rolo torto gira um pouco em volta do próprio rumo
+			rb.apply_torque(hv.normalized() * 0.0015 * sin(_wind_time * 5.0 + wid))
+		if rb.linear_velocity.y > 1.6:
+			rb.linear_velocity.y = 1.6
 		if air < 0.5:
 			for dd in devils:
 				dd.push(rb)

@@ -86,7 +86,8 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - A carroça para quando há alguém na frente. Os cavaleiros andam atrás dela, e o som acompanha a velocidade: rodas no cascalho, rangido da madeira, correntes e cascos.
   - Se o cocheiro é baleado, ele cai do banco e a parelha dispara até cansar.
 - Outros lugares: Rancho Monteiro (curral, celeiro, poço), acampamento da gangue (barracas, fogueira, torre de vigia), Mina Esperança, cemitério e o velho mirante.
-- Cactos saguaro (espalhados e de 1,5 a 4,5 m de altura: menos cactos e menores que antes), capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, algumas bolas de feno pequenas (uns 45 cm) rolando pelo chão com o vento, sem sair voando, poeira no ar e urubus voando em círculos.
+- Cactos saguaro (espalhados e de 1,5 a 4,5 m de altura: menos cactos e menores que antes), capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, alguns rolos de capim seco (uns 45 cm) rolando ao vento, poeira no ar e urubus voando em círculos.
+- **Rolos de capim seco refeitos**: cada um é um emaranhado vazado de 170 fios finíssimos (3 mm) e curvos que dão voltas em torno da bola, mais 22 talos um pouco mais grossos saindo de pontos diferentes do miolo e centenas de raminhos e espinhos curtos para fora; a luz atravessa um pouco os fios e a sombra no chão sai rendada. São leves (uns 150 g): o vento os empurra pela diferença de velocidade, então vão quase na velocidade do vento rente ao chão (de meio metro a uns 5 m/s, conforme a rajada) e quase param quando o vento cai. Rolam girando na proporção certa ao tamanho, dão pulinhos baixos de vez em quando, bamboleiam de lado (não são bolas perfeitas) e cada um pega o vento do seu jeito, então não andam em fila. Há dois formatos e quatro tamanhos. Foto: `docs/rolos_capim.jpg` (cena de prévia `--what=tumbleweed`).
 - **Vento e poeira**: o vento tem rajadas. Nelas o capim deita mais, a poeira no ar engrossa, lençóis de poeira rasteira varrem o chão e o som do vento sobe, com uivos e lufadas vindas de lados diferentes. De tempos em tempos um **redemoinho de poeira** aparece a barlavento, anda serpenteando com o vento (coluna em espiral, mais larga no alto, com saia de poeira girando no chão e chiado próprio) e arrasta as bolas de feno que encontra.
 
 **Visual**
@@ -329,6 +330,7 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--bang=S[,D]`: S segundos depois do início, um tiro de bandido a D metros do jogador (12 por padrão), para ver os moradores fugirem ou correrem até o xerife. Com `--report`, o relatório conta quantos estão em `flee` e em `seek`.
 - `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
 - `--watch-train`: a cada 2 s mostra a fase do trem, a velocidade, o regulador (vapor aberto), quantas baforadas já tocaram e o volume do som de cruzeiro e dos trilhos.
+- `--watch-tumble`: a cada 2 s mostra a rajada e, para cada rolo de capim, a velocidade, a altura do centro acima do chão e o giro.
 - `--perf`: a cada 3 s mostra o tempo de CPU por quadro (lógica e física), o número de nós e de corpos físicos ativos.
 - `--in=lugar,dx,dz[,yaw[,pitch]]`: põe o jogador dentro de um prédio, em coordenadas locais (dz negativo é para dentro). Os lugares são `saloon`, `hotel`, `bank`, `barber`, `sheriff`, `general`, `guns`, `smithy`, `post`, `doctor`, `undertaker`, `boarding`, `tailor`, `newspaper`, `grocery` e `church`. Exemplo: `--in=saloon,2,-4,25,-8`.
 - `--weather=clear|cloudy|rain|storm|dust`: começa com esse clima.
@@ -353,6 +355,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=horsestrip --speed=V --n=5 --gap=3.0`: N quadros de um ciclo da andadura do cavalo lado a lado (16,5 galope, 5,5 trote), para conferir a anca, as pernas e a cauda em movimento.
 - `--what=horses --coats=castanho,tordilho,pampa_preto`: vários cavalos parados lado a lado, um de cada pelagem (`--gap=2.6` muda o espaço, `--saddle=1` põe a sela). No cavalo único, `--coat=` também aceita o nome de uma pelagem.
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
+- `--what=tumbleweed`: os dois formatos de rolo de capim seco lado a lado, de perto.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
 

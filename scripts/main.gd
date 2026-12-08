@@ -200,6 +200,19 @@ func _debug_args() -> void:
 					Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 					Performance.get_monitor(Performance.OBJECT_COUNT),
 					Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)]))
+		elif a == "--watch-tumble":
+			# a cada 2 s: velocidade, altura do chão e giro de cada rolo de capim
+			var tw := Timer.new()
+			tw.wait_time = 2.0
+			tw.autostart = true
+			add_child(tw)
+			tw.timeout.connect(func() -> void:
+				var out := ""
+				for rb in props.tumbleweeds:
+					var hv := Vector2(rb.linear_velocity.x, rb.linear_velocity.z).length()
+					var h: float = rb.global_position.y - terrain.get_height(rb.global_position.x, rb.global_position.z)
+					out += "[v=%.1f h=%.2f giro=%.1f] " % [hv, h, rb.angular_velocity.length()]
+				print("TESTE rolos rajada=%.2f %s" % [Game.wind_gust, out]))
 		elif a == "--watch-train":
 			# a cada 2 s: fase, velocidade, regulador e o que está tocando
 			var tt := Timer.new()
