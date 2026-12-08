@@ -149,8 +149,20 @@ static func wood_mat(base: Color, alt: Color, axis := 0, paint := 0.0, paint_col
 	m.set_shader_parameter("paint_color", paint_col)
 	m.set_shader_parameter("plank_width", width)
 	m.set_shader_parameter("noise_tex", noise_tex())
+	wall_textures(m)
 	_mats[key] = m
 	return m
+
+
+## Fotos de parede (Poly Haven, CC0): veio de madeira gasta com rachaduras,
+## tinta descascada (só a máscara de onde caiu) e reboco de barro rachado.
+## Os shaders de madeira, tábuas de Águas Claras e adobe usam o que precisarem.
+static func wall_textures(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("grain_tex", load("res://textures/walls/rough_wood_diff.jpg"))
+	m.set_shader_parameter("grain_nrm", load("res://textures/walls/rough_wood_nor_gl.jpg"))
+	m.set_shader_parameter("peel_tex", load("res://textures/walls/wood_peeling_paint_weathered_diff.jpg"))
+	m.set_shader_parameter("plaster_tex", load("res://textures/walls/clay_block_wall_diff.jpg"))
+	m.set_shader_parameter("plaster_nrm", load("res://textures/walls/clay_block_wall_nor_gl.jpg"))
 
 
 static func rock_mat(variant := 0) -> ShaderMaterial:

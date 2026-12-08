@@ -1,6 +1,6 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo e rocha de domínio público (CC0, [Poly Haven](https://polyhaven.com)), usadas como detalhe por cima das cores do jogo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo, rocha, madeira e reboco de domínio público (CC0, [Poly Haven](https://polyhaven.com)), usadas como detalhe por cima das cores do jogo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
@@ -45,6 +45,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - Mapa de 1,6 × 1,6 km com planícies desérticas, mesas e torres de arenito com estratos de rocha, um cânion com rio e montanhas no horizonte. O terreno tem dois níveis de detalhe.
 - **Solo com fotos reais**: areia com cascalho, terra vermelha rachada, trilha pedregosa nas estradas e paredão de rocha nas encostas. As fotos entram só como detalhe de claro/escuro e relevo sobre as cores pintadas do jogo, em duas escalas (perto ~3 m, longe ~19 m, girada) para não parecer azulejo. A rocha é projetada nos três eixos, então não estica nas encostas, e as frestas do cascalho escurecem um pouco de perto. Foto: `docs/terreno_fotos.jpg`.
 - **Pedras refeitas**: cada pedra é uma elipsoide cortada por 7 a 11 planos de fratura (as lascas planas de pedra quebrada), com camadas de sedimento que recuam em degrau nas juntas, calombos e aspereza fina. A malha guarda a oclusão (base enterrada e frestas mais escuras) e a pátina: a casca antiga fica escura de "verniz do deserto" e as faces lascadas, mais novas, ficam claras; em cima aparecem pontinhos de líquen e poeira assentada. Os pedregulhos caídos das mesas usam foto de granito manchado; as pedras soltas, arenito gasto claro. As mesas ganharam cornijas nas camadas duras, recuos nas moles, sulcos verticais de erosão e base mais escura. Foto: `docs/pedras.jpg` (cena de prévia `--what=rocks`).
+- **Paredes com fotos de verdade**: as tábuas de Pedra Seca, as de Águas Claras (sobrepostas, tábua e mata-junta, assoalho, postes e telhas de tabuinha) e a carroça usam como veio uma foto de madeira gasta pelo tempo, com rachaduras, nós e fibras soltas. Cada tábua mostra um pedaço diferente da foto, então nenhuma se repete ao lado da outra, e o relevo do veio pega a luz de lado. A tinta descasca seguindo uma foto de tinta descascada de verdade (em lascas e ilhas, não em manchas redondas), mais nas zonas castigadas e perto do chão, e por baixo aparece a madeira. O adobe do vilarejo ganhou a foto de um reboco de barro rachado (cor e relevo), e o reboco agora cobre a maior parte da parede: os tijolos aparecem só onde ele caiu, mais perto do chão. Foto: `docs/paredes.jpg` (cena de prévia `--what=walls`, com `--notex` para comparar sem as fotos).
 - A cidade de **Pedra Seca**: fachadas falsas, varandas de tábuas, saloon com interior (balcão, garrafas, piano, mesas de pôquer e lustres), xerife, armazém, armeiro, médico, funerária, hotel, igreja com campanário, estábulo, caixa d'água, forca, cavalos amarrados, carroças e lampiões.
 - **Cataventos** de fazenda nas duas entradas da cidade, no rancho e atrás das casas: torre treliçada com escada e plataforma, roda de pás de chapa galvanizada com ferrugem, leme que vira a roda contra o vento, manivela e vara da bomba subindo e descendo, caixa d'água de aduelas e cocho. A roda tem inércia: acelera nas rajadas, desacelera na calmaria e, quando o vento passa do limite, o leme dobra e tira a roda do vento. O rangido acompanha a velocidade.
 - Ferrovia com dormentes, ponte de cavaletes sobre o rio, estação, postes de telégrafo e um **trem a vapor** que passa de tempos em tempos e **para na estação de Pedra Seca**: apita de longe, o agente toca a sineta da plataforma, o sino da locomotiva badala enquanto ela freia (frenagem calculada para os vagões de passageiros pararem na plataforma), os freios guincham nos últimos metros e o vapor escapa ao parar. Parado, o motor fica em marcha lenta; o condutor anuncia a parada e depois chama "todos a bordo", o trem apita e sai acelerando, soltando baforadas grossas. O ritmo do "tchuc-tchuc" e as rodas acompanham a velocidade.
@@ -297,6 +298,8 @@ shaders/char/          pele (com rugas e cicatriz), olhos, dentes, boca, cabelo,
 textures/horse_hair.png textura de pelo de cavalo (tom, relevo, fio e brilho)
 textures/ground/       fotos CC0 do Poly Haven (cor + relevo, 1k): gravelly_sand, cracked_red_ground,
                        rocky_trail_02, rock_face, tiger_rock, worn_rock_natural_01
+textures/walls/        fotos CC0 do Poly Haven (1k): rough_wood (veio), clay_block_wall (reboco),
+                       wood_peeling_paint_weathered (máscara de tinta descascada)
 shaders/ground_detail.gdshaderinc  usa as fotos como detalhe sobre a paleta (relevo em espaço de mundo, triplanar)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
@@ -362,6 +365,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 - `--what=tumbleweed`: os dois formatos de rolo de capim seco lado a lado, de perto.
 - `--what=rocks`: pedregulhos de granito, pedras soltas de arenito e um pedaço de mesa.
+- `--what=walls`: amostras de cada tipo de parede (Pedra Seca, Águas Claras, adobe) e telhado; `--notex` mostra sem as fotos.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
 

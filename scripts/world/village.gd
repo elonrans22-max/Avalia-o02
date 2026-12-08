@@ -41,6 +41,7 @@ func _adobe_mat(col: Color, wash: float, decay: float) -> ShaderMaterial:
 	m.set_shader_parameter("whitewash", wash)
 	m.set_shader_parameter("decay", decay)
 	m.set_shader_parameter("ground_y", C.y)
+	MF.wall_textures(m)
 	return m
 
 

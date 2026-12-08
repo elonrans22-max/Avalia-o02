@@ -21,6 +21,13 @@ uniform vec3 paint_color : source_color = vec3(0.85, 0.82, 0.74);
 uniform vec3 moss_color : source_color = vec3(0.33, 0.36, 0.22);
 uniform float sway = 0.0;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+// fotos (Poly Haven, CC0): veio de madeira gasta e máscara de tinta descascada
+uniform sampler2D grain_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D peel_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tex_on = 1.0;
+
+#include "res://shaders/ground_detail.gdshaderinc"
 
 varying vec3 lpos;
 varying vec3 lnorm;
@@ -53,6 +60,10 @@ void fragment() {
 	vec2 nrm = vec2(0.0);       // inclinação do normal (x: ao longo de u, y: ao longo de v)
 	float wear_top = 0.0;
 	float rough = 0.86;
+	// direções (locais) de u e v, e qual peça é (para a foto começar num lugar diferente)
+	vec3 du_v = vec3(1.0, 0.0, 0.0);
+	vec3 dv_v = vec3(0.0, 1.0, 0.0);
+	float bid = 0.0;
 
 	if (mode == 3) {
 		// telhado: u ao longo da cumeeira, v descendo a água
@@ -61,6 +72,8 @@ void fragment() {
 		vec3 down = normalize(cross(n, ridge));
 		u = dot(lpos, ridge);
 		v = dot(lpos, down);
+		du_v = ridge;
+		dv_v = down;
 		float row_h = 0.17;
 		float rv = v / row_h;
 		float row = floor(rv);
@@ -73,6 +86,7 @@ void fragment() {
 		float sid = cell * 2.0 + (split > 0.5 && fu > 0.5 ? 1.0 : 0.0);
 		float fu2 = split > 0.5 ? fract(fu * 2.0) : fu;
 		float r = hash(sid * 1.37 + row * 11.3);
+		bid = sid * 1.37 + row * 11.3;
 		col = mix(base_color, alt_color, r);
 		col *= 0.8 + 0.35 * nz(vec2(u * 0.8 + sid, v * 0.12));
 		// frestas entre telhas e sombra sob a fiada de cima
@@ -93,10 +107,12 @@ void fragment() {
 	} else if (mode == 2) {
 		// assoalho: tábuas atravessadas (u ao longo do z local)
 		u = lpos.z; v = lpos.x;
-		if (an.x > an.y && an.x > an.z) { u = lpos.y; v = lpos.z; }
-		else if (an.z > an.y) { u = lpos.x; v = lpos.y; }
+		du_v = vec3(0.0, 0.0, 1.0); dv_v = vec3(1.0, 0.0, 0.0);
+		if (an.x > an.y && an.x > an.z) { u = lpos.y; v = lpos.z; du_v = vec3(0.0, 1.0, 0.0); dv_v = vec3(0.0, 0.0, 1.0); }
+		else if (an.z > an.y) { u = lpos.x; v = lpos.y; du_v = vec3(1.0, 0.0, 0.0); dv_v = vec3(0.0, 1.0, 0.0); }
 		float pv = v / 0.15;
 		float id = floor(pv);
+		bid = id;
 		float f = fract(pv);
 		float r = hash(id * 7.13);
 		col = mix(base_color, alt_color, r) * (0.72 + 0.5 * grain(u, v, id));
@@ -117,6 +133,8 @@ void fragment() {
 		u = an.y > 0.6 ? lpos.x + lpos.z : lpos.y;
 		v = an.x > an.z ? lpos.z : lpos.x;
 		if (an.y > 0.6) { v = lpos.x - lpos.z; }
+		du_v = an.y > 0.6 ? vec3(0.7071, 0.0, 0.7071) : vec3(0.0, 1.0, 0.0);
+		dv_v = an.y > 0.6 ? vec3(0.7071, 0.0, -0.7071) : (an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
 		col = mix(base_color, alt_color, nz(vec2(u, v) * 0.3)) * (0.75 + 0.45 * grain(u, v, 0.0));
 		// rachaduras longitudinais
 		float crack = smoothstep(0.012, 0.0, abs(nz(vec2(v * 1.5, u * 0.05)) - 0.5)) ;
@@ -125,15 +143,19 @@ void fragment() {
 		// paredes: u na horizontal ao longo da parede, v para cima
 		u = an.x > an.z ? lpos.z : lpos.x;
 		v = lpos.y;
-		if (an.y > 0.7) { u = lpos.x; v = lpos.z; }
+		du_v = an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+		dv_v = vec3(0.0, 1.0, 0.0);
+		if (an.y > 0.7) { u = lpos.x; v = lpos.z; du_v = vec3(1.0, 0.0, 0.0); dv_v = vec3(0.0, 0.0, 1.0); }
 		if (mode == 1) {
 			// tábua e mata-junta: troca os eixos
 			float t = u; u = v; v = t;
+			vec3 tdv = du_v; du_v = dv_v; dv_v = tdv;
 			float bw = board_w * 1.6;
 			float pv = v / bw;
 			float id = floor(pv);
 			float f = fract(pv);
 			float r = hash(id * 3.7);
+			bid = id * 3.7;
 			col = mix(base_color, alt_color, r) * (0.72 + 0.5 * grain(u, v, id));
 			// mata-junta saliente sobre a emenda
 			float bat = smoothstep(0.1, 0.06, abs(f - 0.0)) + smoothstep(0.9, 0.94, f);
@@ -150,6 +172,7 @@ void fragment() {
 			float su = (u + off) / 3.6;
 			float seg = floor(su);
 			float rr = hash(id * 7.13 + seg * 3.3);
+			bid = id * 7.13 + seg * 3.3;
 			col = mix(base_color, alt_color, rr) * (0.72 + 0.5 * grain(u, v, id + seg * 13.0));
 			// lábio da tábua de cima projeta sombra no topo desta
 			shade = mix(0.42, 1.0, smoothstep(1.0, 0.86, f));
@@ -175,11 +198,32 @@ void fragment() {
 		}
 	}
 
+	// foto do veio: comprimento da peça ao longo do veio da foto, cada peça num
+	// pedaço diferente; vira detalhe de claro/escuro e relevo
+	float along = mode == 3 ? v : u;
+	float across = mode == 3 ? u : v;
+	vec3 tn = vec3(0.0, 0.0, 1.0);
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	float near_w = 1.0 - smoothstep(25.0, 90.0, dist);
+	if (tex_on > 0.5) {
+		vec2 guv = vec2(across / 0.5 + hash(bid * 3.1) * 5.0, along / 0.9 + hash(bid * 5.7) * 9.0);
+		vec3 gavg = textureLod(grain_tex, vec2(0.5), 11.0).rgb;
+		col *= mix(vec3(1.0), gd_ratio_k(texture(grain_tex, guv).rgb, gavg, 0.25, 1.9), 0.6 + 0.4 * near_w);
+		tn = texture(grain_nrm, guv).rgb * 2.0 - 1.0;
+	}
+	float peel = 1.0;
 	// tinta (desbotada e descascando)
 	if (paint_amount > 0.0) {
 		// descasca em tiras ao longo do veio, mais nas partes baixas e nas bordas das tábuas
 		float pn = nz(vec2(u * 0.12, v * 3.5)) * 0.7 + nz(vec2(u * 0.9, v * 7.0)) * 0.3;
-		float peel = smoothstep(0.7, 0.76, pn + weather * 0.06 + (1.0 - smoothstep(0.0, 1.5, lpos.y)) * 0.08);
+		peel = smoothstep(0.7, 0.76, pn + weather * 0.06 + (1.0 - smoothstep(0.0, 1.5, lpos.y)) * 0.08);
+		if (tex_on > 0.5) {
+			// onde a foto de tinta descascada mostra madeira, em zonas mais castigadas
+			vec3 pt = texture(peel_tex, vec2(u, v) / 0.76 + vec2(0.0, bid * 0.37)).rgb;
+			float bare = smoothstep(0.03, 0.12, pt.r - pt.b);
+			float zone = smoothstep(0.55, 0.75, nz(vec2(u, v) * 0.09) + weather * 0.15 + (1.0 - smoothstep(0.0, 1.5, lpos.y)) * 0.15);
+			peel = max(peel * 0.6, bare * zone);
+		}
 		vec3 pc = paint_color * (0.86 + 0.2 * nz(vec2(u * 0.05, v * 0.4)));
 		pc = mix(pc, pc * 0.75 + vec3(0.12), weather * 0.4);
 		col = mix(col, pc, paint_amount * (1.0 - peel));
@@ -201,5 +245,11 @@ void fragment() {
 	ALBEDO = col * shade;
 	ROUGHNESS = rough;
 	SPECULAR = 0.22;
-	NORMAL_MAP = normalize(vec3(0.5 + nrm.x * 0.5 + (nz(vec2(u * 0.5, v * 6.0)) - 0.5) * 0.25, 0.5 + nrm.y * 0.5, 1.0));
+	// relevo em espaço local -> vista: inclinação das tábuas/juntas e o veio da foto
+	vec3 a_v = mode == 3 ? dv_v : du_v;   // direção do comprimento
+	vec3 c_v = mode == 3 ? du_v : dv_v;   // direção da largura
+	float gs = 0.7 * (1.0 - paint_amount * (1.0 - peel) * 0.8) * (0.4 + 0.6 * near_w) * tex_on;
+	vec3 n = normalize(lnorm) + du_v * (nrm.x + (nz(vec2(u * 0.5, v * 6.0)) - 0.5) * 0.5) + dv_v * nrm.y;
+	n += (c_v * tn.x + a_v * tn.y) * gs;
+	NORMAL = normalize((VIEW_MATRIX * (MODEL_MATRIX * vec4(normalize(n), 0.0))).xyz);
 }

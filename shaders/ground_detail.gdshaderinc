@@ -12,6 +12,11 @@ vec3 gd_ratio(vec3 texel, vec3 avg, float chroma) {
 	return mix(vec3(l), r, chroma);
 }
 
+// a mesma razão com o contraste reforçado (k > 1 acentua veio, frestas, manchas)
+vec3 gd_ratio_k(vec3 texel, vec3 avg, float chroma, float k) {
+	return pow(max(gd_ratio(texel, avg, chroma), vec3(0.02)), vec3(k));
+}
+
 // gira um uv (quebra o alinhamento entre as duas escalas)
 vec2 gd_rot(vec2 p, float a) {
 	float c = cos(a);

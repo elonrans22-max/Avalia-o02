@@ -64,6 +64,7 @@ static func _wood(base: Color, alt: Color, axis := 0, paint_amt := 0.0, paint_co
 	m.set_shader_parameter("plank_width", width)
 	m.set_shader_parameter("noise_tex", MF.noise_tex())
 	m.set_shader_parameter("local_space", true)
+	MF.wall_textures(m)
 	_mats[key] = m
 	return m
 

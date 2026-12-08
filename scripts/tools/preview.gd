@@ -251,6 +251,51 @@ func _ready() -> void:
 			mi.position = Vector3(-0.3 + k * 0.6, 0.19, 0)
 			mi.rotation = Vector3(0.4 * k, 0.7 * k, 0)
 			add_child(mi)
+	elif what == "walls":
+		# --what=walls: amostras de parede lado a lado (da esquerda p/ direita):
+		# Pedra Seca crua e pintada, Águas Claras crua, creme e vermelho celeiro,
+		# tábua e mata-junta, adobe de barro e caiado; telhado de tabuinhas em cima
+		MF.add_box(self, Vector3(20, 0.1, 6), Vector3(0, -0.05, 1), MF.mat(Color(0.66, 0.52, 0.36)))
+		var sm := func(mode: int, a: Color, b: Color, wth: float, paint := 0.0, pc := Color.WHITE) -> ShaderMaterial:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/siding.gdshader")
+			m.set_shader_parameter("mode", mode)
+			m.set_shader_parameter("base_color", a)
+			m.set_shader_parameter("alt_color", b)
+			m.set_shader_parameter("weather", wth)
+			m.set_shader_parameter("paint_amount", paint)
+			m.set_shader_parameter("paint_color", pc)
+			m.set_shader_parameter("board_w", 0.2)
+			m.set_shader_parameter("noise_tex", MF.noise_tex())
+			MF.wall_textures(m)
+			return m
+		var ad := func(col: Color, wash: float, decay: float) -> ShaderMaterial:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/adobe.gdshader")
+			m.set_shader_parameter("plaster", col)
+			m.set_shader_parameter("whitewash", wash)
+			m.set_shader_parameter("decay", decay)
+			m.set_shader_parameter("ground_y", 0.0)
+			MF.wall_textures(m)
+			return m
+		var ta := Color(0.6, 0.45, 0.3)
+		var tb := Color(0.7, 0.55, 0.38)
+		var mats: Array = [
+			MF.wood_mat(Color(0.42, 0.33, 0.25), Color(0.58, 0.50, 0.42)),
+			MF.wood_mat(Color(0.42, 0.33, 0.25), Color(0.55, 0.47, 0.38), 0, 0.85, Color(0.55, 0.2, 0.15)),
+			sm.call(0, ta, tb, 0.55),
+			sm.call(0, ta, tb, 0.7, 0.82, Color(0.84, 0.79, 0.66)),
+			sm.call(0, ta, tb, 0.6, 0.8, Color(0.55, 0.22, 0.15)),
+			sm.call(1, Color(0.46, 0.34, 0.23), Color(0.56, 0.43, 0.3), 0.75),
+			ad.call(Color(0.7, 0.53, 0.37), 0.0, 0.55),
+			ad.call(Color(0.72, 0.58, 0.42), 0.85, 0.4),
+		]
+		for k in mats.size():
+			if args.has("notex"):  # comparação: sem as fotos
+				mats[k] = (mats[k] as ShaderMaterial).duplicate()
+				mats[k].set_shader_parameter("tex_on", 0.0)
+			MF.add_box(self, Vector3(2.0, 3.0, 0.2), Vector3(-7.35 + k * 2.1, 1.5, 0), mats[k])
+		MF.add_box(self, Vector3(16.8, 0.1, 2.2), Vector3(0, 3.6, -0.4), sm.call(3, Color(0.28, 0.23, 0.19), Color(0.42, 0.35, 0.29), 0.8), Vector3(0.45, 0, 0))
 	elif what == "rocks":
 		# --what=rocks: pedregulhos (granito), pedras soltas (arenito gasto) e um
 		# pedaço de mesa, sobre um chão de terra

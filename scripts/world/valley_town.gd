@@ -97,6 +97,7 @@ func _smat(mode: int, base: Color, alt: Color, weather := 0.6, paint := 0.0, pai
 	m.set_shader_parameter("paint_color", paint_col)
 	m.set_shader_parameter("board_w", bw)
 	m.set_shader_parameter("noise_tex", MF.noise_tex())
+	MF.wall_textures(m)
 	return m
 
 
