@@ -232,11 +232,16 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - **Comentários do dia**: perto do jogador, os moradores falam da chuva, da tempestade, da poeira, do calor, do trem que chegou, da madrugada, de manhã cedo e do tiroteio de mais cedo, ou dão dicas sobre a cidade.
 - **Profissões novas em Pedra Seca**: cavalariço (escova e alimenta o cavalo por $1), dois viajantes, um vaqueiro, um fazendeiro, um jogador de pôquer (aposte $5 numa mão; ele ri quando ganha e fecha a cara quando perde) e um **batedor de carteiras**. Ele cumprimenta, esbarra, leva um pouco do seu dinheiro e foge rindo. Alcance-o e aperte E para pegar o dinheiro de volta. Eles se somam a xerife, ajudantes, garçonete, cozinheiro, barman, pianista, barbeiro, médico, padre, banqueiros, comerciantes, ferreiro, armeiro e os outros moradores.
 
+- **Ajudantes do xerife contra o ladrão**: quando o batedor de carteiras rouba você, o ajudante mais perto grita "Stop, thief!" e corre atrás dele. Quando o ladrão para de correr, o ajudante o alcança, ele levanta as mãos e devolve o dinheiro, e passa as próximas horas na delegacia. Você também pode pegá-lo antes (E).
+- **Moradores que chegam e vão embora a cavalo** (`town_rider.gd`): o vaqueiro Dusty Reyes, o fazendeiro Amos Pickett e o rancheiro Wade Calloway moram fora da cidade. De manhã chegam pela estrada a trote, entram na rua a passo, encostam num palanque livre e **descem do cavalo** (o mesmo movimento do jogador: mão no arreio, estribo esquerdo, perna por cima da garupa). O cavalo fica amarrado enquanto eles seguem a agenda a pé. Na hora de voltar, saem de onde estão, andam até o cavalo, **montam** pelo estribo esquerdo, saem a passo e pegam a estrada a trote. Se forem derrubados da sela, o cavalo foge sozinho. Longe do jogador a viagem acontece de uma vez, sem gastar processamento.
+
+![Montando no cavalo pelo lado esquerdo (da direita para a esquerda): de pé ao lado, pé no estribo, de pé no estribo, perna por cima da garupa e sentado](docs/montar.jpg)
+
 ![Idades, bigodes, cicatrizes e trança](docs/idades_barbas.jpg)
 
 - **Aparência**: cada pessoa tem uma idade. Com ela vêm rugas na testa, pés de galinha, bigode chinês, bolsas sob os olhos, marcas entre as sobrancelhas, pescoço mais frouxo e cabelos, sobrancelhas e barba por fazer ficando brancos aos poucos. Os mais velhos andam curvados e mais devagar. Alguns têm uma **cicatriz** antiga (na bochecha, na sobrancelha ou no queixo, com marcas de pontos), e os bandidos têm mais. Os homens têm barba cheia, bigode, cavanhaque, costeletas largas ou bigode de guidão. Os corpos podem ser normais, robustos (com barriga) ou magros, com alturas diferentes. A barba por fazer ficou mais escura, com a sombra azulada sob a pele.
 - **Física**: parte das mulheres usa **trança**, que balança com uma mola ao andar, correr e virar e não entra nas costas. As abas do sobretudo e as saias balançam com as pernas e com o andar. A barba acompanha a mandíbula quando a pessoa fala. Um esbarrão empurra o morador.
-- **Dublagem em inglês**: 263 falas com 9 vozes diferentes (5 masculinas e 4 femininas, feitas com flite, festival e pico e tratadas com sox). Cada morador tem a voz e o tom dele. As conversas entre moradores agora contam histórias, reclamam, discutem, fazem piadas e dão notícias tristes, com três ou quatro falas cada. A **legenda em português é opcional** (tecla L ou menu de pausa): desligada, só inglês, inglês com a tradução ou só português.
+- **Dublagem em inglês**: 271 falas com 9 vozes diferentes (5 masculinas e 4 femininas, feitas com flite, festival e pico e tratadas com sox). Cada morador tem a voz e o tom dele. As conversas entre moradores agora contam histórias, reclamam, discutem, fazem piadas e dão notícias tristes, com três ou quatro falas cada. A **legenda em português é opcional** (tecla L ou menu de pausa): desligada, só inglês, inglês com a tradução ou só português.
 
 ## Estrutura
 
@@ -259,6 +264,7 @@ scripts/
   systems/town_life.gd lugares, moradores, agendas de 24 h, sino da igreja e sons do saloon
   systems/voices.gd    falas gravadas em inglês (balão, legenda com tradução, sincronia labial)
   actors/npc_mind.gd   personalidade, manias e reações dos moradores (jogador, tiros, corpos, ladrão)
+  actors/town_rider.gd moradores que vêm a cavalo: chegam, desmontam no palanque, montam e partem
   world/interiors.gd   móveis, luzes e postos de trabalho de cada prédio
   world/door.gd        portas que abrem e fecham (e trancam fora do horário)
   world/weather.gd     clima: chuva, tempestade com raios, tempestade de areia
@@ -309,6 +315,8 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--aim`: força a mira.
 - `--shot=arquivo.png --quit=S`: salva uma captura de tela após S segundos e fecha o jogo.
 - `--talk`: coloca dois moradores conversando na frente do jogador.
+- `--steal=S`: S segundos depois do início, o batedor de carteiras rouba o jogador; a cada 4 s o console mostra o ladrão, o ajudante que o persegue e o dinheiro.
+- `--watch-riders`: a cada 3 s mostra a fase de cada morador que vem a cavalo (longe, chegando, descendo, amarrado, indo ao cavalo, montando, partindo). Exemplo: `--time=6.99 --at=20,0,0 --watch-riders` mostra Amos Pickett chegando às 7h.
 - `--bang=S[,D]`: S segundos depois do início, um tiro de bandido a D metros do jogador (12 por padrão), para ver os moradores fugirem ou correrem até o xerife. Com `--report`, o relatório conta quantos estão em `flee` e em `seek`.
 - `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
 - `--in=lugar,dx,dz[,yaw[,pitch]]`: põe o jogador dentro de um prédio, em coordenadas locais (dz negativo é para dentro). Os lugares são `saloon`, `hotel`, `bank`, `barber`, `sheriff`, `general`, `guns`, `smithy`, `post`, `doctor`, `undertaker`, `boarding`, `tailor`, `newspaper`, `grocery` e `church`. Exemplo: `--in=saloon,2,-4,25,-8`.
@@ -325,7 +333,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - Armas: `--gunact=cock|fire|reload|spent` e `--firedt=S` (o disparo acontece S segundos antes da captura).
 - `--look=N`, `--style=N`: visual e jeito de esperar parado.
 - `--what=expr --list=neutral,happy,sad,smile:1+jaw:0.2 --headcam --look=cam`: a mesma cabeça com expressões diferentes (emoções ou formas soltas). `--lk=N` escolhe o visual e `--set=age:0.9+beard_style:5+scar:1+braid:1` muda idade, barba (0 a 5), cicatriz (0 a 3) e trança.
-- `--what=gest --list=g7@2.5,s11@0.7`: pessoas lado a lado, cada uma num gesto em laço (gN) ou num gesto único (sN), paradas no tempo indicado.
+- `--what=gest --list=g7@2.5,s11@0.7`: pessoas lado a lado, cada uma num gesto em laço (gN) ou num gesto único (sN), paradas no tempo indicado. Com `--horse=1` cada uma ganha um cavalo selado (por exemplo `--list=s7@0.3,s7@1.7,s7@2.9` mostra a subida no cavalo).
 - `--state=idle|walk|aim|cower|sit`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
 - Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b` ou `--coat=nome` (por exemplo `--coat=gateado`), `--mane=r,g,b`.
 - `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.

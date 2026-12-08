@@ -130,6 +130,14 @@ func _ready() -> void:
 			hm.position = Vector3((float(k) - float(items.size() - 1) * 0.5) * gap, 0, 0)
 			hm.set_process(false)
 			hm.set_meta("strip", true)
+			if args.has("horse"):
+				# --horse=1: cavalo selado sob cada pessoa (para montar/descer)
+				var hz := HorseModel.new()
+				hz.saddle = true
+				add_child(hz)
+				hz.position = hm.position - (HorseMesh.seat_point() - Vector3(0, 0.88, 0))
+				hm.position.y = hz.position.y + HorseMesh.seat_point().y - 0.88
+				hm.state = "ride"
 			var it := items[k]
 			var tv := it.split("@")
 			var tt := float(tv[1]) if tv.size() > 1 else 0.5

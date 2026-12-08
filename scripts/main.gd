@@ -207,6 +207,40 @@ func _debug_args() -> void:
 			shot = a.substr(7)
 		elif a.begins_with("--quit="):
 			quit_after = float(a.substr(7))
+		elif a.begins_with("--steal="):
+			# teste: o batedor de carteiras rouba o jogador depois de S segundos
+			get_tree().create_timer(float(a.substr(8))).timeout.connect(func() -> void:
+				for n in get_tree().get_nodes_in_group("npcs"):
+					if n is NPC and n.mind and n.mind.thief:
+						n.set_hidden(false)
+						n.teleport_to(player.global_position + Vector3(1.0, 0, 0))
+						n.state = "idle"
+						n.mind.call("_steal", player)
+						print("TESTE roubo: dinheiro=", Game.money)
+						var tick := Timer.new()
+						tick.wait_time = 4.0
+						tick.autostart = true
+						add_child(tick)
+						tick.timeout.connect(func() -> void:
+							var law := ""
+							for o in get_tree().get_nodes_in_group("npcs"):
+								if o is NPC and o.state == "chase":
+									law = "%s a %.0f m" % [o.display_name, o.global_position.distance_to(n.global_position)]
+							print("TESTE ladrão=%s roubado=%d perseguidor=%s dinheiro=%d" % [n.state, n.mind.stolen, law, Game.money]))
+						break)
+		elif a == "--watch-riders":
+			# teste: fase de cada morador que vem a cavalo, a cada 3 s
+			var wt := Timer.new()
+			wt.wait_time = 3.0
+			wt.autostart = true
+			add_child(wt)
+			wt.timeout.connect(func() -> void:
+				var parts: Array[String] = []
+				for c in get_children():
+					if c is TownRider:
+						var tr := c as TownRider
+						parts.append("%s:%s npc=%s %s cavalo=(%.0f,%.0f)" % [tr.npc.display_name.split(" ")[0], TownRider.Phase.keys()[tr.phase], tr.npc.state, "oculto" if tr.npc.hidden else "", tr.horse.global_position.x, tr.horse.global_position.z])
+				print("CAVALEIROS %s %s" % [Game.clock_text(), " | ".join(parts)]))
 		elif a.begins_with("--bang="):
 			# teste: um tiro de bandido a D m do jogador depois de S segundos (--bang=S[,D])
 			var bv := a.substr(7).split(",")
@@ -351,6 +385,25 @@ func _town_spot() -> Vector3:
 	return town.civ_waypoints[rng.randi() % town.civ_waypoints.size()]
 
 
+## k-ésimo palanque sem cavalo de enfeite por perto (para os que vêm a cavalo).
+func _free_hitch(k: int) -> int:
+	var tied := [Vector3(-58, 0, -7.5), Vector3(-46, 0, -7.5), Vector3(4, 0, -7.6), Vector3(-66, 0, 7.6), Vector3(26, 0, 7.6)]
+	var free: Array[int] = []
+	for i in town.hitch_spots.size():
+		var hs: Vector3 = town.hitch_spots[i]
+		var ok := true
+		for t: Vector3 in tied:
+			if absf(t.x - hs.x) < 3.5 and signf(t.z) == signf(hs.z):
+				ok = false
+		if ok:
+			free.append(i)
+	if free.is_empty():
+		return k % town.hitch_spots.size()
+	# espalha pela rua (um perto do saloon, outro do armazém...)
+	var step := maxi(1, free.size() / 3)
+	return free[(1 + k * step) % free.size()]
+
+
 ## Aparência fixa pelo nome (usa um gerador próprio: não mexe na semente
 ## do mundo, então o resto da cidade continua igual).
 func _seeded_look(nm: String, fem: bool, dress_cols: Array) -> Dictionary:
@@ -472,17 +525,19 @@ func _spawn_town_people() -> void:
 		["Hank Dobbs", "cavalariço", "m3", "boarding", [[5.5, "street"], [12.0, "saloon:eat"], [13.0, "street"], [19.0, "saloon:bar"], [22.0, "home"]], 3],
 		["Mr. Ellis Graves", "viajante", "m4", "hotel", [[7.5, "hotel:customer"], [9.0, "street"], [11.0, "shop"], [12.5, "saloon:eat"], [14.0, "post:customer"], [15.0, "street"], [18.0, "saloon:drink"], [21.0, "home"]], 11],
 		["Mrs. Lydia Graves", "viajante", "f3", "hotel", [[8.0, "hotel:customer"], [9.0, "shop"], [11.0, "church:visit"], [12.5, "boarding:eat"], [14.0, "tailor:customer"], [16.0, "street"], [18.5, "home"]], 17],
-		["Dusty Reyes", "vaqueiro", "m4", "boarding", [[6.0, "boarding:eat"], [7.0, "street"], [11.0, "smithy:customer"], [12.0, "street"], [17.0, "saloon:bar"], [23.5, "home"]], 23],
-		["Amos Pickett", "fazendeiro", "m3", "house2", [[6.0, "street"], [8.0, "grocery:customer"], [9.0, "general:customer"], [10.5, "street"], [12.0, "boarding:eat"], [13.0, "bank:customer"], [14.0, "street"], [17.0, "home"]], 29],
+		["Dusty Reyes", "vaqueiro", "m4", "boarding", [[0.0, "away"], [6.5, "boarding:eat"], [7.5, "street"], [11.0, "smithy:customer"], [12.0, "street"], [17.0, "saloon:bar"], [23.0, "away"]], 23],
+		["Amos Pickett", "fazendeiro", "m3", "house2", [[0.0, "away"], [7.0, "street"], [8.0, "grocery:customer"], [9.0, "general:customer"], [10.5, "street"], [12.0, "boarding:eat"], [13.0, "bank:customer"], [14.0, "street"], [16.5, "away"]], 29],
+		["Wade Calloway", "rancheiro", "m1", "hotel", [[0.0, "away"], [9.5, "street"], [10.5, "post:customer"], [11.5, "saloon:drink"], [12.5, "saloon:eat"], [14.0, "bank:customer"], [15.0, "street"], [18.0, "saloon:cards"], [21.5, "away"]], 37],
 		["Lucky Jim Sloane", "jogador", "m0", "hotel", [[4.0, "home"], [12.0, "barber:chair"], [13.0, "saloon:eat"], [14.0, "saloon:cards"]], 5],
 		["Sly Pete Varga", "ladrão", "m2", "boarding", [[2.0, "home"], [9.0, "street"], [12.0, "saloon:eat"], [13.0, "street"], [19.0, "saloon:drink"]], 31],
 	]
 	var cw: Array = town.civ_waypoints
+	var riders_free := 0
 	for e: Array in extra:
 		var fem3: bool = str(e[2]).begins_with("f")
 		var lk3 := _seeded_look(e[0], fem3, dress_cols)
 		match e[1]:
-			"vaqueiro", "cavalariço":
+			"vaqueiro", "cavalariço", "rancheiro":
 				lk3["hat_style"] = 0
 				lk3["neckerchief"] = Color(0.6, 0.15, 0.1)
 				lk3["coat_style"] = 0
@@ -503,7 +558,21 @@ func _spawn_town_people() -> void:
 				lk3["coat"] = Color(0.28, 0.24, 0.2)
 		var n := spawn_npc("civilian", cw[int(e[5]) % cw.size()], lk3, e[0])
 		n.waypoints = town.civ_waypoints
-		life.add_resident(n, e[0], e[1], e[2], e[3], e[4])
+		var res := life.add_resident(n, e[0], e[1], e[2], e[3], e[4])
+		# quem mora fora vem a cavalo e amarra o animal num palanque livre
+		if str(e[4][0][1]) == "away" and riders_free < town.hitch_spots.size():
+			var tr := TownRider.new()
+			tr.name = "Montaria_" + str(e[0]).split(" ")[0]
+			tr.npc = n
+			tr.life = res
+			tr.coat_seed = absi(hash(str(e[0]) + "cavalo"))
+			var hs: Vector3 = town.hitch_spots[_free_hitch(riders_free)]
+			riders_free += 1
+			# o cavalo fica na rua, de frente para o palanque... de lado, como os outros
+			tr.hitch = Vector3(hs.x, hs.y, hs.z + (0.9 if hs.z < 0.0 else -0.9))
+			tr.yaw = PI * 0.5 + (PI if hs.z > 0.0 else 0.0)
+			add_child(tr)
+			res.mount = tr
 		if e[1] == "ladrão":
 			# ninguém sabe que ele é ladrão
 			n.mind.thief = true

@@ -89,6 +89,8 @@ class Resident:
 	var timer := 0.0                     # tempo de visita / próxima volta do garçom
 	var roam_i := 0
 	var pious := false
+	var mount: TownRider = null          # mora fora e vem a cavalo (alvo "away" = longe)
+	var jailed_until := -1.0             # hora absoluta (dia * 24 + hora) em que sai da cadeia
 
 
 var residents: Array[Resident] = []
@@ -181,7 +183,18 @@ func add_resident(npc: NPC, name_: String, job: String, voice: String, home_id: 
 	return r
 
 
+## Preso pelo ajudante: passa umas horas na delegacia.
+func jail(r: Resident) -> void:
+	r.jailed_until = Game.day * 24.0 + Game.time_of_day + 10.0
+	var pp := Game.player.global_position if Game.player else Vector3.ZERO
+	_set_target(r, _want(r, Game.time_of_day), pp)
+
+
 func _want(r: Resident, hr: float) -> String:
+	if r.jailed_until > 0.0:
+		if Game.day * 24.0 + hr < r.jailed_until:
+			return "sheriff:customer"
+		r.jailed_until = -1.0
 	var best := ""
 	var best_h := -1.0
 	var last := ""
@@ -207,7 +220,14 @@ func settle() -> void:
 	for r in residents:
 		if is_instance_valid(r.npc):
 			r.target = ""
-			_set_target(r, _want(r, hr), Vector3(1e6, 0, 1e6))
+			var w := _want(r, hr)
+			if r.mount:
+				r.mount.settle(w != "away")
+				if w == "away":
+					r.target = "away"
+					_release(r)
+					continue
+			_set_target(r, w, Vector3(1e6, 0, 1e6))
 
 
 func _process(delta: float) -> void:
@@ -230,7 +250,31 @@ func _process(delta: float) -> void:
 			continue
 		# ocupado com outra coisa (susto, briga, conversa, cena); quem está
 		# escondido em casa fica em "scripted" e segue a agenda normalmente
-		if n.state in ["flee", "combat", "talk", "duel", "seek"] or (n.state == "scripted" and not r.hidden):
+		# quem vem a cavalo: chega pela estrada e vai embora montado
+		if r.mount:
+			if r.mount.busy():
+				continue
+			var wm := _want(r, hr)
+			if wm == "away":
+				if r.target != "away" and n.state not in ["flee", "combat", "talk", "duel", "seek"]:
+					r.target = "away"
+					var ex: Array[Vector3] = _exit_path(r)
+					ex.append(lane_point(ex[ex.size() - 1] if not ex.is_empty() else n.global_position))
+					_release(r)
+					r.place = null
+					r.hidden = false
+					r.mount.leave(ex)
+				continue
+			if r.target == "away":
+				r.target = "arriving"
+				r.mount.arrive(func() -> void: r.target = "")
+				continue
+			if r.target == "arriving":
+				continue
+		# o ladrão com a lei atrás não volta para a rotina até ser pego
+		if n.mind and n.mind.hunted:
+			continue
+		if n.state in ["flee", "combat", "talk", "duel", "seek", "chase"] or (n.state == "scripted" and not r.hidden):
 			if r.hidden:
 				_unhide(r)
 			continue

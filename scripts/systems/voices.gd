@@ -138,7 +138,7 @@ static func say_job(n: Node3D, job: String, voice: String, speaker: String) -> f
 		"ajudante do xerife": "deputy", "preso": "prisoner", "costureira": "store", "editor": "store", "agente funerário": "undertaker",
 		"enfermeira": "nurse", "armeiro": "smith", "vigia": "deputy", "xerife": "deputy", "armeira": "store",
 		"médico": "nurse", "tipógrafo": "store", "gerente do banco": "bank", "cavalariço": "stable",
-		"viajante": "traveler", "vaqueiro": "cowboy", "fazendeiro": "farmer", "jogador": "gambler"}
+		"viajante": "traveler", "vaqueiro": "cowboy", "rancheiro": "cowboy", "fazendeiro": "farmer", "jogador": "gambler"}
 	if map.has(job):
 		cat = map[job]
 	var hr: float = Game.time_of_day

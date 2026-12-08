@@ -1036,6 +1036,46 @@
   "pt": "Você nunca vai me pegar, velhote!",
   "emo": "laugh"
  },
+ "chase_0": {
+  "en": "Stop, thief!",
+  "pt": "Pare, ladrão!",
+  "emo": "angry"
+ },
+ "chase_1": {
+  "en": "Hold it right there!",
+  "pt": "Parado aí!",
+  "emo": "angry"
+ },
+ "chase_2": {
+  "en": "You there! Stop in the name of the law!",
+  "pt": "Você aí! Pare em nome da lei!",
+  "emo": "angry"
+ },
+ "caught_0": {
+  "en": "Gotcha. You're coming with me.",
+  "pt": "Te peguei. Você vem comigo.",
+  "emo": "angry"
+ },
+ "caught_1": {
+  "en": "Here's your money, mister. He won't bother you again.",
+  "pt": "Seu dinheiro, moço. Ele não vai mais te incomodar.",
+  "emo": "neutral"
+ },
+ "ride_0": {
+  "en": "Easy, girl. We're here.",
+  "pt": "Calma, menina. Chegamos.",
+  "emo": "happy"
+ },
+ "ride_1": {
+  "en": "Come on, let's go home.",
+  "pt": "Vamos, vamos pra casa.",
+  "emo": "neutral"
+ },
+ "ride_2": {
+  "en": "Whoa there. Easy now.",
+  "pt": "Ôa. Devagar agora.",
+  "emo": "neutral"
+ },
  "traveler_0": {
   "en": "Long ride from Kansas City. Is there a decent hotel?",
   "pt": "Longa viagem de Kansas City. Tem hotel decente aqui?",

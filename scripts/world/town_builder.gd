@@ -300,7 +300,15 @@ func _crate(parent: Node3D, p: Vector3, s := 0.9) -> void:
 	MF.add_box(parent, Vector3(s, s, s), p + Vector3(0, s * 0.5, 0), MF.wood_mat(Color(0.55, 0.42, 0.28), Color(0.62, 0.5, 0.35), 0, 0.0, Color.BLACK, 0.15), Vector3(0, rng.randf() * 0.5, 0))
 
 
+## Palanques da rua principal (posição no mundo), para os moradores que
+## chegam a cavalo amarrarem o animal.
+var hitch_spots: Array[Vector3] = []
+
+
 func _hitching_post(parent: Node3D, p: Vector3) -> void:
+	var gp := position + parent.transform * p
+	if absf(gp.z) < 14.0 and gp.x > -120.0 and gp.x < 80.0:
+		hitch_spots.append(gp)
 	for s in [-1, 1]:
 		MF.add_box(parent, Vector3(0.14, 1.1, 0.14), p + Vector3(s * 1.2, 0.55, 0), m_weathered)
 	MF.add_box(parent, Vector3(2.7, 0.12, 0.12), p + Vector3(0, 1.05, 0), m_weathered)

@@ -55,6 +55,10 @@ var _door_t := 0.0
 var pace := 1.0
 ## Personalidade, manias e reações (NpcMind)
 var mind: NpcMind = null
+## Quem o homem da lei está perseguindo (estado "chase")
+var chase_target: NPC = null
+## Controlado de fora (TownRider: montado, subindo ou descendo do cavalo)
+var ext_ctrl := false
 
 
 func setup(r: String, appearance: Dictionary) -> void:
@@ -377,6 +381,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not Game.started or hidden:
 		return
+	if ext_ctrl:
+		return
 	if state == "route" or state == "act":
 		_life_tick(delta)
 		return
@@ -443,6 +449,28 @@ func _physics_process(delta: float) -> void:
 				else:
 					move = tl.normalized()
 					speed = 4.4
+		"chase":
+			# o homem da lei corre atrás do ladrão até alcançá-lo
+			_flee_t -= delta
+			var ct := chase_target
+			if ct == null or not is_instance_valid(ct) or ct.state == "dead" or ct.mind == null or ct.mind.stolen <= 0 or _flee_t <= 0.0:
+				state = "idle"
+				_wait = 3.0
+				chase_target = null
+			else:
+				var tc := ct.global_position - global_position
+				tc.y = 0
+				if tc.length() < 1.5:
+					face_yaw = atan2(-tc.x, -tc.z)
+					model.rotation.y = face_yaw
+					ct.mind.caught_by_law(self)
+					state = "idle"
+					_wait = 6.0
+					chase_target = null
+				else:
+					move = tc.normalized()
+					speed = 5.2
+					model.look_target = ct.global_position + Vector3(0, 1.6, 0)
 		"combat":
 			if p == null or p.get("dead"):
 				state = "idle"
@@ -488,7 +516,7 @@ func _physics_process(delta: float) -> void:
 		# acelera e freia aos poucos (sem trancos ao começar ou parar)
 		var tv := Vector2(move.x, move.z) * speed
 		var cv := Vector2(velocity.x, velocity.z)
-		var acc := 9.0 if state in ["flee", "combat", "seek"] else 3.0
+		var acc := 9.0 if state in ["flee", "combat", "seek", "chase"] else 3.0
 		if tv.length() < cv.length():
 			acc *= 1.5
 		cv = cv.move_toward(tv, acc * delta)

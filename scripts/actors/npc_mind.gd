@@ -25,6 +25,7 @@ var smoker := false
 var coffee := false
 var thief := false        # batedor de carteira
 var stolen := 0           # quanto tem do jogador no bolso
+var hunted := false       # a lei está atrás dele
 
 var _habit_t := 0.0
 var _gest_t := 0.0
@@ -248,15 +249,77 @@ func _steal(p: Node3D) -> void:
 			return
 		npc._start_flee(p.global_position)
 		npc._flee_t = 14.0
+		# o ajudante do xerife mais perto ouve e corre atrás
+		npc.get_tree().create_timer(1.2).timeout.connect(func() -> void:
+			if is_instance_valid(npc) and stolen > 0:
+				call_law_on_thief())
 		npc.get_tree().create_timer(2.0).timeout.connect(func() -> void:
 			if is_instance_valid(npc) and npc.state == "flee":
 				Voices.speak(npc, npc.display_name, "thief_2", Dialogues.voice_of(npc), Voices._pitch_of(npc))))
+
+
+## Chama o homem da lei mais perto para perseguir este ladrão.
+func call_law_on_thief() -> void:
+	var best: NPC = null
+	var bd := 120.0
+	for n in npc.get_tree().get_nodes_in_group("npcs"):
+		var o := n as NPC
+		if o and o.role == "lawman" and not o.hidden and not o.hostile and o.state in ["idle", "wander", "route", "act"]:
+			var dd := o.global_position.distance_to(npc.global_position)
+			if dd < bd:
+				bd = dd
+				best = o
+	if best == null:
+		return
+	hunted = true
+	best.route.clear()
+	best._shape_on(true)
+	best.chase_target = npc
+	best.state = "chase"
+	best._flee_t = 70.0
+	best.model.set_emotion("angry", 1.0, 6.0)
+	Voices.speak(best, best.display_name, "chase_%d" % (randi() % 3), Dialogues.voice_of(best), Voices._pitch_of(best))
+	if Game.player and Game.player.global_position.distance_to(best.global_position) < 60.0:
+		Game.notify.emit("%s viu o ladrão e corre atrás dele!" % best.display_name)
+
+
+## O homem da lei alcançou o ladrão: mãos ao alto, devolve o dinheiro ao
+## jogador e vai com o ajudante para a cadeia.
+func caught_by_law(law: NPC) -> void:
+	if stolen <= 0:
+		return
+	var amt := stolen
+	stolen = 0
+	hunted = false
+	_steal_cd = 900.0
+	Game.add_money(amt)
+	Game.notify.emit("%s pegou o ladrão e devolveu seus $%d" % [law.display_name, amt])
+	Sfx.play_2d("cash", -10.0)
+	npc.route.clear()
+	npc.state = "idle"
+	npc._wait = 8.0
+	npc.model.set_emotion("fear", 1.0, 6.0)
+	gesture(G.HANDS_UP, 3.0)
+	var lv := Dialogues.voice_of(law)
+	var d := Voices.speak(law, law.display_name, "caught_0", lv, Voices._pitch_of(law))
+	npc.get_tree().create_timer(d + 0.2).timeout.connect(func() -> void:
+		if not is_instance_valid(npc) or npc.state == "dead":
+			return
+		var d2 := Voices.speak(npc, npc.display_name, "thief_1", Dialogues.voice_of(npc), Voices._pitch_of(npc))
+		npc.get_tree().create_timer(d2 + 0.3).timeout.connect(func() -> void:
+			# o ladrão passa o resto do dia na delegacia
+			var r: Variant = npc.life
+			if TownLife.inst and r != null and is_instance_valid(npc) and npc.state != "dead":
+				TownLife.inst.jail(r)
+			if is_instance_valid(law) and law.state != "dead" and Game.player and Game.player.global_position.distance_to(law.global_position) < 25.0:
+				Voices.speak(law, law.display_name, "caught_1", lv, Voices._pitch_of(law))))
 
 
 ## O jogador agarrou o ladrão: devolve o dinheiro.
 func caught() -> void:
 	if stolen <= 0:
 		return
+	hunted = false
 	Game.add_money(stolen)
 	Game.notify.emit("Recuperou $%d" % stolen)
 	Sfx.play_2d("cash", -8.0)
