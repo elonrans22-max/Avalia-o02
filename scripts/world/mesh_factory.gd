@@ -161,11 +161,29 @@ static func rock_mat(variant := 0) -> ShaderMaterial:
 	m.shader = load("res://shaders/rock.gdshader")
 	m.set_shader_parameter("noise_tex", noise_tex())
 	m.set_shader_parameter("detail_normal", normal_tex())
-	if variant == 1:  # rocha mais clara/acinzentada
+	# fotos de rocha (Poly Haven, CC0): paredão em camadas, granito avermelhado
+	# manchado e arenito gasto claro
+	var ta := "rock_face"
+	var tb := "tiger_rock"
+	if variant == 1 or variant == 2:  # rocha mais clara/acinzentada
 		m.set_shader_parameter("color_a", Color(0.58, 0.47, 0.38))
 		m.set_shader_parameter("color_b", Color(0.72, 0.62, 0.5))
 		m.set_shader_parameter("color_c", Color(0.4, 0.33, 0.28))
 		m.set_shader_parameter("band_scale", 1.4)
+		ta = "worn_rock_natural_01"
+		m.set_shader_parameter("tex_scale", 0.55)
+		m.set_shader_parameter("tex_b_amount", 0.35)
+	elif variant == 3:  # pedregulhos caídos das mesas: granito manchado
+		ta = "tiger_rock"
+		tb = "rock_face"
+		m.set_shader_parameter("tex_scale", 0.4)
+		m.set_shader_parameter("tex_b_amount", 0.4)
+	m.set_shader_parameter("tex_a", load("res://textures/ground/%s_diff.jpg" % ta))
+	m.set_shader_parameter("nrm_a", load("res://textures/ground/%s_nor_gl.jpg" % ta))
+	m.set_shader_parameter("tex_b", load("res://textures/ground/%s_diff.jpg" % tb))
+	m.set_shader_parameter("nrm_b", load("res://textures/ground/%s_nor_gl.jpg" % tb))
+	# 0 = mesas, 2 = pedras soltas, 3 = pedregulhos: malhas com oclusão no COLOR
+	m.set_shader_parameter("use_vcolor", 0.0 if variant == 1 else 1.0)
 	_mats[key] = m
 	return m
 
@@ -356,7 +374,10 @@ static func xf(pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> Transfo
 
 
 # ------------------------------------------------------------ malhas orgânicas
-## Pedra irregular: esfera deformada por ruído.
+## Pedra irregular: elipsoide com lascas planas (planos de fratura), camadas de
+## sedimento que recuam em degraus, calombos e aspereza. No COLOR vão a oclusão
+## (r: base enterrada e frestas das camadas) e a pátina (g: a casca antiga é
+## escura; as faces lascadas, mais novas, ficam claras).
 static func rock_mesh(seed: int, radius := 1.0, squash := 0.7, detail := 16) -> ArrayMesh:
 	var key := "rock_%d_%.2f_%.2f_%d" % [seed, radius, squash, detail]
 	if _meshes.has(key):
@@ -368,24 +389,58 @@ static func rock_mesh(seed: int, radius := 1.0, squash := 0.7, detail := 16) -> 
 	sm.rings = detail / 2
 	var arrays := sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var cols := PackedColorArray()
+	cols.resize(verts.size())
 	var n := FastNoiseLite.new()
 	n.seed = seed
 	n.frequency = 0.9
 	n.fractal_octaves = 3
+	var nf := FastNoiseLite.new()
+	nf.seed = seed + 7
+	nf.frequency = 3.2
+	nf.fractal_octaves = 2
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed * 7919 + 13
+	var ax := Vector3(rng.randf_range(0.85, 1.2), 1.0, rng.randf_range(0.75, 1.1))
+	# planos de fratura: cada um corta uma "lasca" plana da pedra
+	var planes: Array = []
+	for k in 7 + rng.randi() % 5:
+		var pn := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+		planes.append([pn, rng.randf_range(0.5, 0.8)])
+	var layer_f := rng.randf_range(3.5, 5.5)
+	var layer_tilt := Vector2(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25))
 	for i in verts.size():
 		var v := verts[i]
-		var d := 1.0 + n.get_noise_3dv(v * 1.3) * 0.45
-		# faces planas tipo rocha fraturada
-		d = floorf(d * 6.0) / 6.0 * 0.4 + d * 0.6
-		v = v * d * radius
-		v.y *= squash
-		if v.y < -radius * 0.2:
-			v.y = -radius * 0.2 + (v.y + radius * 0.2) * 0.3
-		verts[i] = v
+		var q := v * ax * (1.0 + n.get_noise_3dv(v * 1.3) * 0.16)
+		var cut := 0.0
+		for pl in planes:
+			var pn: Vector3 = pl[0]
+			var dd := q.dot(pn) - float(pl[1])
+			if dd > 0.0:
+				q -= pn * dd
+				cut = maxf(cut, minf(dd * 6.0, 1.0))
+		# camadas: recuo em degrau na junta entre duas camadas
+		var ly := (q.y + q.x * layer_tilt.x + q.z * layer_tilt.y) * layer_f + n.get_noise_2d(q.x * 2.0, q.z * 2.0) * 0.5
+		var fr := ly - floorf(ly)
+		var joint := smoothstep(0.78, 1.0, fr) + (1.0 - smoothstep(0.0, 0.08, fr))
+		joint = minf(joint, 1.0)
+		var lf := 1.0 - 0.07 * joint
+		q.x *= lf
+		q.z *= lf
+		# aspereza fina, menor nas faces lascadas
+		q += v * nf.get_noise_3dv(v * 2.0) * (0.035 - 0.02 * cut)
+		q *= radius
+		q.y *= squash
+		if q.y < -radius * 0.2:
+			q.y = -radius * 0.2 + (q.y + radius * 0.2) * 0.3
+		verts[i] = q
+		var ao := clampf(0.45 + 0.55 * smoothstep(-0.22 * radius, 0.35 * radius, q.y), 0.0, 1.0) * (1.0 - 0.3 * joint)
+		cols[i] = Color(ao, lerpf(0.85, 0.15, cut), 0.0, 1.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	for i in idx:
+		st.set_color(cols[i])
 		st.add_vertex(verts[i])
 	st.generate_normals()
 	var out := st.commit()
@@ -394,16 +449,24 @@ static func rock_mesh(seed: int, radius := 1.0, squash := 0.7, detail := 16) -> 
 
 
 ## Formação de arenito tipo "butte": coluna com degraus/estratos e topo plano.
+## Camadas que recuam e ressaltam (cornijas), sulcos verticais de erosão e talude
+## de entulho na base; no COLOR vão oclusão e pátina como nas pedras.
 static func butte_mesh(seed: int, radius: float, height: float) -> ArrayMesh:
 	var n := FastNoiseLite.new()
 	n.seed = seed
 	n.frequency = 0.6
 	n.fractal_octaves = 3
-	var seg := 40
-	var rings := 18
+	var ng := FastNoiseLite.new()
+	ng.seed = seed + 3
+	ng.frequency = 1.0
+	ng.fractal_octaves = 2
+	var seg := 72
+	var rings := 44
+	var layers := 7 + seed % 4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var grid: Array = []
+	var cgrid: Array = []
 	for r in rings + 1:
 		var t := float(r) / rings
 		var y := t * height
@@ -413,16 +476,31 @@ static func butte_mesh(seed: int, radius: float, height: float) -> ArrayMesh:
 			prof = lerpf(1.9, 1.05, smoothstep(0.0, 0.25, t))
 		elif t > 0.92:
 			prof = lerpf(1.0, 0.94, (t - 0.92) / 0.08)
-		# degraus de estrato
-		var step_k := floorf(t * 6.0)
-		prof *= 1.0 + 0.05 * sin(step_k * 2.7 + seed)
+		# degraus de estrato: cada camada tem a sua largura; a dura ressalta
+		# (cornija) no topo, a mole recua na junta de baixo
+		var lt := t * layers
+		var lk := floorf(lt)
+		var lfr := lt - lk
+		var hard := 0.5 + 0.5 * sin(lk * 2.7 + seed)
+		prof *= 1.0 + 0.05 * sin(lk * 2.7 + seed)
+		var joint := 1.0 - smoothstep(0.0, 0.12, lfr)
+		var cap := smoothstep(0.8, 0.97, lfr) * hard
+		prof *= 1.0 - 0.045 * joint + 0.03 * cap
 		var row: Array = []
+		var crow: Array = []
 		for s in seg:
 			var a := TAU * s / seg
 			var dir := Vector2(cos(a), sin(a))
-			var rr := radius * prof * (1.0 + n.get_noise_3d(dir.x * 2.0, t * 3.0, dir.y * 2.0) * 0.28)
+			var nn := n.get_noise_3d(dir.x * 2.0, t * 3.0, dir.y * 2.0)
+			# sulcos verticais (onde a chuva escorre)
+			var gul := absf(ng.get_noise_2d(dir.x * 3.0 + dir.y * 0.5, dir.y * 3.0 - dir.x * 0.5 + t * 0.6))
+			var gully := 1.0 - 0.09 * (1.0 - smoothstep(0.0, 0.12, gul)) * smoothstep(0.1, 0.35, t)
+			var rr := radius * prof * (1.0 + nn * 0.28) * gully
 			row.append(Vector3(dir.x * rr, y - 2.0, dir.y * rr))
+			var ao := (0.55 + 0.45 * smoothstep(0.0, 0.08, t)) * (1.0 - 0.3 * joint) * (1.0 - 0.25 * (1.0 - gully) / 0.09)
+			crow.append(Color(clampf(ao, 0.3, 1.0), 0.75 - 0.35 * cap, 0.0, 1.0))
 		grid.append(row)
+		cgrid.append(crow)
 	for r in rings:
 		for s in seg:
 			var s2 := (s + 1) % seg
@@ -430,14 +508,25 @@ static func butte_mesh(seed: int, radius: float, height: float) -> ArrayMesh:
 			var b: Vector3 = grid[r][s2]
 			var c: Vector3 = grid[r + 1][s]
 			var d: Vector3 = grid[r + 1][s2]
-			st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
-			st.add_vertex(b); st.add_vertex(c); st.add_vertex(d)
+			var ca: Color = cgrid[r][s]
+			var cb: Color = cgrid[r][s2]
+			var cc: Color = cgrid[r + 1][s]
+			var cd: Color = cgrid[r + 1][s2]
+			st.set_color(ca); st.add_vertex(a)
+			st.set_color(cc); st.add_vertex(c)
+			st.set_color(cb); st.add_vertex(b)
+			st.set_color(cb); st.add_vertex(b)
+			st.set_color(cc); st.add_vertex(c)
+			st.set_color(cd); st.add_vertex(d)
 	# tampa superior
 	var top: Array = grid[rings]
 	var center := Vector3(0, height - 2.0 + 0.6, 0)
+	var ctop := Color(1.0, 0.4, 0.0, 1.0)
 	for s in seg:
 		var s2 := (s + 1) % seg
-		st.add_vertex(center); st.add_vertex(top[s2]); st.add_vertex(top[s])
+		st.set_color(ctop); st.add_vertex(center)
+		st.set_color(ctop); st.add_vertex(top[s2])
+		st.set_color(ctop); st.add_vertex(top[s])
 	st.generate_normals()
 	return st.commit()
 

@@ -71,6 +71,7 @@ void fragment() {
 	vec3 ground = mix(sand_color, dirt_color, dirt_w);
 	ground *= 0.92 + 0.12 * fine;
 	vec3 nt = vec3(0.0, 0.0, 1.0);
+	vec3 gdet = vec3(1.0);
 	if (tex_on > 0.5) {
 		vec3 s_avg = textureLod(sand_tex, vec2(0.5), 11.0).rgb;
 		vec3 d_avg = textureLod(dirt_tex, vec2(0.5), 11.0).rgb;
@@ -80,7 +81,7 @@ void fragment() {
 		vec3 d_f = texture(dirt_tex, uvf * 0.9 + 0.11).rgb;
 		vec3 rs = mix(gd_ratio(s_f, s_avg, 0.55), gd_ratio(s_n, s_avg, 0.55) * mix(vec3(1.0), gd_ratio(s_f, s_avg, 0.3), 0.5), near_w * (1.0 - tile_mix * 0.4));
 		vec3 rd = mix(gd_ratio(d_f, d_avg, 0.55), gd_ratio(d_n, d_avg, 0.55) * mix(vec3(1.0), gd_ratio(d_f, d_avg, 0.3), 0.5), near_w * (1.0 - tile_mix * 0.4));
-		ground *= mix(rs, rd, dirt_w);
+		gdet = mix(rs, rd, dirt_w);
 		vec3 sn = mix(texture(sand_nrm, uvf).rgb, texture(sand_nrm, uvn).rgb, near_w);
 		vec3 dn0 = mix(texture(dirt_nrm, uvf * 0.9 + 0.11).rgb, texture(dirt_nrm, uvn * 0.8 + 0.37).rgb, near_w);
 		nt = mix(sn, dn0, dirt_w) * 2.0 - 1.0;
@@ -104,6 +105,8 @@ void fragment() {
 		vec3 lg = mix(soil, grassy, cover * 0.9);
 		ground = mix(ground, lg, lush);
 	}
+	// detalhe da foto por cima de tudo (no capim fica mais fraco)
+	ground *= mix(gdet, mix(vec3(1.0), gdet, 0.55), clamp(g * 0.75 + lush * 0.5, 0.0, 1.0));
 
 	// estratos de rocha (camadas horizontais) nas encostas
 	float bands = sin(wpos.y * 1.35 + n2(wpos.xz * 0.02) * 6.0) * 0.5 + 0.5;

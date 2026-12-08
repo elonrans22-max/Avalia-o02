@@ -73,6 +73,7 @@ func _buttes() -> void:
 		Vector3(-420, 0, -40), Vector3(660, 0, -280), Vector3(-660, 0, -640), Vector3(40, 0, 380),
 	]
 	var mat := MF.rock_mat(0)
+	var boulder_mat := MF.rock_mat(3)
 	for i in spots.size():
 		var p: Vector3 = spots[i]
 		if terrain.is_keepout(p.x, p.z) > 0.3:
@@ -95,7 +96,7 @@ func _buttes() -> void:
 			var bp := p + Vector3(cos(a) * d, 0, sin(a) * d)
 			bp.y = terrain.get_height(bp.x, bp.z) - 0.3
 			var s := rng.randf_range(1.0, 3.2)
-			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75), bp, mat, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * s)
+			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75, 28), bp, boulder_mat, Vector3(0, rng.randf() * TAU, 0), Vector3.ONE * s)
 			rm.visibility_range_end = 700.0
 			var sb := StaticBody3D.new()
 			var sc := CollisionShape3D.new()
@@ -114,8 +115,8 @@ func _scatter() -> void:
 	var bush_mat := MF.foliage_mat(Color(0.42, 0.45, 0.33), Color(0.62, 0.62, 0.5), 0.04)
 	var dry_mat := MF.foliage_mat(Color(0.52, 0.42, 0.28), Color(0.7, 0.6, 0.42), 0.03)
 	var bush_meshes := [MF.bush_mesh(0, bush_mat), MF.bush_mesh(1, bush_mat), MF.bush_mesh(2, dry_mat)]
-	var rock_mat := MF.rock_mat(1)
-	var rock_meshes := [MF.rock_mesh(31, 1.0, 0.6, 12), MF.rock_mesh(32, 1.0, 0.8, 12), MF.rock_mesh(33, 1.0, 0.5, 12)]
+	var rock_mat := MF.rock_mat(2)
+	var rock_meshes := [MF.rock_mesh(31, 1.0, 0.6, 16), MF.rock_mesh(32, 1.0, 0.8, 16), MF.rock_mesh(33, 1.0, 0.5, 16)]
 	var grass_mesh := MF.grass_clump_mesh()
 	var tiles := int(Terrain.SIZE / TILE)
 	var cactus_body := StaticBody3D.new()

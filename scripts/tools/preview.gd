@@ -251,6 +251,15 @@ func _ready() -> void:
 			mi.position = Vector3(-0.3 + k * 0.6, 0.19, 0)
 			mi.rotation = Vector3(0.4 * k, 0.7 * k, 0)
 			add_child(mi)
+	elif what == "rocks":
+		# --what=rocks: pedregulhos (granito), pedras soltas (arenito gasto) e um
+		# pedaço de mesa, sobre um chão de terra
+		MF.add_box(self, Vector3(14, 0.1, 10), Vector3(0, -0.05, 0), MF.mat(Color(0.66, 0.52, 0.36)))
+		for k in 3:
+			MF.add_mesh(self, MF.rock_mesh(k * 20 + 3, 1.0, 0.75, 28), Vector3(-2.6 + k * 2.4, -0.15, 0), MF.rock_mat(3), Vector3(0, k * 1.3, 0), Vector3.ONE * (1.0 - 0.15 * k))
+		for k in 3:
+			MF.add_mesh(self, MF.rock_mesh(31 + k, 1.0, [0.6, 0.8, 0.5][k], 16), Vector3(-1.6 + k * 1.4, -0.05, 1.8), MF.rock_mat(2), Vector3(0, k * 2.0, 0), Vector3.ONE * 0.45)
+		MF.add_mesh(self, MF.butte_mesh(5, 3.0, 9.0), Vector3(-9.0, -0.5, -8.0), MF.rock_mat(0))
 	elif what == "walkstrip":
 		# --what=walkstrip [--speed=V --n=N --look=L]: N quadros de um ciclo de
 		# passada lado a lado, vistos de lado; cada um avançado pela distância
