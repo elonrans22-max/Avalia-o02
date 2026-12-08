@@ -97,7 +97,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 **Gado no pasto e carniça com urubus**
 - **Pasto do rancho** (cerca a leste da casa): mourões tortos de cedro com **arame farpado** de quatro fios (as farpas também são modeladas, com ferrugem no galvanizado), escoras em H nos cantos e uma porteira aberta. Dentro há um **bebedouro** redondo de chapa ondulada com água, boia e cano, um **cocho de feno** com o feno saindo pelas grades, uma pedra de sal, **lama pisada** com marcas de casco em volta da água e do cocho e bosta de vaca (fresca e seca). São 12 cabeças, quase todas **holandesas malhadas de preto e branco** (vacas, um touro e bezerros) e uma Hereford.
-- **Pasto verde dentro da cerca**: por fora é deserto e por dentro é verde. O chão do curral ganhou um tapete de capim rente que acompanha o terreno, com manchas mais verdes e outras amareladas, e por cima 1.900 touceiras de capim verde de fios de verdade, mais cheias no meio e **rapadas e baixas** onde o gado pisa mais (em volta do bebedouro, do cocho, do sal e da porteira). As **trilhas de terra batida** ligam a porteira, a água, o cocho e o sal e correm ao longo da cerca, onde as vacas costumam andar. O campo aberto do catavento também ganhou capim verde.
+- **Capim verde dentro da cerca**: o chão do curral continua de terra do deserto, e por cima crescem 5.200 touceiras de capim verde de fios de verdade (sem tapete pintado). Elas são mais cheias no meio e **rapadas e baixas** onde o gado pisa mais (em volta do bebedouro, do cocho, do sal e da porteira). Nas **trilhas** que ligam a porteira, a água, o cocho e o sal, e ao longo da cerca, o capim falta e fica a terra batida. O campo aberto do catavento tem mais 4.200 touceiras verdes.
 - **Campo aberto** no prado verde ao norte do rio: um catavento com bebedouro, lama e 10 vacas de chifre comprido, soltas sem cerca.
 - **Vacas refeitas** (com fotos de vaca holandesa como referência): corpo de vaca leiteira, fundo e largo no costado, com a garupa alta e quadrada, **ossos do quadril e da ponta da garupa saltados**, espinha marcada, vazio do flanco, sulco atrás do cotovelo, ponta do ombro e cotovelo; costelas aparecendo nas raças magras e a **veia do leite** sinuosa debaixo da barriga. **Úbere grande** com quartos da frente e de trás, preso alto entre as coxas, com o sulco do meio e tetas grossas. **Pernas musculosas**: braço e antebraço largos, joelho grande e chato na frente, coxa larga com a soldra, jarrete com a ponta do osso, boletos, unhas fendidas maiores e unhas de trás. A cabeça ficou mais curta e larga, com bochechas, focinho largo, narinas maiores e olhos maiores. As orelhas são largas e ovais, deitadas para o lado, com franja de pelos. A cauda sai alta e cai rente à traseira, e a vassoura tem 30 tufos compridos que se abrem na ponta. **Pelagem holandesa**: manchas pretas grandes de borda recortada sobre o branco; barriga, canelas e vassoura brancas; lista branca na testa que desce até o focinho; olhos e lados da cara pretos; orelhas pretas com o miolo castanho; focinho rosado com pintas escuras; úbere rosado; pelo curto e brilhante. **Marcas castanhas redondas nos joelhos e jarretes** (pelo gasto de deitar na terra) e lama seca nas quartelas e nos cascos. As outras raças (Hereford, Angus e de chifre comprido) usam o mesmo corpo novo.
 - **Comportamento**: as vacas **pastam andando devagar** (você ouve o capim sendo arrancado a cada mordida), mastigam, bebem, comem no cocho, ficam paradas, **deitam** (dobram a frente primeiro; levantam pela traseira, como vaca de verdade), espantam mosca com o rabo, mexem a orelha, sacodem a cabeça e lambem o focinho. Andam no passo de quatro tempos e trotam quando assustadas. O rebanho fica junto, uma não entra na outra e a cerca segura.
@@ -329,7 +329,6 @@ shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
 shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águas Claras)
 shaders/grass_blades.gdshader capim de fios (cores, vento em rajadas, pisoteio)
-shaders/turf.gdshader  pasto verde rente ao chão (manchas, trilhas e falhas de terra batida)
 shaders/char/cow_coat.gdshader pelo do gado (manchas, fios, brilho, poeira, lama, pele nua)
 shaders/char/feather.gdshader penas e pele nua do urubu
 shaders/carrion.gdshader osso, carne e couro seco; shaders/blood_stain.gdshader mancha de sangue;
@@ -440,7 +439,7 @@ Vacas holandesas refeitas (prévia): pastando, de três quartos, lado a lado com
 
 ![Vacas holandesas](docs/vacas_holandesas.jpg)
 
-Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral verde no meio do deserto dentro do jogo:
+Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral com capim verde dentro do jogo:
 
 ![Capim](docs/capim.jpg)
 
