@@ -137,13 +137,17 @@ static func say_job(n: Node3D, job: String, voice: String, speaker: String) -> f
 		"padre": "priest", "caixa do banco": "bank", "ferreiro": "smith", "comerciante": "store", "dona da pensão": "rosa",
 		"ajudante do xerife": "deputy", "preso": "prisoner", "costureira": "store", "editor": "store", "agente funerário": "undertaker",
 		"enfermeira": "nurse", "armeiro": "smith", "vigia": "deputy", "xerife": "deputy", "armeira": "store",
-		"médico": "nurse", "tipógrafo": "store", "gerente do banco": "bank"}
+		"médico": "nurse", "tipógrafo": "store", "gerente do banco": "bank", "cavalariço": "stable",
+		"viajante": "traveler", "vaqueiro": "cowboy", "fazendeiro": "farmer", "jogador": "gambler"}
 	if map.has(job):
 		cat = map[job]
 	var hr: float = Game.time_of_day
 	var options: Array[String] = ids(cat)
 	if cat == "greet":
 		options = ids("morning" if hr < 12.0 else ("evening" if hr >= 18.0 else "greet"))
+		# moradores às vezes dão uma dica sobre a cidade
+		if job == "" and randf() < 0.45:
+			options = ids("info")
 	if options.is_empty():
 		options = ids("greet")
 	if options.is_empty():

@@ -11,6 +11,7 @@ class Surf:
 	var uv := PackedVector2Array()
 	var c := PackedColorArray()
 	var uv2 := PackedVector2Array()   # opcional (só usado se tiver um por vértice)
+	var cu0 := PackedFloat32Array()   # opcional: CUSTOM0 (4 floats por vértice)
 	var bo := PackedInt32Array()
 	var we := PackedFloat32Array()
 	var ix := PackedInt32Array()
@@ -202,6 +203,10 @@ func build(aabb: AABB, shapes: Array = [], shape_fn := Callable()) -> ArrayMesh:
 		if sf.uv2.size() == sf.v.size():
 			arr[Mesh.ARRAY_TEX_UV2] = sf.uv2
 		arr[Mesh.ARRAY_COLOR] = sf.c
+		var flags := 0
+		if sf.cu0.size() == sf.v.size() * 4:
+			arr[Mesh.ARRAY_CUSTOM0] = sf.cu0
+			flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		arr[Mesh.ARRAY_BONES] = sf.bo
 		arr[Mesh.ARRAY_WEIGHTS] = sf.we
 		arr[Mesh.ARRAY_INDEX] = sf.ix
@@ -220,7 +225,7 @@ func build(aabb: AABB, shapes: Array = [], shape_fn := Callable()) -> ArrayMesh:
 			ba[Mesh.ARRAY_VERTEX] = bv
 			ba[Mesh.ARRAY_NORMAL] = bn
 			bs.append(ba)
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bs)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bs, {}, flags)
 		am.surface_set_name(am.get_surface_count() - 1, slot)
 	am.custom_aabb = aabb
 	return am

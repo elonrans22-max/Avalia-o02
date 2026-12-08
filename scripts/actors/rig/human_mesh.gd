@@ -73,6 +73,12 @@ static func torso_dims(y: float, o: Dictionary) -> Array:
 		df += 0.045 * belly
 		hw += 0.02 * belly
 		db += 0.01 * belly
+	elif int(o.get("build", 0)) == 2:
+		# magro: cintura e peito mais finos, ombros quase iguais
+		var mid := smoothstep(0.85, 1.0, y) * (1.0 - smoothstep(1.32, 1.45, y))
+		hw -= 0.016 * mid
+		df -= 0.014 * mid
+		db -= 0.006 * mid
 	return [hw, df, db, cz]
 
 
@@ -519,6 +525,8 @@ static func build_body(o: Dictionary) -> ArrayMesh:
 					var rr := _lerp_table(LEG, dd, 1)
 					if int(o.get("build", 0)) == 1:
 						rr += 0.008 * (1.0 - smoothstep(0.1, 0.4, dd))
+					elif int(o.get("build", 0)) == 2:
+						rr -= 0.006 * (1.0 - smoothstep(0.2, 0.6, dd))
 					# rugas atrás do joelho e a barra amontoada sobre a bota
 					rr += 0.004 * exp(-pow((dd - 0.45) / 0.04, 2.0)) * (0.5 + 0.5 * sin(th * 3.0 + dd * 90.0)) * maxf(0.0, sin(th))
 					rr += 0.004 * smoothstep(0.65, 0.83, dd) * sin(dd * 140.0 + th * 2.0)
@@ -871,13 +879,17 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 	var hair_style: int = o.get("hair_style", 0)
 	_shell(sm, "hair", hg, C, func(q: Vector3) -> float: return HeadGen.hair_mask(q, female),
 		func(q: Vector3, m: float) -> float: return 0.0025 + m * (0.008 if not female else 0.014) + (0.006 * smoothstep(0.03, 0.09, q.y) if female else 0.0), wfn)
-	if female or hair_style == 1:
+	if hair_style == 1 or (female and hair_style != 2):
 		# coque na nuca
 		var bun := C + Vector3(0, -0.012, 0.098) * sc
 		sm.prim("hair", MF.sphere_mesh(0.042, 12), Transform3D(Basis().scaled(Vector3(1.1, 0.95, 0.85)), bun), {hb: 1.0}, Color(0, 0, 0, 1))
-	if o.get("beard", false):
+	var bst: int = o.get("beard_style", 1 if o.get("beard", false) else 0)
+	if bst == 1:
 		_shell(sm, "hair", hg, C, func(q: Vector3) -> float: return HeadGen.beard_mask(q),
 			func(q: Vector3, m: float) -> float: return 0.002 + m * (0.005 + 0.011 * smoothstep(-0.04, -0.11, q.y)), wfn)
+	elif bst > 1:
+		_shell(sm, "hair", hg, C, func(q: Vector3) -> float: return HeadGen.beard_style_mask(q, bst),
+			func(q: Vector3, m: float) -> float: return 0.0015 + m * (0.0048 if absf(q.x) < 0.04 else 0.0035), wfn)
 	if o.get("bandana", false):
 		_shell(sm, "bandana", hg, C, func(q: Vector3) -> float: return HeadGen.bandana_mask(q),
 			func(q: Vector3, m: float) -> float: return 0.006 + 0.004 * smoothstep(-0.03, -0.1, q.y) + m * 0.0, wfn, true)
@@ -893,9 +905,15 @@ static func build_head(o: Dictionary) -> ArrayMesh:
 	# da abertura): onde os lábios se separam a pele é recortada
 	var sk: SkinMesh.Surf = sm.surfs["skin"]
 	sk.uv2.resize(sk.v.size())
+	# CUSTOM0: posição no rosto (sem escala) para rugas e cicatrizes no shader
+	sk.cu0.resize(sk.v.size() * 4)
 	for i in sk.v.size():
 		var q := (sk.v[i] - C) / sc
 		sk.uv2[i] = Vector2(FaceRig.jaw_weight(q), FaceRig.mouth_mask(q))
+		sk.cu0[i * 4] = q.x
+		sk.cu0[i * 4 + 1] = q.y
+		sk.cu0[i * 4 + 2] = q.z
+		sk.cu0[i * 4 + 3] = 1.0
 	var shape_fn := func(i: int, slot: String, v: Vector3, n: Vector3) -> Array:
 		var res: Array = FaceRig.shape(i, slot, (v - C) / sc, n)
 		return [C + (res[0] as Vector3) * sc, res[1]]

@@ -229,6 +229,8 @@ func _set_loop(n: String) -> void:
 
 
 func _whistle(blasts := 1) -> void:
+	if blasts > 1:
+		NpcMind.last_train_ms = Time.get_ticks_msec()
 	for i in blasts:
 		get_tree().create_timer(i * 1.6).timeout.connect(func() -> void:
 			if running:

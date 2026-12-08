@@ -231,6 +231,34 @@ static func skin_mask(p: Vector3) -> Color:
 	return Color(clampf(red, 0.0, 1.0), beard, lips, 1.0 - brow)
 
 
+## Estilos: 1 barba cheia, 2 bigode, 3 cavanhaque com bigode,
+## 4 costeletas largas com bigode, 5 bigode de guidão (pontas largas).
+static func beard_style_mask(p: Vector3, style: int) -> float:
+	if style <= 1:
+		return beard_mask(p)
+	var ax := absf(p.x)
+	var front := smoothstep(-0.062, -0.078, p.z)
+	# bigode: entre o nariz e o lábio de cima
+	var wide := 0.038 if style == 5 else 0.029
+	var top := -0.036 - 0.14 * maxf(0.0, ax - 0.012) * 0.3
+	var bot := -0.0515 - (0.9 * maxf(0.0, ax - 0.022) if style == 5 else 0.35 * maxf(0.0, ax - 0.02))
+	var mu := smoothstep(top + 0.003, top - 0.002, p.y) * smoothstep(bot - 0.003, bot + 0.001, p.y)
+	mu *= smoothstep(wide, wide - 0.006, ax) * front
+	# fora do nariz
+	mu *= 1.0 - smoothstep(0.012, 0.006, ax) * smoothstep(-0.04, -0.034, p.y)
+	var m := mu
+	if style == 3:
+		var ch := smoothstep(0.02, 0.012, ax) * smoothstep(-0.068, -0.076, p.y) * smoothstep(-0.142, -0.12, p.y)
+		m = maxf(m, ch * smoothstep(0.0, -0.03, p.z))
+	elif style == 4:
+		var chop := smoothstep(0.042, 0.054, ax) * smoothstep(0.006, -0.004, p.y) * smoothstep(-0.11, -0.085, p.y)
+		chop *= smoothstep(0.035, 0.012, p.z)
+		m = maxf(m, chop)
+	# lábios livres
+	m *= smoothstep(0.55, 1.0, pow(ax / 0.024, 2.0) + pow((p.y + 0.058) / 0.0095, 2.0)) if p.z < -0.075 else 1.0
+	return m
+
+
 static func beard_mask(p: Vector3) -> float:
 	var ax := absf(p.x)
 	var line := -0.03 - 0.12 * maxf(0.0, 0.06 - ax)

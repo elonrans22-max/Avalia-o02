@@ -221,6 +221,18 @@ func _run_talks(delta: float) -> void:
 				lis.model.set_emotion(emo, 0.6, dur + 2.0)
 			elif lis.model and emo in ["happy", "laugh"]:
 				lis.model.set_emotion("happy", 0.7, dur + 2.0)
+			# mãos acompanham a fala; quem ouve concorda com a cabeça
+			if spk.mind and randf() < 0.45:
+				var g: int = [GestureRig.Gest.SHRUG, GestureRig.Gest.POINT, GestureRig.Gest.SHRUG][randi() % 3]
+				if emo == "angry":
+					g = GestureRig.Gest.ANGRY
+				elif emo == "sad":
+					g = GestureRig.Gest.SAD
+				spk.mind.gesture(g, minf(dur, GestureRig.GEST_LEN[g] * 1.5))
+			if lis.mind and randf() < 0.5:
+				get_tree().create_timer(dur * 0.6).timeout.connect(func() -> void:
+					if is_instance_valid(lis) and lis.state == "talk":
+						lis.mind.shot(GestureRig.Shot.NOD))
 		else:
 			dur = clampf(1.4 + text.length() * 0.06, 2.0, 5.5)
 			say(spk, spk.display_name, text, _female(spk), dur)

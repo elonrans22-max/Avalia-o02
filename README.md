@@ -1,12 +1,12 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo, textura ou áudio externo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo, textura ou áudio externo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
 ## Como rodar
 
-1. Instale o [Godot 4.7](https://godotengine.org/download) (versão padrão, não precisa da .NET).
+1. Instale o [Godot 4.7.2](https://godotengine.org/download) (versão padrão, não precisa da .NET).
 2. Abra o Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Pressione **F5** para jogar. A primeira importação leva alguns segundos.
 
@@ -29,6 +29,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 | Tônico (cura) | T |
 | Trocar o ombro da câmera | V |
 | Mapa (clique para marcar destino) | M |
+| Legendas (desligadas, só inglês, inglês + português, só português) | L |
 | Pausa / menu | Esc |
 | Salvar / carregar | F5 / F9 |
 
@@ -213,6 +214,30 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - **Sons e falas já gerados**: chocalhar de ossos, bater de dentes e assobio (`tools/gen_skeleton_sfx.py`), 22 falas em inglês com voz grave e eco (`skel_*`) e um arquivo de sincronia labial por volume (`audio/voice/lipsync.json`, feito pelo `tools/gen_voices.py`). O jogo ainda não usa essas falas.
 - **Piano do saloon**: `TownLife.piano_on` indica se o piano está tocando.
 
+**Personagens vivos: rosto, gestos, vozes e comportamento**
+
+![Expressões: neutro, feliz, rindo, triste, bravo, com medo, surpreso e preocupado](docs/expressoes.jpg)
+
+- **Rosto animado**: a cabeça tem 11 formas de expressão (piscar cada olho, sorriso, boca triste, sobrancelhas erguidas, bravas ou tristes, bico, olhos arregalados, olhos apertados e nariz franzido), mandíbula com osso próprio, dentes e uma boca que abre de verdade, escura por dentro. Os olhos têm ossos e procuram o que a pessoa olha, com pequenos saltos (sacadas). As piscadas são naturais: às vezes duplas, mais frequentes quando a pessoa fala ou tem medo, e a pálpebra desce junto quando o olhar vai para baixo.
+- **Emoções**: neutro, feliz, rindo, triste, bravo, com medo, surpreso, preocupado, desconfiado e cansado. Cada emoção muda o rosto e também o corpo (ombros caídos na tristeza, peito estufado na raiva, tremor no medo, sacudidas na risada).
+- **Sincronia labial**: cada fala gravada tem um envelope de volume e de timbre (30 quadros por segundo). A boca abre com o volume e muda de forma com o som (mais aberta nas vogais abertas, em bico no "u" e no "o"). Quem fala mexe as mãos e a cabeça, e o rosto mostra a emoção da frase. Quem escuta pega a emoção da conversa e às vezes concorda com a cabeça.
+
+![Gestos: fumar, café, mãos na cintura, acenar e apontar; mãos juntas, coçar a cabeça, susto, mãos ao alto e bocejo](docs/gestos.jpg)
+
+- **Gestos novos**: acenar, apontar, braços bravos, desconfiar, olhar em volta, bater palmas, mãos ao alto, fumar (com cigarro aceso e baforadas de fumaça), tomar café (com caneca esmaltada), tristeza, dar de ombros, dançar, bêbado (com garrafa) e susto. Também gestos únicos: sentar, levantar, deitar, acordar, sacar e guardar a arma, tirar o chapéu, montar, coçar a cabeça, olhar para trás, levar susto, tossir, bocejar, espreguiçar, tropeçar e acenar com a cabeça.
+- **Comportamento de cada morador** (`npc_mind.gd`): cada um tem coragem, simpatia e temperamento próprios, tirados do nome (o mesmo morador é sempre o mesmo).
+  - **Manias**: os fumantes acendem um cigarro, outros tomam café de manhã, tossem, bocejam de madrugada, se espreguiçam, coçam a cabeça, olham em volta ou tiram o chapéu.
+  - **Reações ao jogador**: cumprimentam quando você chega perto (tirando o chapéu, acenando ou com a cabeça), e a fala muda com a sua honra (herói, bandido) e se você é procurado. Sob a mira, levantam as mãos, pedem para não atirar e fogem se a mira continua. Estranham quem anda com a arma na mão, ficam desconfiados se você os encara e reclamam (e tropeçam) se você esbarra correndo.
+  - **Perigo**: um tiro por perto (de qualquer um) dá susto e medo. Os medrosos fogem, os valentes correm até o xerife ou um ajudante, pedem ajuda e apontam, e o homem da lei responde e vai ver o que houve. Quem vê um corpo caído fica triste ou com medo e comenta. Dentro de casa, as pessoas se encolhem onde estão.
+  - **Comentários do dia**: perto do jogador, os moradores falam da chuva, da tempestade, da poeira, do calor, do trem que chegou, da madrugada, de manhã cedo e do tiroteio de mais cedo, ou dão dicas sobre a cidade.
+- **Profissões novas em Pedra Seca**: cavalariço (escova e alimenta o cavalo por $1), dois viajantes, um vaqueiro, um fazendeiro, um jogador de pôquer (aposte $5 numa mão; ele ri quando ganha e fecha a cara quando perde) e um **batedor de carteiras**. Ele cumprimenta, esbarra, leva um pouco do seu dinheiro e foge rindo. Alcance-o e aperte E para pegar o dinheiro de volta. Eles se somam a xerife, ajudantes, garçonete, cozinheiro, barman, pianista, barbeiro, médico, padre, banqueiros, comerciantes, ferreiro, armeiro e os outros moradores.
+
+![Idades, bigodes, cicatrizes e trança](docs/idades_barbas.jpg)
+
+- **Aparência**: cada pessoa tem uma idade. Com ela vêm rugas na testa, pés de galinha, bigode chinês, bolsas sob os olhos, marcas entre as sobrancelhas, pescoço mais frouxo e cabelos, sobrancelhas e barba por fazer ficando brancos aos poucos. Os mais velhos andam curvados e mais devagar. Alguns têm uma **cicatriz** antiga (na bochecha, na sobrancelha ou no queixo, com marcas de pontos), e os bandidos têm mais. Os homens têm barba cheia, bigode, cavanhaque, costeletas largas ou bigode de guidão. Os corpos podem ser normais, robustos (com barriga) ou magros, com alturas diferentes. A barba por fazer ficou mais escura, com a sombra azulada sob a pele.
+- **Física**: parte das mulheres usa **trança**, que balança com uma mola ao andar, correr e virar e não entra nas costas. As abas do sobretudo e as saias balançam com as pernas e com o andar. A barba acompanha a mandíbula quando a pessoa fala. Um esbarrão empurra o morador.
+- **Dublagem em inglês**: 263 falas com 9 vozes diferentes (5 masculinas e 4 femininas, feitas com flite, festival e pico e tratadas com sox). Cada morador tem a voz e o tom dele. As conversas entre moradores agora contam histórias, reclamam, discutem, fazem piadas e dão notícias tristes, com três ou quatro falas cada. A **legenda em português é opcional** (tecla L ou menu de pausa): desligada, só inglês, inglês com a tradução ou só português.
+
 ## Estrutura
 
 ```
@@ -232,7 +257,8 @@ scripts/
                        animal.gd e os modelos procedurais
   systems/intro_cinematic.gd  cinemática de abertura (planos, letreiro, descida do cavalo)
   systems/town_life.gd lugares, moradores, agendas de 24 h, sino da igreja e sons do saloon
-  systems/voices.gd    falas gravadas em inglês (balão, legenda com tradução)
+  systems/voices.gd    falas gravadas em inglês (balão, legenda com tradução, sincronia labial)
+  actors/npc_mind.gd   personalidade, manias e reações dos moradores (jogador, tiros, corpos, ladrão)
   world/interiors.gd   móveis, luzes e postos de trabalho de cada prédio
   world/door.gd        portas que abrem e fecham (e trancam fora do horário)
   world/weather.gd     clima: chuva, tempestade com raios, tempestade de areia
@@ -243,11 +269,12 @@ scripts/
   actors/weapons/      gun_model.gd: revólver e rifle com peças móveis e estojos
   actors/rig/          esqueleto e animações (rig.gd, human_rig.gd, horse_rig.gd),
                        malhas com pesos de pele (skin_mesh.gd, human_mesh.gd,
-                       head_gen.gd, horse_mesh.gd)
+                       head_gen.gd, horse_mesh.gd), face_rig.gd (formas do rosto,
+                       mandíbula e olhos), gesture_rig.gd (gestos em laço e de uma vez)
   tools/preview.gd     cena de prévia para ver personagens, cavalos e animações
   ui/hud.gd            interface, mapa, menus e tela de título
 shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e pós-processamento
-shaders/char/          pele, olhos, cabelo, tecido, couro e pelagem de cavalo
+shaders/char/          pele (com rugas e cicatriz), olhos, dentes, boca, cabelo, tecido, couro e pelagem de cavalo
                        (horse_coat: castanho, tordilho rodado, rosilho, lista de mula, pampa)
 textures/horse_hair.png textura de pelo de cavalo (tom, relevo, fio e brilho)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
@@ -282,6 +309,7 @@ godot --path . -- --autostart --time=18.5 --stage=1 --at=420,-380,-45 --mount --
 - `--aim`: força a mira.
 - `--shot=arquivo.png --quit=S`: salva uma captura de tela após S segundos e fecha o jogo.
 - `--talk`: coloca dois moradores conversando na frente do jogador.
+- `--bang=S[,D]`: S segundos depois do início, um tiro de bandido a D metros do jogador (12 por padrão), para ver os moradores fugirem ou correrem até o xerife. Com `--report`, o relatório conta quantos estão em `flee` e em `seek`.
 - `--train=X`: põe o trem andando já na posição X (a estação fica em X = -51).
 - `--in=lugar,dx,dz[,yaw[,pitch]]`: põe o jogador dentro de um prédio, em coordenadas locais (dz negativo é para dentro). Os lugares são `saloon`, `hotel`, `bank`, `barber`, `sheriff`, `general`, `guns`, `smithy`, `post`, `doctor`, `undertaker`, `boarding`, `tailor`, `newspaper`, `grocery` e `church`. Exemplo: `--in=saloon,2,-4,25,-8`.
 - `--weather=clear|cloudy|rain|storm|dust`: começa com esse clima.
@@ -296,6 +324,8 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=human|horse|lineup|guns|windmill|devil|faces|wagon|acts`: uma pessoa, um cavalo, a fila com seis visuais, as armas ampliadas, o catavento, o redemoinho, os seis rostos sem chapéu (`--only=N` mostra só um), a carroça com a parelha (`--covered=0` para o leito aberto, `--turn=X` para esterçar) ou as vinte atividades dos moradores com os móveis (`--only=N` mostra só uma; `--act=N` põe a pessoa de `--what=human` fazendo a atividade N).
 - Armas: `--gunact=cock|fire|reload|spent` e `--firedt=S` (o disparo acontece S segundos antes da captura).
 - `--look=N`, `--style=N`: visual e jeito de esperar parado.
+- `--what=expr --list=neutral,happy,sad,smile:1+jaw:0.2 --headcam --look=cam`: a mesma cabeça com expressões diferentes (emoções ou formas soltas). `--lk=N` escolhe o visual e `--set=age:0.9+beard_style:5+scar:1+braid:1` muda idade, barba (0 a 5), cicatriz (0 a 3) e trança.
+- `--what=gest --list=g7@2.5,s11@0.7`: pessoas lado a lado, cada uma num gesto em laço (gN) ou num gesto único (sN), paradas no tempo indicado.
 - `--state=idle|walk|aim|cower|sit`, `--speed=V`, `--holding=0|1|2`, `--pitch=R`, `--reload=1`, `--death=0|1`.
 - Cavalo: `--speed=V` escolhe a andadura (2,2 passo, 5,5 trote, 10 meio-galope, 16,5 galope), `--rider=1`, `--saddle=0`, `--harness=1` (arreio de tração), `--coat=r,g,b` ou `--coat=nome` (por exemplo `--coat=gateado`), `--mane=r,g,b`.
 - `--rider=1 --dismount=S`: o cavaleiro descendo do cavalo, S segundos depois de começar.

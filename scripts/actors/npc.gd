@@ -53,6 +53,8 @@ var _rspd := 0.0
 var _door_t := 0.0
 ## ritmo próprio de cada pessoa (uns andam mais depressa que outros)
 var pace := 1.0
+## Personalidade, manias e reações (NpcMind)
+var mind: NpcMind = null
 
 
 func setup(r: String, appearance: Dictionary) -> void:
@@ -90,7 +92,11 @@ func _ready() -> void:
 		model.set_holding(weapon_kind)
 	if role == "vendor":
 		state = "idle"
+	if role in ["civilian", "vendor", "lawman"]:
+		mind = NpcMind.new(self)
 	pace = 0.9 + 0.2 * float(absi(hash(display_name + str(get_instance_id()))) % 1000) / 1000.0
+	# os velhos andam mais devagar
+	pace *= 1.0 - 0.2 * clampf((model.age - 0.6) / 0.35, 0.0, 1.0)
 	face_yaw = rotation.y
 	rotation.y = 0.0
 	model.rotation.y = face_yaw
@@ -233,6 +239,8 @@ func is_headshot(p: Vector3) -> bool:
 func get_interact_text(_p: Node) -> String:
 	if state == "dead":
 		return "" if looted or role == "civilian" and loot_money == 0 else "Saquear corpo"
+	if mind and mind.stolen > 0:
+		return "Agarrar o ladrão"
 	if interact_text != "" and not hostile:
 		return interact_text
 	return ""
@@ -249,6 +257,9 @@ func interact(p: Node) -> void:
 		Game.ammo_reserve["revolver"] += ammo
 		Game.notify.emit("Saqueou $%d e %d balas" % [money, ammo])
 		Sfx.play_2d("cash", -8.0)
+		return
+	if mind and mind.stolen > 0:
+		mind.caught()
 		return
 	if interact_cb.is_valid():
 		interact_cb.call(p, self)
@@ -295,6 +306,13 @@ func die(from: Vector3, by_player: bool) -> void:
 	if randf() < 0.5:
 		Sfx.play_3d("hurt", global_position, -2.0, 0.3)
 	died.emit(self)
+	# quem está por perto vê o corpo
+	var first := true
+	for n in get_tree().get_nodes_in_group("npcs"):
+		var o := n as NPC
+		if o and o != self and o.mind and o.global_position.distance_squared_to(global_position) < 324.0:
+			o.mind.saw_body(self, first)
+			first = false
 	if by_player:
 		Game.player_killed_npc.emit(self, role)
 		if role == "bandit":
@@ -317,6 +335,8 @@ func _on_gunshot(pos: Vector3, by_player: bool) -> void:
 	if state == "dead" or state == "duel" or state == "scripted":
 		return
 	var d := pos.distance_to(global_position)
+	if mind:
+		mind.on_gunshot(pos, by_player)
 	if role in ["civilian", "vendor"] and d < 45.0 and by_player:
 		_start_flee(pos)
 	elif role == "bandit" and d < 90.0 and by_player:
@@ -406,6 +426,23 @@ func _physics_process(delta: float) -> void:
 				if _flee_t <= 0.0:
 					state = "idle"
 					_wait = 4.0
+		"seek":
+			# corre até o homem da lei para pedir ajuda
+			_flee_t -= delta
+			var lt := mind.seek_target() if mind else Vector3.INF
+			if lt == Vector3.INF or _flee_t <= 0.0:
+				state = "idle"
+				_wait = 3.0
+			else:
+				var tl := lt - global_position
+				tl.y = 0
+				if tl.length() < 2.2:
+					mind.reached_law()
+					face_yaw = atan2(-tl.x, -tl.z)
+					model.rotation.y = face_yaw
+				else:
+					move = tl.normalized()
+					speed = 4.4
 		"combat":
 			if p == null or p.get("dead"):
 				state = "idle"
@@ -451,7 +488,7 @@ func _physics_process(delta: float) -> void:
 		# acelera e freia aos poucos (sem trancos ao começar ou parar)
 		var tv := Vector2(move.x, move.z) * speed
 		var cv := Vector2(velocity.x, velocity.z)
-		var acc := 9.0 if state in ["flee", "combat"] else 3.0
+		var acc := 9.0 if state in ["flee", "combat", "seek"] else 3.0
 		if tv.length() < cv.length():
 			acc *= 1.5
 		cv = cv.move_toward(tv, acc * delta)
@@ -514,11 +551,13 @@ func _on_footstep(_foot: int) -> void:
 	Sfx.footstep(global_position, model.move_speed, false)
 
 
-## Lampião dos vigias à noite.
+## Lampião dos vigias à noite e o comportamento do morador (NpcMind).
 func _extras(delta: float) -> void:
 	var p := Game.player
 	if p == null:
 		return
+	if mind:
+		mind.tick(delta)
 	_lantern_t -= delta
 	if _lantern_t <= 0.0:
 		_lantern_t = 3.0

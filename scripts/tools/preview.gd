@@ -22,6 +22,15 @@ var _gun_done := {}
 var wagon: WagonModel
 
 
+## --set=age:0.9+beard_style:5+scar:1 muda campos do visual.
+func _apply_set(lk: Dictionary) -> void:
+	if not args.has("set"):
+		return
+	for kv in str(args["set"]).split("+"):
+		var p2 := kv.split(":")
+		lk[p2[0]] = float(p2[1]) if p2[1].contains(".") else int(p2[1])
+
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--"):
@@ -152,6 +161,7 @@ func _ready() -> void:
 			var lk: Dictionary = _looks()[int(args.get("lk", "4"))].duplicate()
 			lk["hat_style"] = 2
 			lk["bandana"] = Color(0, 0, 0, 0)
+			_apply_set(lk)
 			var hm := _human(lk)
 			hm.position = Vector3((float(i) - float(items.size() - 1) * 0.5) * gap, 0, 0)
 			var it := items[i]

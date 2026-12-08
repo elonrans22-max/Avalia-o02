@@ -230,7 +230,7 @@ func _process(delta: float) -> void:
 			continue
 		# ocupado com outra coisa (susto, briga, conversa, cena); quem está
 		# escondido em casa fica em "scripted" e segue a agenda normalmente
-		if n.state in ["flee", "combat", "talk", "duel"] or (n.state == "scripted" and not r.hidden):
+		if n.state in ["flee", "combat", "talk", "duel", "seek"] or (n.state == "scripted" and not r.hidden):
 			if r.hidden:
 				_unhide(r)
 			continue

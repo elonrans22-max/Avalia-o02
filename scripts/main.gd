@@ -207,6 +207,15 @@ func _debug_args() -> void:
 			shot = a.substr(7)
 		elif a.begins_with("--quit="):
 			quit_after = float(a.substr(7))
+		elif a.begins_with("--bang="):
+			# teste: um tiro de bandido a D m do jogador depois de S segundos (--bang=S[,D])
+			var bv := a.substr(7).split(",")
+			var bt := float(bv[0])
+			var bdist := float(bv[1]) if bv.size() > 1 else 12.0
+			get_tree().create_timer(bt).timeout.connect(func() -> void:
+				var bp := player.global_position + Vector3(bdist, 0, 0)
+				Game.gunshot.emit(bp, false)
+				print("TESTE tiro em ", bp))
 	if quit_after > 0.0:
 		await get_tree().create_timer(quit_after).timeout
 		if "--report" in args:
@@ -342,6 +351,17 @@ func _town_spot() -> Vector3:
 	return town.civ_waypoints[rng.randi() % town.civ_waypoints.size()]
 
 
+## Aparência fixa pelo nome (usa um gerador próprio: não mexe na semente
+## do mundo, então o resto da cidade continua igual).
+func _seeded_look(nm: String, fem: bool, dress_cols: Array) -> Dictionary:
+	var keep := rng
+	rng = RandomNumberGenerator.new()
+	rng.seed = hash(nm)
+	var lk := _look_for(fem, dress_cols)
+	rng = keep
+	return lk
+
+
 func _look_for(fem: bool, dress_cols: Array) -> Dictionary:
 	var look := _random_look()
 	if fem:
@@ -387,8 +407,8 @@ func _spawn_town_people() -> void:
 		["Big Sam Porter", "cozinheiro", "m1", "house3", [[8.5, "saloon:cook"], [23.0, "home"]], false],
 		["Jeremiah Cole", "pianista", "m0", "house2", [[2.5, "home"], [12.0, "boarding:eat"], [13.0, "saloon:pianist"]], false],
 		["Daisy Moore", "garçonete", "f0", "boarding", [[2.0, "home"], [10.0, "saloon:waiter"]], true],
-		["Walter Briggs", "barbeiro", "m2", "house4", [[7.0, "boarding:eat"], [8.0, "barber:barber"], [19.0, "saloon:drink"], [21.0, "home"]], false],
-		["Eleanor Wright", "recepcionista", "f1", "house5", [[6.0, "hotel:desk"], [22.0, "home"]], true],
+		["Walter Briggs", "barbeiro", "m3", "house4", [[7.0, "boarding:eat"], [8.0, "barber:barber"], [19.0, "saloon:drink"], [21.0, "home"]], false],
+		["Eleanor Wright", "recepcionista", "f3", "house5", [[6.0, "hotel:desk"], [22.0, "home"]], true],
 		["Molly Flynn", "arrumadeira", "f0", "house3", [[7.0, "hotel:maid"], [16.0, "street"], [19.0, "home"]], true],
 		["Henry Lowell", "agente do correio", "m0", "house4", [[7.5, "post:clerk"], [18.0, "saloon:cards"], [22.0, "home"]], false],
 		["Thomas Reed", "telegrafista", "m2", "house3", [[8.0, "post:telegraph"], [18.0, "street"], [20.0, "home"]], false],
@@ -397,8 +417,8 @@ func _spawn_town_people() -> void:
 		["Charles Whitmore", "gerente do banco", "m2", "house6", [[8.5, "bank:manager"], [17.0, "saloon:cards"], [22.0, "home"]], false],
 		["Ada Pierce", "caixa do banco", "f1", "boarding", [[7.5, "boarding:eat"], [8.5, "bank:teller"], [17.0, "street"], [19.0, "boarding:eat"], [20.5, "home"]], true],
 		["Frank Dawson", "vigia", "m1", "house7", [[8.5, "bank:guard"], [17.0, "saloon:bar"], [23.0, "home"]], false],
-		["Gus Hammond", "ferreiro", "m1", "house6", [[6.5, "smithy:smith"], [12.0, "saloon:eat"], [13.0, "smithy:smith"], [18.0, "saloon:bar"], [22.0, "home"]], false],
-		["Otto Brandt", "armeiro", "m2", "house7", [[8.0, "guns:smith"], [19.0, "home"]], false],
+		["Gus Hammond", "ferreiro", "m4", "house6", [[6.5, "smithy:smith"], [12.0, "saloon:eat"], [13.0, "smithy:smith"], [18.0, "saloon:bar"], [22.0, "home"]], false],
+		["Otto Brandt", "armeiro", "m4", "house7", [[8.0, "guns:smith"], [19.0, "home"]], false],
 		["Rosa Lima", "dona da pensão", "f2", "boarding", [[5.0, "boarding:cook"], [21.0, "home"]], true],
 		["Clara Bell", "costureira", "f0", "house0", [[8.0, "tailor:tailor"], [18.0, "street"], [19.5, "home"]], true],
 		["Edgar Finch", "editor", "m0", "house1", [[8.0, "newspaper:editor"], [19.0, "saloon:drink"], [21.0, "home"]], false],
@@ -432,9 +452,9 @@ func _spawn_town_people() -> void:
 		["Hattie Simms", "f2", "house4", [[7.0, "church:pew"], [8.5, "shop"], [11.0, "street"], [13.0, "shop"], [16.0, "street"], [18.0, "home"]]],
 		["Luke Barlow", "m1", "boarding", [[1.0, "home"], [8.0, "boarding:eat"], [9.0, "street"], [11.0, "shop"], [13.0, "saloon:eat"], [15.0, "street"], [18.0, "saloon:bar"]]],
 		["Jake Morrow", "m0", "hotel", [[3.0, "home"], [11.0, "street"], [13.0, "saloon:cards"]]],
-		["Pete Hollis", "m2", "house5", [[6.0, "street"], [8.0, "post:customer"], [9.0, "street"], [12.0, "boarding:eat"], [13.0, "shop"], [16.0, "barber:customer"], [17.0, "saloon:drink"], [22.0, "home"]]],
-		["Nora Quinn", "f0", "house6", [[8.0, "street"], [9.5, "shop"], [12.0, "street"], [14.0, "hotel:customer"], [15.5, "shop"], [18.0, "home"]]],
-		["Will Carver", "m1", "house7", [[0.0, "home"], [7.0, "street"], [9.0, "bank:customer"], [10.0, "street"], [12.0, "saloon:eat"], [13.5, "shop"], [17.0, "street"], [20.0, "saloon:cards"]]],
+		["Pete Hollis", "m3", "house5", [[6.0, "street"], [8.0, "post:customer"], [9.0, "street"], [12.0, "boarding:eat"], [13.0, "shop"], [16.0, "barber:customer"], [17.0, "saloon:drink"], [22.0, "home"]]],
+		["Nora Quinn", "f3", "house6", [[8.0, "street"], [9.5, "shop"], [12.0, "street"], [14.0, "hotel:customer"], [15.5, "shop"], [18.0, "home"]]],
+		["Will Carver", "m4", "house7", [[0.0, "home"], [7.0, "street"], [9.0, "bank:customer"], [10.0, "street"], [12.0, "saloon:eat"], [13.5, "shop"], [17.0, "street"], [20.0, "saloon:cards"]]],
 		["Abigail Shaw", "f1", "house0", [[8.0, "shop"], [10.0, "street"], [12.0, "boarding:eat"], [13.0, "doctor:patient"], [14.0, "street"], [16.0, "shop"], [19.0, "home"]]],
 		["Caleb Rhodes", "m0", "hotel", [[8.0, "hotel:customer"], [9.0, "street"], [12.0, "saloon:eat"], [13.0, "shop"], [15.0, "street"], [18.0, "saloon:customer"], [22.0, "home"]]],
 		["Emma Doyle", "f2", "house5", [[7.5, "church:pew"], [9.0, "shop"], [11.0, "street"], [14.0, "shop"], [17.0, "street"], [18.5, "home"]]],
@@ -446,6 +466,49 @@ func _spawn_town_people() -> void:
 		n.waypoints = town.civ_waypoints
 		n._wait = rng.randf_range(0.0, 6.0)
 		life.add_resident(n, f[0], "", f[1], f[2], f[3])
+	# gente nova na cidade: cavalariço, viajantes, vaqueiro, fazendeiro, um
+	# jogador de pôquer e um batedor de carteiras (aparência fixa pelo nome)
+	var extra := [
+		["Hank Dobbs", "cavalariço", "m3", "boarding", [[5.5, "street"], [12.0, "saloon:eat"], [13.0, "street"], [19.0, "saloon:bar"], [22.0, "home"]], 3],
+		["Mr. Ellis Graves", "viajante", "m4", "hotel", [[7.5, "hotel:customer"], [9.0, "street"], [11.0, "shop"], [12.5, "saloon:eat"], [14.0, "post:customer"], [15.0, "street"], [18.0, "saloon:drink"], [21.0, "home"]], 11],
+		["Mrs. Lydia Graves", "viajante", "f3", "hotel", [[8.0, "hotel:customer"], [9.0, "shop"], [11.0, "church:visit"], [12.5, "boarding:eat"], [14.0, "tailor:customer"], [16.0, "street"], [18.5, "home"]], 17],
+		["Dusty Reyes", "vaqueiro", "m4", "boarding", [[6.0, "boarding:eat"], [7.0, "street"], [11.0, "smithy:customer"], [12.0, "street"], [17.0, "saloon:bar"], [23.5, "home"]], 23],
+		["Amos Pickett", "fazendeiro", "m3", "house2", [[6.0, "street"], [8.0, "grocery:customer"], [9.0, "general:customer"], [10.5, "street"], [12.0, "boarding:eat"], [13.0, "bank:customer"], [14.0, "street"], [17.0, "home"]], 29],
+		["Lucky Jim Sloane", "jogador", "m0", "hotel", [[4.0, "home"], [12.0, "barber:chair"], [13.0, "saloon:eat"], [14.0, "saloon:cards"]], 5],
+		["Sly Pete Varga", "ladrão", "m2", "boarding", [[2.0, "home"], [9.0, "street"], [12.0, "saloon:eat"], [13.0, "street"], [19.0, "saloon:drink"]], 31],
+	]
+	var cw: Array = town.civ_waypoints
+	for e: Array in extra:
+		var fem3: bool = str(e[2]).begins_with("f")
+		var lk3 := _seeded_look(e[0], fem3, dress_cols)
+		match e[1]:
+			"vaqueiro", "cavalariço":
+				lk3["hat_style"] = 0
+				lk3["neckerchief"] = Color(0.6, 0.15, 0.1)
+				lk3["coat_style"] = 0
+			"fazendeiro":
+				lk3["hat_style"] = 3
+				lk3["coat_style"] = 0
+				lk3["shirt"] = Color(0.55, 0.5, 0.42)
+			"jogador":
+				lk3["coat_style"] = 1
+				lk3["coat"] = Color(0.12, 0.1, 0.12)
+				lk3["hat_style"] = 1
+				lk3["hat_color"] = Color(0.06, 0.06, 0.06)
+			"viajante":
+				lk3["coat_style"] = 1 if not fem3 else 0
+				lk3["hat_style"] = 1 if not fem3 else 4
+			"ladrão":
+				lk3["hat_style"] = 2
+				lk3["coat"] = Color(0.28, 0.24, 0.2)
+		var n := spawn_npc("civilian", cw[int(e[5]) % cw.size()], lk3, e[0])
+		n.waypoints = town.civ_waypoints
+		life.add_resident(n, e[0], e[1], e[2], e[3], e[4])
+		if e[1] == "ladrão":
+			# ninguém sabe que ele é ladrão
+			n.mind.thief = true
+			n.mind.social = 0.9
+			n.interact_text = "Conversar com Pete"
 	# ajudantes do xerife (de dia na rua; o da noite anda com lampião)
 	var deputies := [["Ajudante Cody Ward", [[0.0, "patrol"]]], ["Ajudante Jesse Hart", [[6.0, "patrol"], [22.0, "sheriff:customer"]]],
 		["Vigia Abe Turner", [[0.0, "patrol"], [7.0, "home"], [19.0, "patrol"]]]]
@@ -613,6 +676,31 @@ func job_menu(n: NPC, job: String) -> void:
 		"costureira":
 			hud.open_menu("Alfaiataria — " + n.display_name, [
 				["Escovar e remendar as roupas — $2", func(): _buy(2, func(): Game.add_honor(1), "Roupas remendadas")],
+			])
+		"cavalariço":
+			hud.open_menu("Estrebaria — " + n.display_name, [
+				["Escovar e alimentar o cavalo — $1 (cavalo descansado)", func(): _buy(1, func():
+					if horse and horse.get("stamina") != null:
+						horse.set("stamina", 100.0), "Cavalo escovado")],
+			])
+		"jogador":
+			hud.open_menu("Pôquer com " + n.display_name, [
+				["Jogar uma mão — aposta de $5", func():
+					if Game.money < 5:
+						Game.notify.emit("Dinheiro insuficiente.")
+						return
+					hud.close_menu()
+					n.model.play_shot(GestureRig.Shot.NOD)
+					if randf() < 0.42:
+						Game.add_money(10)
+						Sfx.play_2d("cash", -8.0)
+						Game.notify.emit("Full house! Você ganhou $10.")
+						n.model.set_emotion("angry", 1.0, 4.0)
+					else:
+						Game.add_money(-5)
+						Game.notify.emit("%s mostra um flush. Você perdeu $5." % n.display_name)
+						n.model.set_emotion("happy", 1.0, 4.0)
+						n.model.laugh(1.5)],
 			])
 		"comerciante":
 			if n.display_name == "Mabel Grant":

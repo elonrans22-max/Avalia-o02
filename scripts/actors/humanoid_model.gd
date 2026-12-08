@@ -29,6 +29,10 @@ extends Node3D
 @export var idle_style := -1       # 0 braços soltos, 1 polegares no cinto, 2 braços cruzados, 3 mãos juntas
 @export var shirt_pattern := -1    # 0 liso, 1 xadrez, 2 listras
 @export var eye_color := Color(0, 0, 0, 0)
+@export var age := -1.0            # 0 jovem .. 1 velho (-1 escolhe pelo rosto)
+@export var beard_style := -1      # -1 sorteia; 0 nada, 1 cheia, 2 bigode, 3 cavanhaque, 4 costeletas, 5 guidão
+@export var braid := -1            # -1 sorteia (mulheres), 0 não, 1 trança
+@export var scar := -1             # -1 sorteia, 0 sem, 1 bochecha, 2 sobrancelha, 3 queixo
 
 var skeleton: Skeleton3D
 var tree: AnimationTree
@@ -74,6 +78,12 @@ var _flinch := Vector3.ZERO
 var _look := Vector2.ZERO
 var _death_t := -1.0
 var _skirt := false
+## Trança com mola (algumas mulheres): balança com o andar e as viradas
+var _braid: Node3D
+var _braid_dir := Vector3.DOWN
+var _braid_dv := Vector3.ZERO
+var _braid_prev := Vector3.INF
+var _braid_style := false
 var _skirt_ang: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _skirt_vel: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _last_pos := Vector3.ZERO
@@ -161,6 +171,25 @@ func _build() -> void:
 		face = [2, 2, 5][rng.randi() % 3] if _female else [0, 0, 1, 3, 4, 4][rng.randi() % 6]
 	if build < 0:
 		build = 1 if (not _female and rng.randf() < 0.18) else 0
+		# magros e compridos (pelo hash: não muda o resto do sorteio)
+		if build == 0 and absi(hash(str(shirt) + str(skin) + "magro")) % 6 == 0:
+			build = 2
+	var hh := absi(hash(str(skin) + str(hair) + str(shirt) + str(coat)))
+	if age < 0.0:
+		var older := face == 1 or face == 5
+		age = (0.62 + float(hh % 33) / 100.0) if older else (0.05 + float(hh % 48) / 100.0)
+		if hair.r > 0.5 and hair.g > 0.45:
+			age = maxf(age, 0.6)
+	if beard_style < 0:
+		if _female:
+			beard_style = 0
+		elif beard:
+			beard_style = [1, 1, 1, 3, 4, 5][(hh / 11) % 6]
+		else:
+			beard_style = [0, 0, 0, 2, 2, 5][(hh / 13) % 6]
+	if scar < 0:
+		var odds := 2 if bandana.a > 0.0 else (5 if not _female else 25)
+		scar = 1 + (hh / 7) % 3 if (hh / 3) % odds == 0 else 0
 	if idle_style < 0:
 		idle_style = 3 if _female else [0, 0, 1, 1, 2][rng.randi() % 5]
 	if shirt_pattern < 0:
@@ -204,6 +233,8 @@ func _build() -> void:
 	torso.add_child(rifle_back)
 	_gun_mesh(rifle_back, GunModel.static_mesh(GunModel.Kind.RIFLE))
 	revolver_holster.visible = not dress
+	if _braid_style:
+		_make_braid(r.rest[_B["head"]])
 	set_holding(0)
 	_build_tree()
 	_last_pos = global_position
@@ -213,7 +244,8 @@ func _build() -> void:
 ## Malhas do corpo, da cabeça e do chapéu (subclasses podem trocar).
 func _build_meshes(rng: RandomNumberGenerator) -> void:
 	var body_opts := {"female": _female, "dress": dress, "coat_style": coat_style, "build": build, "gunbelt": not dress, "neckerchief": neckerchief.a > 0.0 and bandana.a <= 0.0, "spurs": not _female}
-	var head_opts := {"face": face, "female": _female, "beard": beard, "bandana": bandana.a > 0.0, "hair_style": 1 if _female else 0}
+	_braid_style = braid == 1 or (braid < 0 and _female and absi(hash(str(hair) + str(pants) + "trança")) % 2 == 0)
+	var head_opts := {"face": face, "female": _female, "beard": beard, "beard_style": beard_style, "bandana": bandana.a > 0.0, "hair_style": (2 if _braid_style else 1) if _female else 0}
 	var mats := _materials(rng)
 	_add_mesh(HumanMesh.build_body(body_opts), mats)
 	var hm := _add_mesh(HumanMesh.build_head(head_opts), mats)
@@ -270,17 +302,26 @@ func _leather(c: Color, wear := 0.5, tooling := 0.0) -> ShaderMaterial:
 
 func _materials(rng: RandomNumberGenerator) -> Dictionary:
 	var m := {}
-	var older := face == 1 or face == 5
+	# cabelos brancos com a idade (barba por fazer e sobrancelhas também)
+	var gray := clampf((age - 0.45) * 1.6, 0.0, 0.85)
+	var hair_g := hair.lerp(Color(0.66, 0.64, 0.61), gray)
+	var hh := absi(hash(str(hair) + str(skin) + "cicatriz"))
+	var side := 1.0 if hh % 2 == 0 else -1.0
+	var sv := Vector4.ZERO
+	match scar:
+		1: sv = Vector4(0.036 * side, -0.022, 0.9 * side, 1.0)
+		2: sv = Vector4(0.03 * side, 0.03, -0.35 * side, 0.9)
+		3: sv = Vector4(0.012 * side, -0.088, 0.25, 0.8)
 	m["skin"] = _shader_mat("res://shaders/char/skin.gdshader", {
-		"skin_color": skin, "hair_color": hair, "stubble": 0.0 if _female else (0.3 if beard else rng.randf_range(0.35, 0.75)),
-		"age": 0.6 if older else 0.15, "brows": 0.85 if _female else 1.0})
+		"skin_color": skin, "hair_color": hair_g, "stubble": 0.0 if _female else (0.3 if beard else rng.randf_range(0.35, 0.75)),
+		"age": age, "brows": 0.85 if _female else 1.0, "scar": sv, "frown_lines": float(hh % 10) / 10.0})
 	var ec := eye_color
 	if ec.a <= 0.0:
 		ec = [Color(0.3, 0.19, 0.1), Color(0.22, 0.14, 0.08), Color(0.3, 0.42, 0.5), Color(0.33, 0.38, 0.25), Color(0.4, 0.4, 0.42)][rng.randi() % 5]
 	m["eyes"] = _shader_mat("res://shaders/char/eye.gdshader", {"iris_color": ec})
 	m["teeth"] = _shader_mat("res://shaders/char/teeth.gdshader", {"stain": rng.randf_range(0.15, 0.7)})
 	m["mouth"] = _shader_mat("res://shaders/char/mouth.gdshader", {})
-	m["hair"] = _shader_mat("res://shaders/char/hair.gdshader", {"color": hair, "gray": 0.45 if older else 0.0})
+	m["hair"] = _shader_mat("res://shaders/char/hair.gdshader", {"color": hair, "gray": gray})
 	var pat_col := shirt.darkened(0.45).lerp(Color(0.45, 0.1, 0.08), 0.4)
 	m["shirt"] = _fabric(shirt, 0, {"pattern": shirt_pattern, "pattern_color": pat_col, "pattern_scale": 18.0 if shirt_pattern == 1 else 30.0, "wear": 0.3})
 	m["buttons"] = MF.mat(Color(0.85, 0.82, 0.74), 0.35)
@@ -713,10 +754,13 @@ func _post(dt: float) -> void:
 			_rot_global(_B["neck"], Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, -_look.y * 0.4))
 			_rot_global(_B["head"], Basis(Vector3.UP, _look.x * 0.6) * Basis(Vector3.RIGHT, -_look.y * 0.6))
 		_life(dt)
+		_age_posture()
 		_emotion_body(dt)
 		if talking > 0.0:
 			_talk_motion(dt)
 		_face(dt)
+		if _braid:
+			_update_braid(dt)
 	if _skirt:
 		_update_skirt(dt)
 
@@ -1002,6 +1046,16 @@ func _emotion_body(dt: float) -> void:
 			_rot_global(_B["head"], Basis(Vector3(0, 0, 1), 0.1 * k) * Basis(Vector3.RIGHT, -0.05 * k))
 
 
+## Os mais velhos andam curvados, com a cabeça erguida para ver o caminho.
+func _age_posture() -> void:
+	var k := smoothstep(0.66, 0.95, age)
+	if k <= 0.0 or float(_w["aim"]) > 0.3 or state == "ride":
+		return
+	_rot_global(_B["spine"] if _B.has("spine") else _B["chest"], Basis(Vector3.RIGHT, -0.1 * k))
+	_rot_global(_B["chest"], Basis(Vector3.RIGHT, -0.08 * k))
+	_rot_global(_B["neck"], Basis(Vector3.RIGHT, 0.1 * k))
+
+
 ## Lampião aceso na mão esquerda (vigias de madrugada).
 func set_lantern(on: bool) -> void:
 	if on == (_lantern != null):
@@ -1042,6 +1096,76 @@ func _set_props(act: int) -> void:
 		HandProps.attach(prop_r, str(pr[0]))
 	if str(pr[1]) != "":
 		HandProps.attach(prop_l, str(pr[1]))
+
+
+## Trança: gomos de cabelo presos na nuca com um laço na ponta.
+func _make_braid(head_rest: Vector3) -> void:
+	var hmat: Material = null
+	var hm := skeleton.get_node_or_null("Head") as MeshInstance3D
+	if hm == null:
+		for c in skeleton.get_children():
+			if c.name == "Head":
+				hm = c as MeshInstance3D
+	if hm:
+		for i in hm.mesh.get_surface_count():
+			if hm.mesh.surface_get_name(i) == "hair":
+				hmat = hm.get_surface_override_material(i) if hm.get_surface_override_material(i) else hm.mesh.surface_get_material(i)
+	_braid = Node3D.new()
+	_braid.position = HumanMesh.HEAD_C + Vector3(0, -0.03, 0.082) - head_rest
+	head.add_child(_braid)
+	var n := 12
+	for i in n:
+		var t := float(i) / float(n - 1)
+		var sgn := 1.0 if i % 2 == 0 else -1.0
+		var mi := MeshInstance3D.new()
+		mi.mesh = MF.sphere_mesh(lerpf(0.024, 0.0135, t), 8)
+		mi.scale = Vector3(0.9, 1.9, 0.8)
+		mi.position = Vector3(0.006 * sgn, -0.025 - t * 0.27, 0)
+		mi.rotation.z = 0.5 * sgn
+		if hmat:
+			mi.material_override = hmat
+		_braid.add_child(mi)
+	var tie := MeshInstance3D.new()
+	tie.mesh = MF.cyl_mesh(0.013, 0.013, 0.014, 8)
+	tie.position = Vector3(0, -0.31, 0)
+	tie.material_override = MF.mat(neckerchief if neckerchief.a > 0.0 else Color(0.5, 0.12, 0.12), 0.8)
+	_braid.add_child(tie)
+	var tip := MeshInstance3D.new()
+	tip.mesh = MF.cyl_mesh(0.012, 0.004, 0.06, 6)
+	tip.position = Vector3(0, -0.345, 0)
+	if hmat:
+		tip.material_override = hmat
+	_braid.add_child(tip)
+
+
+func _update_braid(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var p := _braid.global_position
+	if _braid_prev == Vector3.INF:
+		_braid_prev = p
+	var v := (p - _braid_prev) / dt
+	_braid_prev = p
+	if v.length() > 20.0:
+		v = Vector3.ZERO
+	var back := head.global_basis.z.normalized()
+	# pendurada para baixo, afastada das costas, e arrastada pelo movimento
+	var tgt := (Vector3.DOWN + back * 0.45 - v * 0.09).normalized()
+	var steps := ceili(dt / 0.012)
+	var h := dt / float(steps)
+	for _s in steps:
+		_braid_dv += ((tgt - _braid_dir) * 55.0 - _braid_dv * 7.0) * h
+		_braid_dir = (_braid_dir + _braid_dv * h).normalized()
+	var k := _braid_dir.dot(back)
+	if k < 0.3:
+		_braid_dir = (_braid_dir + back * (0.3 - k)).normalized()
+	var yv := -_braid_dir
+	var xv := yv.cross(back)
+	if xv.length_squared() < 1e-6:
+		return
+	xv = xv.normalized()
+	var zv := xv.cross(yv)
+	_braid.global_basis = Basis(xv, yv, zv).scaled(Vector3.ONE * body_scale)
 
 
 func _update_skirt(dt: float) -> void:

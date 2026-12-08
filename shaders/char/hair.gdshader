@@ -20,7 +20,10 @@ void fragment() {
 	ALPHA = clamp(a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	vec3 c = color * (0.55 + 0.6 * s1 + 0.2 * s2);
-	c = mix(c, vec3(0.62, 0.6, 0.57), gray * smoothstep(0.3, 0.7, ch_noise(vec2(uv.x * strand_scale * 0.5, 3.0))));
+	// fios brancos: a fração cresce com "gray" e o tom geral clareia junto
+	float white = step(ch_noise(vec2(uv.x * strand_scale * 0.5, 3.0)), gray * 1.1);
+	vec3 gc = vec3(0.66, 0.64, 0.61) * (0.75 + 0.35 * s1);
+	c = mix(c, gc, max(white * 0.9, gray * 0.45));
 	ALBEDO = c;
 	ROUGHNESS = 0.5 + 0.2 * s2;
 	SPECULAR = 0.45;
