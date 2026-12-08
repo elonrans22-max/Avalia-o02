@@ -16,6 +16,13 @@ uniform vec3 moon_dir = vec3(0.0, -0.3, 1.0);
 uniform float storm = 0.0;     // nuvens carregadas: céu cinza e nuvens escuras
 uniform float dust = 0.0;      // tempestade de areia: céu pardo
 uniform float flash = 0.0;     // relâmpago
+// céu de manhã cedo fotografado (HDRI "Morning Sky 008 B" do ambientCG, CC0):
+// entra perto do nascer e do pôr do sol, girado para o sol da foto (no meio da
+// imagem, 2,5° acima do horizonte) ficar no rumo do sol do jogo
+uniform sampler2D hdri_tex : filter_linear, repeat_enable;   // HDR linear (sem conversão sRGB)
+uniform float hdri_on = 1.0;
+uniform float hdri_gain = 1.6;
+const float HDRI_SUN_EL = 0.0436;   // 2,5° em radianos
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -79,6 +86,26 @@ void sky() {
 	} else {
 		col = mix(col, ground_color * (0.2 + day_k * 0.8), smoothstep(0.0, -0.08, d.y));
 	}
+	// foto do céu ao amanhecer/entardecer: só com o sol baixo e o tempo aberto
+	float hdri_k = hdri_on * smoothstep(-0.16, -0.04, sun_h) * (1.0 - smoothstep(0.1, 0.32, sun_h));
+	hdri_k *= (1.0 - storm) * (1.0 - dust);
+	if (hdri_k > 0.001) {
+		vec3 sd = normalize(sun_dir);
+		float phi_s = atan(sd.x, -sd.z);
+		float phi = atan(d.x, -d.z);
+		float u = fract(0.5 + (phi - phi_s) / (2.0 * PI));
+		// o brilho da foto acompanha um pouco a altura do sol
+		float dv = clamp((asin(clamp(sd.y, -1.0, 1.0)) - HDRI_SUN_EL) * 0.5, -0.07, 0.07) / PI;
+		float v = clamp(acos(clamp(d.y, -1.0, 1.0)) / PI + dv, 0.0, 1.0);
+		// sem mipmap (a costura do atan não aparece); o disco do sol da foto é
+		// cortado: quem desenha o sol é o próprio céu do jogo
+		vec3 h = min(textureLod(hdri_tex, vec2(u, v), 0.0).rgb, vec3(6.0)) * hdri_gain;
+		// mais escuro enquanto o sol ainda está abaixo do horizonte
+		h *= mix(0.35, 1.0, smoothstep(-0.12, 0.02, sun_h));
+		float sky_w = smoothstep(-0.06, 0.01, d.y);
+		col = mix(col, h + vec3(1.0, 0.85, 0.65) * sun_disc * 18.0, hdri_k * sky_w);
+	}
+
 	// céu fechado (chuva) e areia no ar
 	float lum = dot(col, vec3(0.3, 0.55, 0.15));
 	col = mix(col, vec3(lum) * vec3(0.62, 0.66, 0.72), storm * 0.75);

@@ -18,6 +18,8 @@ func _ready() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("cloud_tex", MF.cloud_tex())
+	# céu fotografado do amanhecer (HDRI do ambientCG, CC0)
+	sky_mat.set_shader_parameter("hdri_tex", load("res://textures/sky/MorningSkyHDRI008B_1K_HDR.exr"))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
