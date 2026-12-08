@@ -296,6 +296,80 @@ func _ready() -> void:
 				mats[k].set_shader_parameter("tex_on", 0.0)
 			MF.add_box(self, Vector3(2.0, 3.0, 0.2), Vector3(-7.35 + k * 2.1, 1.5, 0), mats[k])
 		MF.add_box(self, Vector3(16.8, 0.1, 2.2), Vector3(0, 3.6, -0.4), sm.call(3, Color(0.28, 0.23, 0.19), Color(0.42, 0.35, 0.29), 0.8), Vector3(0.45, 0, 0))
+	elif what == "cows":
+		# --what=cows --list=hereford:cow:0:1,angus:calf:1:0,... [--pose=stand|graze|moo|lie|walk|trot|dead|bloat]
+		# [--gap=2.8]: gado lado a lado, de lado para a câmera (olhando para -X)
+		var lst := str(args.get("list", "hereford:cow:0:1,hereford:bull:1:1,angus:cow:0:0,longhorn:cow:0:2,longhorn:cow:3:2,hereford:calf:0:0")).split(",")
+		var gap := float(args.get("gap", "2.8"))
+		var pose := str(args.get("pose", "stand"))
+		for k in lst.size():
+			var f := lst[k].split(":")
+			var cm := CowModel.new()
+			cm.configure(f[0], f[1], int(f[2]), int(f[3]))
+			cm.position = Vector3((k - (lst.size() - 1) * 0.5) * gap, 0, 0)
+			cm.rotation.y = PI / 2.0
+			add_child(cm)
+			match pose:
+				"graze":
+					cm.graze = 1.0
+				"moo":
+					cm.moo(99.0)
+				"lie":
+					cm.lying = true
+					cm.chewing = true
+				"walk":
+					cm.speed = 1.05
+				"trot":
+					cm.speed = 4.2
+				"alert":
+					cm.alert = 1.0
+				"dead":
+					cm.set_dead_pose(1.0, 0.0)
+				"bloat":
+					cm.set_dead_pose(1.0, 1.0)
+	elif what == "carrion":
+		# --what=carrion --kind=fresh|opened|skeleton [--birds=N]: carniça com urubus
+		var cs := CarrionSite.new()
+		cs.kind = str(args.get("kind", "opened"))
+		cs.always_on = true
+		add_child(cs)
+		cs.build(int(args.get("birds", "6")), 77)
+		for v in cs.birds:
+			if v.state == "soar":
+				v._alt = 6.0
+				v._r = 9.0
+				v.start_soaring()
+	elif what == "vultures":
+		# --what=vultures [--gap=1.4]: urubus nas poses: pousado, comendo, briga,
+		# ao sol, voo planado, batendo asa, pousando
+		var poses: Array = str(args.get("poses", "perch,feed,mantle,sun,soar,flap,flare")).split(",")
+		var gap2 := float(args.get("gap", "1.5"))
+		for k in poses.size():
+			var vm := VultureModel.new()
+			vm.juvenile = k == 2
+			vm.position = Vector3((k - (poses.size() - 1) * 0.5) * gap2, 0, 0)
+			vm.rotation.y = PI / 2.0
+			add_child(vm)
+			match poses[k]:
+				"feed":
+					vm.feed = 1.0
+				"mantle":
+					vm.mantle = 1.0
+					vm.hiss = 1.0
+				"sun":
+					vm.sun = 1.0
+				"soar":
+					vm.fly = 1.0
+					vm.position.y = 0.9
+				"flap":
+					vm.fly = 1.0
+					vm.flap = 1.0
+					vm.position.y = 0.9
+				"flare":
+					vm.fly = 0.6
+					vm.flare = 1.0
+					vm.flap = 0.3
+					vm.position.y = 0.3
 	elif what == "rocks":
 		# --what=rocks: pedregulhos (granito), pedras soltas (arenito gasto) e um
 		# pedaço de mesa, sobre um chão de terra

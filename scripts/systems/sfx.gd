@@ -14,18 +14,20 @@ const SOUNDS := [
 const LOOPS := ["wind_loop", "crickets_loop", "train_loop", "fire_loop",
 	"wind_howl_loop", "dust_loop", "windmill_loop", "train_idle_loop", "rail_loop",
 	"music_theme", "music_saloon", "music_duel", "wagon_loop",
-	"saloon_crowd_loop", "rain_loop", "rain_roof_loop"]
+	"saloon_crowd_loop", "rain_loop", "rain_roof_loop", "flies_loop"]
 
 ## Sons com várias gravações: cada vez toca uma diferente.
-const VARIANTS := ["revolver", "rifle", "step_dirt", "step_dirt_h", "step_wood", "step_wood_h", "spur", "train_chuff"]
+const VARIANTS := ["revolver", "rifle", "step_dirt", "step_dirt_h", "step_wood", "step_wood_h", "spur", "train_chuff",
+	"cow_moo", "cow_snort", "grass_tear", "vulture_hiss", "wing_flap"]
 ## Sons ouvidos de longe (sino, trem, trovão...) caem devagar com a distância.
 const FAR := ["thunder", "church_bell", "train_whistle", "coyote", "station_bell", "train_bell",
-	"brake_squeal", "steam_hiss", "conductor", "wind_gust"]
+	"brake_squeal", "steam_hiss", "conductor", "wind_gust", "cow_moo"]
 ## Distância (m) em que o som está no volume nominal; abaixo dela ele sobe
 ## pouco (o teto é max_db = 0). Sons pequenos usam distâncias curtas.
 const UNIT := {"step": 3.0, "step_dirt": 3.0, "step_dirt_h": 3.0, "step_wood": 3.0, "step_wood_h": 3.0,
 	"spur": 2.0, "cock": 3.0, "lever": 3.0, "gate": 3.0, "casing": 2.0, "whiz": 3.0, "empty": 3.0,
-	"revolver": 10.0, "rifle": 12.0, "bone_rattle": 2.5, "teeth_chatter": 2.0, "skel_whistle": 5.0}
+	"revolver": 10.0, "rifle": 12.0, "bone_rattle": 2.5, "teeth_chatter": 2.0, "skel_whistle": 5.0,
+	"grass_tear": 1.5, "cow_snort": 3.0, "vulture_hiss": 2.5, "wing_flap": 4.0}
 ## Ajuste fino de volume por som (dB), somado ao que quem chama pede.
 const TRIM := {"revolver": -14.0, "rifle": -14.0, "wind_gust": -4.0, "ricochet": -4.0, "hoof": -2.0}
 
@@ -145,7 +147,7 @@ func _load(n: String, loop: bool) -> void:
 	streams[n] = s
 
 
-func play_3d(n: String, pos: Vector3, vol_db := 0.0, pitch_var := 0.08, max_dist := 400.0) -> void:
+func play_3d(n: String, pos: Vector3, vol_db := 0.0, pitch_var := 0.08, max_dist := 400.0, pitch := 1.0) -> void:
 	if not streams.has(n):
 		return
 	var best: AudioStreamPlayer3D = null
@@ -163,7 +165,7 @@ func play_3d(n: String, pos: Vector3, vol_db := 0.0, pitch_var := 0.08, max_dist
 	best.volume_db = vol_db + float(TRIM.get(n, 0.0))
 	best.unit_size = 12.0 if n in FAR else float(UNIT.get(n, 6.0))
 	best.max_distance = max_dist
-	best.pitch_scale = (1.0 + randf_range(-pitch_var, pitch_var)) * clampf(Engine.time_scale * 0.6 + 0.4, 0.4, 1.0)
+	best.pitch_scale = pitch * (1.0 + randf_range(-pitch_var, pitch_var)) * clampf(Engine.time_scale * 0.6 + 0.4, 0.4, 1.0)
 	best.play()
 
 

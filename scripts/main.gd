@@ -59,6 +59,15 @@ func _ready() -> void:
 	props.name = "Props"
 	add_child(props)
 	props.build(terrain)
+	hud.show_loading("Soltando o gado no pasto...")
+	await get_tree().process_frame
+	var ranching := Ranching.new()
+	ranching.name = "Ranching"
+	add_child(ranching)
+	ranching.build(terrain, props.grass_mat)
+	hud.show_loading("Urubus rondando a carniça...")
+	await get_tree().process_frame
+	CarrionSite.spawn_all(self, terrain)
 
 	train = Train.new()
 	train.name = "Train"
@@ -326,6 +335,15 @@ func _debug_args() -> void:
 						d = r.npc.global_position.distance_to(r.slot.pos)
 					lines.append("%s[%s|%s%s d=%.1f]" % [r.name.split(" ")[0], r.target, r.npc.state, "|oculto" if r.hidden else "", d])
 				print("RELATORIO moradores: ", ", ".join(lines))
+			var cst := {}
+			for cw in get_tree().get_nodes_in_group("cattle"):
+				cst[cw.state] = int(cst.get(cw.state, 0)) + 1
+			print("RELATORIO gado=%s" % [cst])
+			var ust := {}
+			for site in get_tree().get_nodes_in_group("carrion"):
+				for vb in (site as CarrionSite).birds:
+					ust[vb.state] = int(ust.get(vb.state, 0)) + 1
+			print("RELATORIO urubus=%s" % [ust])
 			print("RELATORIO clima=%s chuva=%.2f areia=%.2f fps=%d" % [Game.weather, Game.rain, Game.dust_storm, Engine.get_frames_per_second()])
 			print("RELATORIO cavaleiros=%s conversas=%d trem: fase=%d x=%.1f v=%.1f redemoinhos=%d" % [rs, (get_node("Dialogues") as Dialogues)._talks.size(), train.phase, train.x, train.speed, props.devils.size()])
 		if shot != "":

@@ -925,6 +925,9 @@ def main():
     # sons do trem refeitos (baforadas, trilhos, apito de três tubos...)
     import gen_train_audio
     gen_train_audio.main()
+    # gado, urubus e moscas
+    import gen_animal_audio
+    gen_animal_audio.main()
 
 
 if __name__ == "__main__":

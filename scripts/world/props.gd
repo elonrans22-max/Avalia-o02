@@ -33,11 +33,14 @@ func build(t: Terrain) -> void:
 	_dust()
 
 
-## Área das plantações do rancho: nada de pedra, cacto ou capim lá dentro.
+## Área das plantações e do pasto do rancho: nada de pedra, cacto ou capim lá dentro.
 ## (filtrado depois de sortear, para não mudar o resto do cenário)
 static func _keep_out(x: float, z: float) -> bool:
 	var c: Vector2 = Terrain.SITES["ranch"]
-	return x > c.x - 53.0 and x < c.x - 19.5 and z > c.y - 21.0 and z < c.y + 14.5
+	if x > c.x - 53.0 and x < c.x - 19.5 and z > c.y - 21.0 and z < c.y + 14.5:
+		return true
+	# pasto cercado do gado (Ranching)
+	return x > c.x + 27.0 and x < c.x + 81.0 and z > c.y + 1.0 and z < c.y + 67.0
 
 
 func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> bool:

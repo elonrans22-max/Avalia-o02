@@ -94,6 +94,18 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 - **Rolos de capim seco refeitos**: cada um é um emaranhado vazado de 170 fios finíssimos (3 mm) e curvos que dão voltas em torno da bola, mais 22 talos um pouco mais grossos saindo de pontos diferentes do miolo e centenas de raminhos e espinhos curtos para fora; a luz atravessa um pouco os fios e a sombra no chão sai rendada. São leves (uns 150 g): o vento os empurra pela diferença de velocidade, então vão quase na velocidade do vento rente ao chão (de meio metro a uns 5 m/s, conforme a rajada) e quase param quando o vento cai. Rolam girando na proporção certa ao tamanho, dão pulinhos baixos de vez em quando, bamboleiam de lado (não são bolas perfeitas) e cada um pega o vento do seu jeito, então não andam em fila. Há dois formatos e quatro tamanhos. Foto: `docs/rolos_capim.jpg` (cena de prévia `--what=tumbleweed`).
 - **Vento e poeira**: o vento tem rajadas. Nelas o capim deita mais, a poeira no ar engrossa, lençóis de poeira rasteira varrem o chão e o som do vento sobe, com uivos e lufadas vindas de lados diferentes. De tempos em tempos um **redemoinho de poeira** aparece a barlavento, anda serpenteando com o vento (coluna em espiral, mais larga no alto, com saia de poeira girando no chão e chiado próprio) e arrasta as bolas de feno que encontra.
 
+**Gado no pasto e carniça com urubus**
+- **Pasto do rancho** (cerca a leste da casa): mourões tortos de cedro com **arame farpado** de quatro fios (as farpas também são modeladas, com ferrugem no galvanizado), escoras em H nos cantos e uma porteira aberta. Dentro há um **bebedouro** redondo de chapa ondulada com água, boia e cano, um **cocho de feno** com o feno saindo pelas grades, uma pedra de sal, **lama pisada** com marcas de casco em volta da água e do cocho, capim em touceiras e bosta de vaca (fresca e seca). São 12 cabeças: vacas e um touro Hereford (vermelho com cara branca), vacas Angus pretas e bezerros.
+- **Campo aberto** no prado verde ao norte do rio: um catavento com bebedouro, lama e 10 vacas de chifre comprido, soltas sem cerca.
+- **Vacas modeladas por partes**: corpo com ossos da bacia, paleta, vazio do flanco e costelas aparecendo nas raças magras; úbere com tetas; cabeça com focinho largo, narinas, olhos e boca que abre; chifres que variam com a raça; orelhas, cauda em cinco partes com a vassoura de 16 tufos e pernas com joelho, jarrete, casco fendido e unhas de trás. O pelo tem manchas de borda irregular, fios na direção do pelo, brilho, desbotado do sol, poeira e lama nas pernas, e focinho e úbere com pele nua.
+- **Comportamento**: as vacas **pastam andando devagar** (você ouve o capim sendo arrancado a cada mordida), mastigam, bebem, comem no cocho, ficam paradas, **deitam** (dobram a frente primeiro; levantam pela traseira, como vaca de verdade), espantam mosca com o rabo, mexem a orelha, sacodem a cabeça e lambem o focinho. Andam no passo de quatro tempos e trotam quando assustadas. O rebanho fica junto, uma não entra na outra e a cerca segura.
+- **Mugidos**: cada vaca tem a voz dela (cinco vozes sintetizadas, do touro rouco ao bezerro). A boca abre antes de o som sair. Quando uma muge as outras às vezes respondem, mugem mais de manhã cedo e no fim da tarde, quando se afastam do rebanho, e **bezerro e mãe se chamam**. Também bufam.
+- **Reação ao jogador**: olham para você quando chega perto, dão uns passos para longe se você encosta, se assustam com cavalo correndo e **fogem em grupo de um tiro**. Atirar no gado mata a vaca (ela cai de lado) e custa honra.
+- **Carniça pelo mapa** (três lugares, cada um no ponto mais plano perto da posição marcada): uma **vaca morta recente** e inchada, com feridas, perto de (-205, 183); uma **aberta pelos urubus**, com o flanco rasgado mostrando a carne, as costelas e o lombo e as **vísceras no chão**, perto de (-385, -97); e uma **ossada antiga**, com vértebras, costelas, bacia, crânio com o chifre caído ao lado, dentes, mandíbula, ossos das pernas espalhados e o couro seco, perto de (567, -336). Em volta há a mancha de sangue (úmida no meio, seca e rachada na borda, com respingos), uma árvore seca onde os urubus pousam e uma **nuvem de moscas** que zumbe quando você chega perto.
+- **Urubus** (cabeça vermelha pelada e enrugada, bico de marfim em gancho, penas escuras com a borda clara e as penas de voo prateadas por baixo, que deixam a luz passar): voam em **círculos largos inclinados, balançando** nas térmicas, descem em espiral, planam até o chão, freiam com as asas abertas e pousam. No chão **comem a carniça** (puxam, olham em volta, sacodem a cabeça), **brigam** pelo lugar (abrem as asas e chiam, e o que perde sai pulando), esperam a vez, andam aos pulos, **abrem as asas ao sol** e descansam na árvore seca. Se você chega a pé a menos de uns 24 m (40 m a cavalo ou correndo) ou atira por perto, eles correm, batem as asas e sobem; voltam quando você se afasta. Cada batida de asa e cada chiado tem som.
+- **Sons novos** (`tools/gen_animal_audio.py`, tudo sintetizado): mugidos com formantes de boca abrindo e fechando, bufos, capim sendo arrancado, chiado de urubu, batida de asa e o zumbido das moscas em laço.
+- Foto: `docs/gado.jpg` e `docs/urubus.jpg` (cenas de prévia `--what=cows`, `--what=vultures` e `--what=carrion`).
+
 **Visual**
 - Ciclo de dia e noite com sol, lua, estrelas, via láctea e nuvens. A "hora dourada" do entardecer é mais longa.
 - Iluminação com sombras em cascata, SSAO, SSIL, névoa volumétrica e névoa de distância. Na qualidade Ultra entra também a iluminação global SDFGI.
@@ -291,6 +303,14 @@ scripts/
                        malhas com pesos de pele (skin_mesh.gd, human_mesh.gd,
                        head_gen.gd, horse_mesh.gd), face_rig.gd (formas do rosto,
                        mandíbula e olhos), gesture_rig.gd (gestos em laço e de uma vez)
+  actors/rig/loft.gd   malhas por seções (corpo, cabeça, tubos, folhas) usadas pelo gado e pelos urubus
+  actors/cow_model.gd  vaca, touro e bezerro (três raças), animação, morte e flanco aberto
+  actors/cow.gd        comportamento de cada cabeça (pastar, beber, deitar, mugir, fugir)
+  actors/herd.gd       rebanho: pasto, água, cocho, espaçamento, alarme e respostas aos mugidos
+  world/ranching.gd    pasto cercado do rancho e campo aberto com catavento
+  actors/vulture_model.gd urubu (asas que dobram, penas de voo, pernas) e poses
+  actors/vulture.gd    comportamento do urubu (voo em círculos, pouso, comer, briga, fuga)
+  world/carrion_site.gd vacas mortas, ossada, sangue, moscas e os urubus de cada lugar
   tools/preview.gd     cena de prévia para ver personagens, cavalos e animações
   ui/hud.gd            interface, mapa, menus e tela de título
 shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e pós-processamento
@@ -306,12 +326,17 @@ shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das ar
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
 shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águas Claras)
+shaders/char/cow_coat.gdshader pelo do gado (manchas, fios, brilho, poeira, lama, pele nua)
+shaders/char/feather.gdshader penas e pele nua do urubu
+shaders/carrion.gdshader osso, carne e couro seco; shaders/blood_stain.gdshader mancha de sangue;
+                       shaders/mud.gdshader lama pisada com marcas de casco
 shaders/leaves.gdshader folhas e agulhas recortadas em cartões, com vento
 audio/                 sons gerados por tools/gen_audio.py
 tools/gen_audio.py     sintetizador dos efeitos e da trilha original (Python + NumPy)
 tools/gen_audio_real.py tiros, passos (terra e madeira), esporas e vento refeitos com filtros causais
 tools/gen_horse_hair.py gera a textura de pelo de cavalo (16 mil fios, emenda sem costura)
 tools/gen_skeleton_sfx.py sons de ossos chocalhando, dentes batendo e assobio
+tools/gen_animal_audio.py mugidos, bufos, capim arrancado, urubus, asas e moscas
 tools/gen_voices.py    falas em inglês: síntese de voz offline (flite, festival, pico) + sox
 audio/voice/           as falas (.ogg) e lines.json (texto em inglês e tradução)
 ```
@@ -366,6 +391,9 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 - `--what=tumbleweed`: os dois formatos de rolo de capim seco lado a lado, de perto.
 - `--what=rocks`: pedregulhos de granito, pedras soltas de arenito e um pedaço de mesa.
+- `--what=cows --list=hereford:cow:0:1,angus:bull:1:1,longhorn:calf:2:0 --pose=stand|graze|moo|lie|walk|trot|alert|dead|bloat --gap=2.6`: vacas lado a lado (raça, sexo, variação, chifres).
+- `--what=vultures --poses=perch,feed,mantle,sun,soar,flap,flare --gap=1.6`: urubus em cada pose.
+- `--what=carrion --kind=fresh|opened|skeleton --birds=N`: um lugar de carniça com N urubus.
 - `--what=walls`: amostras de cada tipo de parede (Pedra Seca, Águas Claras, adobe) e telhado; `--notex` mostra sem as fotos.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
@@ -398,6 +426,14 @@ O vilarejo de Poço Fundo, com o poço e a capela:
 Águas Claras: vista do alto, a rua olhando para as montanhas, a rua olhando para o norte e o vale com capim alto e árvores:
 
 ![Águas Claras](docs/aguas_claras.jpg)
+
+Gado (cenas de prévia): Hereford, Angus e vacas de chifre comprido lado a lado; pastando; deitadas; mugindo:
+
+![Gado](docs/gado.jpg)
+
+Carniça e urubus: a vaca aberta com os urubus comendo, as poses do urubu (pousado, comendo, asas abertas, ao sol, voando), o flanco aberto de perto e a ossada antiga:
+
+![Urubus e carniça](docs/urubus.jpg)
 
 Revólver e rifle (no alto, os dois de lado; embaixo, o revólver de perto pelos dois lados, com o cão armado, e o rifle com a alavanca abrindo depois do tiro):
 
