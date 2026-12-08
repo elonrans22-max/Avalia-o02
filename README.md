@@ -1,6 +1,6 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo, textura ou áudio externo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo e rocha de domínio público (CC0, [Poly Haven](https://polyhaven.com)), usadas como detalhe por cima das cores do jogo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
@@ -43,6 +43,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
 
 **Mundo**
 - Mapa de 1,6 × 1,6 km com planícies desérticas, mesas e torres de arenito com estratos de rocha, um cânion com rio e montanhas no horizonte. O terreno tem dois níveis de detalhe.
+- **Solo com fotos reais** (em andamento): areia com cascalho, terra vermelha rachada, trilha pedregosa nas estradas e paredão de rocha nas encostas. As fotos entram só como detalhe de claro/escuro e relevo sobre as cores pintadas do jogo, em duas escalas (perto ~3 m, longe ~19 m, girada) para não parecer azulejo. A rocha é projetada nos três eixos, então não estica nas encostas.
 - A cidade de **Pedra Seca**: fachadas falsas, varandas de tábuas, saloon com interior (balcão, garrafas, piano, mesas de pôquer e lustres), xerife, armazém, armeiro, médico, funerária, hotel, igreja com campanário, estábulo, caixa d'água, forca, cavalos amarrados, carroças e lampiões.
 - **Cataventos** de fazenda nas duas entradas da cidade, no rancho e atrás das casas: torre treliçada com escada e plataforma, roda de pás de chapa galvanizada com ferrugem, leme que vira a roda contra o vento, manivela e vara da bomba subindo e descendo, caixa d'água de aduelas e cocho. A roda tem inércia: acelera nas rajadas, desacelera na calmaria e, quando o vento passa do limite, o leme dobra e tira a roda do vento. O rangido acompanha a velocidade.
 - Ferrovia com dormentes, ponte de cavaletes sobre o rio, estação, postes de telégrafo e um **trem a vapor** que passa de tempos em tempos e **para na estação de Pedra Seca**: apita de longe, o agente toca a sineta da plataforma, o sino da locomotiva badala enquanto ela freia (frenagem calculada para os vagões de passageiros pararem na plataforma), os freios guincham nos últimos metros e o vapor escapa ao parar. Parado, o motor fica em marcha lenta; o condutor anuncia a parada e depois chama "todos a bordo", o trem apita e sai acelerando, soltando baforadas grossas. O ritmo do "tchuc-tchuc" e as rodas acompanham a velocidade.
@@ -293,6 +294,9 @@ shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e p
 shaders/char/          pele (com rugas e cicatriz), olhos, dentes, boca, cabelo, tecido, couro e pelagem de cavalo
                        (horse_coat: castanho, tordilho rodado, rosilho, lista de mula, pampa)
 textures/horse_hair.png textura de pelo de cavalo (tom, relevo, fio e brilho)
+textures/ground/       fotos CC0 do Poly Haven (cor + relevo, 1k): gravelly_sand, cracked_red_ground,
+                       rocky_trail_02, rock_face, tiger_rock, worn_rock_natural_01
+shaders/ground_detail.gdshaderinc  usa as fotos como detalhe sobre a paleta (relevo em espaço de mundo, triplanar)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)

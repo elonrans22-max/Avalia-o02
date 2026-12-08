@@ -444,6 +444,10 @@ func build_meshes() -> void:
 	terrain_mat.set_shader_parameter("world_size", SIZE)
 	terrain_mat.set_shader_parameter("street_center", SITES["valley"])
 	terrain_mat.set_shader_parameter("street_dir", VALLEY_DIR)
+	# fotos de solo e rocha (Poly Haven, CC0) entram como detalhe sobre a paleta
+	for pair in [["sand", "gravelly_sand"], ["dirt", "cracked_red_ground"], ["road", "rocky_trail_02"], ["rock", "rock_face"]]:
+		terrain_mat.set_shader_parameter(pair[0] + "_tex", load("res://textures/ground/%s_diff.jpg" % pair[1]))
+		terrain_mat.set_shader_parameter(pair[0] + "_nrm", load("res://textures/ground/%s_nor_gl.jpg" % pair[1]))
 
 	var chunks := (N - 1) / CHUNK
 	for cz in chunks:

@@ -6,6 +6,17 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D splat_tex : filter_linear, repeat_disable;     // R=estrada G=capim B=umidade(rio) A=vale verde
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+// texturas fotográficas (Poly Haven, CC0): areia com cascalho, terra rachada,
+// trilha pedregosa e paredão de rocha em camadas
+uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D road_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D road_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tex_on = 1.0;
 uniform vec2 world_origin = vec2(-800.0, -800.0);
 uniform float world_size = 1600.0;
 uniform vec3 sand_color : source_color = vec3(0.74, 0.55, 0.38);
@@ -27,6 +38,8 @@ uniform vec2 street_center = vec2(68.0, 515.0);
 uniform vec2 street_dir = vec2(-0.3, 0.954);
 uniform float street_len = 90.0;
 
+#include "res://shaders/ground_detail.gdshaderinc"
+
 varying vec3 wpos;
 varying vec3 wnorm;
 
@@ -45,11 +58,35 @@ void fragment() {
 	float fine = n2(wpos.xz * 0.11);
 	float slope = 1.0 - clamp(wnorm.y, 0.0, 1.0);
 
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	// duas escalas da mesma foto (perto: ~3 m por repetição; longe: ~19 m,
+	// girada), misturadas por uma mancha de ruído: some o "azulejo"
+	float near_w = 1.0 - smoothstep(25.0, 110.0, dist);
+	vec2 uvn = wpos.xz / 3.2;
+	vec2 uvf = gd_rot(wpos.xz, 0.61) / 19.0;
+	float tile_mix = smoothstep(0.35, 0.65, mid);
+
 	// solo base: mistura areia / terra vermelha
-	vec3 ground = mix(sand_color, dirt_color, smoothstep(0.35, 0.7, big + (mid - 0.5) * 0.4));
-	ground *= 0.86 + 0.22 * fine;
-	// pedregulhos escuros espalhados
-	float pebble = smoothstep(0.72, 0.78, n2(wpos.xz * 0.9));
+	float dirt_w = smoothstep(0.35, 0.7, big + (mid - 0.5) * 0.4);
+	vec3 ground = mix(sand_color, dirt_color, dirt_w);
+	ground *= 0.92 + 0.12 * fine;
+	vec3 nt = vec3(0.0, 0.0, 1.0);
+	if (tex_on > 0.5) {
+		vec3 s_avg = textureLod(sand_tex, vec2(0.5), 11.0).rgb;
+		vec3 d_avg = textureLod(dirt_tex, vec2(0.5), 11.0).rgb;
+		vec3 s_n = texture(sand_tex, uvn).rgb;
+		vec3 s_f = texture(sand_tex, uvf).rgb;
+		vec3 d_n = texture(dirt_tex, uvn * 0.8 + 0.37).rgb;
+		vec3 d_f = texture(dirt_tex, uvf * 0.9 + 0.11).rgb;
+		vec3 rs = mix(gd_ratio(s_f, s_avg, 0.55), gd_ratio(s_n, s_avg, 0.55) * mix(vec3(1.0), gd_ratio(s_f, s_avg, 0.3), 0.5), near_w * (1.0 - tile_mix * 0.4));
+		vec3 rd = mix(gd_ratio(d_f, d_avg, 0.55), gd_ratio(d_n, d_avg, 0.55) * mix(vec3(1.0), gd_ratio(d_f, d_avg, 0.3), 0.5), near_w * (1.0 - tile_mix * 0.4));
+		ground *= mix(rs, rd, dirt_w);
+		vec3 sn = mix(texture(sand_nrm, uvf).rgb, texture(sand_nrm, uvn).rgb, near_w);
+		vec3 dn0 = mix(texture(dirt_nrm, uvf * 0.9 + 0.11).rgb, texture(dirt_nrm, uvn * 0.8 + 0.37).rgb, near_w);
+		nt = mix(sn, dn0, dirt_w) * 2.0 - 1.0;
+	}
+	// pedregulhos escuros espalhados (só no modo sem fotos: a foto já tem cascalho)
+	float pebble = smoothstep(0.72, 0.78, n2(wpos.xz * 0.9)) * (1.0 - tex_on);
 	ground = mix(ground, ground * 0.62, pebble * 0.6);
 
 	// capim seco em manchas
@@ -81,13 +118,30 @@ void fragment() {
 		rock = mix(rock, lr, lush);
 	}
 	float rockw = smoothstep(0.30, 0.52, slope + (mid - 0.5) * 0.25);
+	if (tex_on > 0.5 && rockw > 0.01) {
+		// paredão em camadas, projetado nos três eixos (sem esticar nas encostas)
+		vec3 r_avg = textureLod(rock_tex, vec2(0.5), 11.0).rgb;
+		vec3 rp = wpos / 5.5;
+		vec3 rr = gd_ratio(gd_tri_color(rock_tex, rp, wnorm), r_avg, 0.45);
+		vec3 rr2 = gd_ratio(gd_tri_color(rock_tex, wpos / 23.0 + 0.3, wnorm), r_avg, 0.3);
+		rock *= mix(rr2, rr * mix(vec3(1.0), rr2, 0.4), near_w * 0.8 + 0.2);
+	}
 	vec3 col = mix(ground, rock, rockw);
 
 	// estrada com sulcos de rodas
 	float road = sp.r;
 	float ruts = 1.0 - 0.18 * smoothstep(0.55, 0.9, sin(fine * 12.0 + wpos.x * 0.0) * 0.5 + 0.5);
 	vec3 rcol = road_color * (0.9 + 0.15 * fine) * ruts;
-	col = mix(col, rcol, smoothstep(0.15, 0.6, road) * (1.0 - rockw * 0.7));
+	float road_w = smoothstep(0.15, 0.6, road) * (1.0 - rockw * 0.7);
+	if (tex_on > 0.5 && road_w > 0.01) {
+		vec3 t_avg = textureLod(road_tex, vec2(0.5), 11.0).rgb;
+		vec3 rn = gd_ratio(texture(road_tex, uvn * 1.1).rgb, t_avg, 0.5);
+		vec3 rf = gd_ratio(texture(road_tex, uvf).rgb, t_avg, 0.4);
+		rcol *= mix(rf, rn, near_w);
+		vec3 tn = mix(texture(road_nrm, uvf).rgb, texture(road_nrm, uvn * 1.1).rgb, near_w) * 2.0 - 1.0;
+		nt = mix(nt, tn, road_w);
+	}
+	col = mix(col, rcol, road_w);
 
 	// sulcos de roda na rua de Águas Claras (duas mãos) e trilha batida no meio
 	vec2 sd = normalize(street_dir);
@@ -115,11 +169,23 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, 0.55, sp.b);
 	SPECULAR = 0.25;
-	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	float detail_fade = 1.0 - smoothstep(30.0, 140.0, dist);
-	vec3 dn = texture(detail_normal, wpos.xz * 0.25).rgb;
-	vec3 dn2 = texture(detail_normal, wpos.xz * 0.043).rgb;
-	vec3 nm = mix(vec3(0.5, 0.5, 1.0), mix(dn2, dn, detail_fade), 0.6 + rockw * 0.4);
-	NORMAL_MAP = nm;
-	NORMAL_MAP_DEPTH = 1.0 + rockw * 1.5;
+	if (tex_on > 0.5) {
+		// relevo das fotos em espaço de mundo: chão por cima, rocha triplanar
+		vec3 wn = gd_top_normal(nt, wnorm, 1.1 * (0.55 + 0.45 * near_w) * (1.0 - sp.b * 0.5));
+		if (rockw > 0.01) {
+			vec3 rn = gd_tri_normal(rock_nrm, wpos / 5.5, wnorm, 1.4);
+			wn = normalize(mix(wn, rn, rockw));
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+		// o cascalho e as frestas ficam mais escuros perto (oclusão barata)
+		AO = mix(1.0, clamp(0.55 + 0.45 * nt.z, 0.0, 1.0), near_w * 0.6);
+		AO_LIGHT_AFFECT = 0.25;
+	} else {
+		float detail_fade = 1.0 - smoothstep(30.0, 140.0, dist);
+		vec3 dn = texture(detail_normal, wpos.xz * 0.25).rgb;
+		vec3 dn2 = texture(detail_normal, wpos.xz * 0.043).rgb;
+		vec3 nm = mix(vec3(0.5, 0.5, 1.0), mix(dn2, dn, detail_fade), 0.6 + rockw * 0.4);
+		NORMAL_MAP = nm;
+		NORMAL_MAP_DEPTH = 1.0 + rockw * 1.5;
+	}
 }
