@@ -221,11 +221,22 @@ func _debug_args() -> void:
 						tick.wait_time = 3.0
 						tick.autostart = true
 						add_child(tick)
+						var who: Array[NPC] = []
 						tick.timeout.connect(func() -> void:
 							var law := ""
 							for o in get_tree().get_nodes_in_group("npcs"):
-								if o is NPC and o.state in ["chase", "escort"]:
-									law = "%s (%s) a %.1f m" % [o.display_name, o.state, o.global_position.distance_to(n.global_position)]
+								if o is NPC and o.state in ["chase", "escort"] and who.is_empty():
+									who.append(o)
+							if not who.is_empty() and is_instance_valid(who[0]):
+								var o: NPC = who[0]
+								var inside := ""
+								var jp: Variant = TownLife.places.get("sheriff")
+								if jp != null:
+									var lp: Vector3 = (jp as TownLife.Place).root.to_local(o.global_position)
+									var pw: float = (jp as TownLife.Place).w
+									var pd: float = (jp as TownLife.Place).d
+									inside = " dentro" if absf(lp.x) < pw * 0.5 and lp.z < 0.0 and lp.z > -pd else " fora"
+								law = "%s (%s%s) a %.1f m" % [o.display_name, o.state, inside, o.global_position.distance_to(n.global_position)]
 							var cell: Variant = TownLife.places.get("sheriff")
 							var dj: float = n.global_position.distance_to((cell as TownLife.Place).door_out) if cell != null else -1.0
 							print("TESTE ladrão=%s gesto=%d roubado=%d lei=%s porta_cadeia=%.0f m dinheiro=%d" % [n.state, n.model.gesture, n.mind.stolen, law, dj, Game.money]))

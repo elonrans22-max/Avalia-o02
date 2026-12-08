@@ -324,6 +324,62 @@ func caught_by_law(law: NPC) -> void:
 				Voices.speak(law, law.display_name, "caught_1", lv, Voices._pitch_of(law))))
 
 
+## (homem da lei) Entra na delegacia atrás do preso, vai até a frente da
+## cela, espera ele sentar, tranca a grade e volta para a rua.
+func escort_inside(prisoner: NPC) -> bool:
+	var pl: TownLife.Place = TownLife.places.get("sheriff")
+	if pl == null:
+		return false
+	var guard: TownLife.Slot = null
+	for sl in pl.slots:
+		if sl.tag == "cell_guard":
+			guard = sl
+	if guard == null:
+		return false
+	npc.chase_target = null
+	var path: Array[Vector3] = [pl.door_out]
+	if not pl.hide_inside:
+		path.append(pl.door_in)
+	path.append(guard.pos)
+	npc.go_route(path, func() -> void: _guard_cell(prisoner, guard, pl))
+	return true
+
+
+func _guard_cell(prisoner: NPC, guard: TownLife.Slot, pl: TownLife.Place) -> void:
+	if not is_instance_valid(npc) or npc.state == "dead":
+		return
+	npc.start_act(guard.pos, guard.yaw, HumanRig.Act.STAND)
+	if is_instance_valid(prisoner):
+		npc.model.look_target = prisoner.global_position + Vector3(0, 1.0, 0)
+	# espera o preso chegar ao catre (até uns 12 s)
+	var waited := 0.0
+	while waited < 12.0 and is_instance_valid(prisoner) and prisoner.state != "act" and prisoner.state != "dead":
+		await npc.get_tree().create_timer(0.5).timeout
+		waited += 0.5
+		if not is_instance_valid(npc) or npc.state != "act":
+			return
+	# fecha a grade e passa o trinco
+	Sfx.play_3d("gate", guard.pos + Vector3(-0.3, 1.1, -0.7), -6.0, 0.1, 30.0)
+	npc.model.play_shot(GestureRig.Shot.NOD)
+	await npc.get_tree().create_timer(0.6).timeout
+	if not is_instance_valid(npc) or npc.state == "dead":
+		return
+	var d := say("jail", true)
+	await npc.get_tree().create_timer(d + 1.2).timeout
+	if not is_instance_valid(npc) or npc.state != "act":
+		return
+	npc.model.look_target = Vector3.INF
+	# volta para a rua e retoma a ronda
+	var out: Array[Vector3] = []
+	if not pl.hide_inside:
+		out.append(pl.door_in)
+	out.append(pl.door_out)
+	out.append(TownLife.lane_point(pl.door_out) if TownLife.inst else pl.door_out)
+	npc.go_route(out, func() -> void:
+		npc.state = "idle"
+		npc._wait = 2.0)
+
+
 ## O jogador agarrou o ladrão: devolve o dinheiro.
 func caught() -> void:
 	if stolen <= 0:

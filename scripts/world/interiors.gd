@@ -885,6 +885,17 @@ func _sheriff() -> void:
 	slot("prisoner", Vector3(-w * 0.25, 0, -d + 0.82), face(0, 1), HumanRig.Act.SIT, [])
 	# a outra cela, para quem o ajudante prende (o batedor de carteiras)
 	slot("cell", Vector3(w * 0.25, 0, -d + 0.82), face(0, 1), HumanRig.Act.SIT, [])
+	# onde o ajudante fica para trancar a grade, de frente para a cela
+	slot("cell_guard", Vector3(w * 0.25 + 0.3, 0, cz + 0.75), face(0, -1), HumanRig.Act.STAND, [])
+	# portinholas das celas: dobradiças, trinco e cadeado
+	for s2: float in [-1.0, 1.0]:
+		var gx := s2 * (w * 0.25)
+		for hy: float in [0.4, 1.9]:
+			box(Vector3(0.05, 0.12, 0.08), Vector3(gx - 0.5, hy, cz), M["iron"])
+		box(Vector3(0.1, 0.16, 0.1), Vector3(gx + 0.5, 1.05, cz + 0.03), M["iron"])
+		box(Vector3(0.07, 0.09, 0.03), Vector3(gx + 0.5, 0.93, cz + 0.08), M["brass"])
+		box(Vector3(0.03, h - 0.3, 0.07), Vector3(gx - 0.52, (h - 0.3) * 0.5, cz), M["iron"])
+		box(Vector3(0.03, h - 0.3, 0.07), Vector3(gx + 0.52, (h - 0.3) * 0.5, cz), M["iron"])
 	var ps := slot("prisoner_bed", Vector3(-w * 0.25, -0.02, -d + 0.7), -PI / 2, HumanRig.Act.LIE, [])
 	ps.pos = root.to_global(Vector3(-w * 0.25, Y + 0.56, -d + 0.7))
 	ps.yaw = root.global_rotation.y + PI / 2

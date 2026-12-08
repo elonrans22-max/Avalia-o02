@@ -483,9 +483,10 @@ func _physics_process(delta: float) -> void:
 			if not done and et.global_position.distance_to(global_position) > 14.0:
 				done = true
 			if not done and door != Vector3.INF and global_position.distance_to(door) < 1.6:
+				# na porta: entra atrás do preso e vai até a cela
+				if mind and mind.escort_inside(et):
+					return
 				done = true
-				if mind:
-					mind.say("jail", true)
 			if done:
 				state = "idle"
 				_wait = 5.0
