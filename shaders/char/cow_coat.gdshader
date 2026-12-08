@@ -68,7 +68,10 @@ void fragment() {
 	float dk = COLOR.a * dust * (0.45 + 0.7 * ch_fbm(uv * 5.0 + seed * 2.0));
 	c = mix(c, dust_color, clamp(dk, 0.0, 0.8));
 	float mud = smoothstep(0.75, 1.0, COLOR.a) * step(0.55, ch_fbm(uv * 3.0 + 7.0));
-	c = mix(c, mud_color, mud * 0.6 * dust);
+	// a.97+: pelo gasto e manchado de terra (joelhos e jarretes de quem deita)
+	float worn = smoothstep(0.93, 0.97, COLOR.a) * smoothstep(0.25, 0.5, ch_fbm(uv * 9.0 + seed));
+	mud = max(mud, worn);
+	c = mix(c, mix(mud_color, vec3(0.4, 0.27, 0.15), worn * 0.6), mud * mix(0.6 * dust, 0.85, worn));
 	ALBEDO = c;
 	float rough = mix(0.74, 0.46, gloss) - 0.14 * (ht.a - 0.5) + dk * 0.25;
 	ROUGHNESS = mix(rough, 0.32, skin * float(region > 0.5 && region < 1.5));

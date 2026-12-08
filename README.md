@@ -91,13 +91,15 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - Se o cocheiro é baleado, ele cai do banco e a parelha dispara até cansar.
 - Outros lugares: Rancho Monteiro (curral, celeiro, poço), acampamento da gangue (barracas, fogueira, torre de vigia), Mina Esperança, cemitério e o velho mirante.
 - Cactos saguaro (espalhados e de 1,5 a 4,5 m de altura: menos cactos e menores que antes), capim seco que balança com o vento, arbustos, árvores mortas, choupos na beira do rio, alguns rolos de capim seco (uns 45 cm) rolando ao vento, poeira no ar e urubus voando em círculos.
+- **Capim refeito com fios de verdade**: cada touceira do deserto tem 58 fios finos (de 3 a 6 mm de largura) feitos em geometria, sem recorte. Cada fio afina até a ponta, sai inclinado para fora, se arqueia e se torce um pouco. Há tocos quebrados e cinco hastes altas com espigas de espiguetas alternadas. As cores seguem o deserto: palha no pé, dourado claro na ponta seca e esbranquiçada, uns fios verde-acinzentados ainda vivos e outros mortos e cinzentos. Cada fio tem o seu tom e uma nervura mais clara no meio, e a luz atravessa os fios contra o sol. **Vento**: as rajadas correm pelo campo na direção do vento (dá para ver a onda passando) e cada fio treme do seu jeito. **Pisoteio**: o jogador, o cavalo e o gado perto da câmera entortam o capim para fora e para baixo por onde passam, e ele volta quando saem. Há três variantes de touceira; a variante sai da posição, então o mundo continua igual. O capim alto do vale (Águas Claras) continua em cartões, agora com fios bem mais finos.
 - **Rolos de capim seco refeitos**: cada um é um emaranhado vazado de 170 fios finíssimos (3 mm) e curvos que dão voltas em torno da bola, mais 22 talos um pouco mais grossos saindo de pontos diferentes do miolo e centenas de raminhos e espinhos curtos para fora; a luz atravessa um pouco os fios e a sombra no chão sai rendada. São leves (uns 150 g): o vento os empurra pela diferença de velocidade, então vão quase na velocidade do vento rente ao chão (de meio metro a uns 5 m/s, conforme a rajada) e quase param quando o vento cai. Rolam girando na proporção certa ao tamanho, dão pulinhos baixos de vez em quando, bamboleiam de lado (não são bolas perfeitas) e cada um pega o vento do seu jeito, então não andam em fila. Há dois formatos e quatro tamanhos. Foto: `docs/rolos_capim.jpg` (cena de prévia `--what=tumbleweed`).
 - **Vento e poeira**: o vento tem rajadas. Nelas o capim deita mais, a poeira no ar engrossa, lençóis de poeira rasteira varrem o chão e o som do vento sobe, com uivos e lufadas vindas de lados diferentes. De tempos em tempos um **redemoinho de poeira** aparece a barlavento, anda serpenteando com o vento (coluna em espiral, mais larga no alto, com saia de poeira girando no chão e chiado próprio) e arrasta as bolas de feno que encontra.
 
 **Gado no pasto e carniça com urubus**
-- **Pasto do rancho** (cerca a leste da casa): mourões tortos de cedro com **arame farpado** de quatro fios (as farpas também são modeladas, com ferrugem no galvanizado), escoras em H nos cantos e uma porteira aberta. Dentro há um **bebedouro** redondo de chapa ondulada com água, boia e cano, um **cocho de feno** com o feno saindo pelas grades, uma pedra de sal, **lama pisada** com marcas de casco em volta da água e do cocho, capim em touceiras e bosta de vaca (fresca e seca). São 12 cabeças: vacas e um touro Hereford (vermelho com cara branca), vacas Angus pretas e bezerros.
+- **Pasto do rancho** (cerca a leste da casa): mourões tortos de cedro com **arame farpado** de quatro fios (as farpas também são modeladas, com ferrugem no galvanizado), escoras em H nos cantos e uma porteira aberta. Dentro há um **bebedouro** redondo de chapa ondulada com água, boia e cano, um **cocho de feno** com o feno saindo pelas grades, uma pedra de sal, **lama pisada** com marcas de casco em volta da água e do cocho e bosta de vaca (fresca e seca). São 12 cabeças, quase todas **holandesas malhadas de preto e branco** (vacas, um touro e bezerros) e uma Hereford.
+- **Pasto verde dentro da cerca**: por fora é deserto e por dentro é verde. O chão do curral ganhou um tapete de capim rente que acompanha o terreno, com manchas mais verdes e outras amareladas, e por cima 1.900 touceiras de capim verde de fios de verdade, mais cheias no meio e **rapadas e baixas** onde o gado pisa mais (em volta do bebedouro, do cocho, do sal e da porteira). As **trilhas de terra batida** ligam a porteira, a água, o cocho e o sal e correm ao longo da cerca, onde as vacas costumam andar. O campo aberto do catavento também ganhou capim verde.
 - **Campo aberto** no prado verde ao norte do rio: um catavento com bebedouro, lama e 10 vacas de chifre comprido, soltas sem cerca.
-- **Vacas modeladas por partes**: corpo com ossos da bacia, paleta, vazio do flanco e costelas aparecendo nas raças magras; úbere com tetas; cabeça com focinho largo, narinas, olhos e boca que abre; chifres que variam com a raça; orelhas, cauda em cinco partes com a vassoura de 16 tufos e pernas com joelho, jarrete, casco fendido e unhas de trás. O pelo tem manchas de borda irregular, fios na direção do pelo, brilho, desbotado do sol, poeira e lama nas pernas, e focinho e úbere com pele nua.
+- **Vacas refeitas** (com fotos de vaca holandesa como referência): corpo de vaca leiteira, fundo e largo no costado, com a garupa alta e quadrada, **ossos do quadril e da ponta da garupa saltados**, espinha marcada, vazio do flanco, sulco atrás do cotovelo, ponta do ombro e cotovelo; costelas aparecendo nas raças magras e a **veia do leite** sinuosa debaixo da barriga. **Úbere grande** com quartos da frente e de trás, preso alto entre as coxas, com o sulco do meio e tetas grossas. **Pernas musculosas**: braço e antebraço largos, joelho grande e chato na frente, coxa larga com a soldra, jarrete com a ponta do osso, boletos, unhas fendidas maiores e unhas de trás. A cabeça ficou mais curta e larga, com bochechas, focinho largo, narinas maiores e olhos maiores. As orelhas são largas e ovais, deitadas para o lado, com franja de pelos. A cauda sai alta e cai rente à traseira, e a vassoura tem 30 tufos compridos que se abrem na ponta. **Pelagem holandesa**: manchas pretas grandes de borda recortada sobre o branco; barriga, canelas e vassoura brancas; lista branca na testa que desce até o focinho; olhos e lados da cara pretos; orelhas pretas com o miolo castanho; focinho rosado com pintas escuras; úbere rosado; pelo curto e brilhante. **Marcas castanhas redondas nos joelhos e jarretes** (pelo gasto de deitar na terra) e lama seca nas quartelas e nos cascos. As outras raças (Hereford, Angus e de chifre comprido) usam o mesmo corpo novo.
 - **Comportamento**: as vacas **pastam andando devagar** (você ouve o capim sendo arrancado a cada mordida), mastigam, bebem, comem no cocho, ficam paradas, **deitam** (dobram a frente primeiro; levantam pela traseira, como vaca de verdade), espantam mosca com o rabo, mexem a orelha, sacodem a cabeça e lambem o focinho. Andam no passo de quatro tempos e trotam quando assustadas. O rebanho fica junto, uma não entra na outra e a cerca segura.
 - **Mugidos**: cada vaca tem a voz dela (cinco vozes sintetizadas, do touro rouco ao bezerro). A boca abre antes de o som sair. Quando uma muge as outras às vezes respondem, mugem mais de manhã cedo e no fim da tarde, quando se afastam do rebanho, e **bezerro e mãe se chamam**. Também bufam.
 - **Reação ao jogador**: olham para você quando chega perto, dão uns passos para longe se você encosta, se assustam com cavalo correndo e **fogem em grupo de um tiro**. Atirar no gado mata a vaca (ela cai de lado) e custa honra.
@@ -326,6 +328,8 @@ shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das ar
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
 shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águas Claras)
+shaders/grass_blades.gdshader capim de fios (cores, vento em rajadas, pisoteio)
+shaders/turf.gdshader  pasto verde rente ao chão (manchas, trilhas e falhas de terra batida)
 shaders/char/cow_coat.gdshader pelo do gado (manchas, fios, brilho, poeira, lama, pele nua)
 shaders/char/feather.gdshader penas e pele nua do urubu
 shaders/carrion.gdshader osso, carne e couro seco; shaders/blood_stain.gdshader mancha de sangue;
@@ -391,8 +395,9 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=walkstrip --speed=V --n=8 --gap=1.0`: o ciclo de passada em N quadros lado a lado (vista de perfil), para conferir a caminhada; `--tx=X` move o alvo da câmera e `--ortho=T` usa câmera ortográfica.
 - `--what=tumbleweed`: os dois formatos de rolo de capim seco lado a lado, de perto.
 - `--what=rocks`: pedregulhos de granito, pedras soltas de arenito e um pedaço de mesa.
-- `--what=cows --list=hereford:cow:0:1,angus:bull:1:1,longhorn:calf:2:0 --pose=stand|graze|moo|lie|walk|trot|alert|dead|bloat --gap=2.6`: vacas lado a lado (raça, sexo, variação, chifres).
+- `--what=cows --list=holstein:cow:0:0,hereford:cow:0:1,angus:bull:1:1,longhorn:calf:2:0 --pose=stand|graze|moo|lie|walk|trot|alert|dead|bloat --gap=2.6`: vacas lado a lado (raça, sexo, variação, chifres).
 - `--what=vultures --poses=perch,feed,mantle,sun,soar,flap,flare --gap=1.6`: urubus em cada pose.
+- `--what=grass`: capim do deserto e capim verde de pasto lado a lado, com uma vaca holandesa pastando e pisando o capim.
 - `--what=carrion --kind=fresh|opened|skeleton --birds=N`: um lugar de carniça com N urubus.
 - `--what=walls`: amostras de cada tipo de parede (Pedra Seca, Águas Claras, adobe) e telhado; `--notex` mostra sem as fotos.
 
@@ -430,6 +435,14 @@ O vilarejo de Poço Fundo, com o poço e a capela:
 Gado (cenas de prévia): Hereford, Angus e vacas de chifre comprido lado a lado; pastando; deitadas; mugindo:
 
 ![Gado](docs/gado.jpg)
+
+Vacas holandesas refeitas (prévia): pastando, de três quartos, lado a lado com um bezerro, e a cara de perto:
+
+![Vacas holandesas](docs/vacas_holandesas.jpg)
+
+Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral verde no meio do deserto dentro do jogo:
+
+![Capim](docs/capim.jpg)
 
 Carniça e urubus: a vaca aberta com os urubus comendo, as poses do urubu (pousado, comendo, asas abertas, ao sol, voando), o flanco aberto de perto e a ossada antiga:
 

@@ -167,7 +167,7 @@ func neighbour(v: Vulture) -> Vulture:
 # =============================================================== carcaças
 func _cow_carcass(open: bool, bloat: float) -> void:
 	var cm := CowModel.new()
-	var breeds := ["hereford", "angus", "longhorn"]
+	var breeds := ["hereford", "holstein", "longhorn"]
 	var b: String = breeds[_rng.randi() % 3]
 	cm.configure(b, "cow", _rng.randi() % 4, 2 if b == "longhorn" else (_rng.randi() % 2 if b == "hereford" else 0))
 	cm.opened = open

@@ -93,6 +93,8 @@ func configure(b: String, s: String, v: int, h: int) -> void:
 			horns = 0
 		_:
 			size = 1.0
+	if breed == "holstein" and sex != "calf":
+		size *= 1.04
 	_seed_f = float(v) * 7.31 + (3.0 if b == "longhorn" else 0.0)
 
 
@@ -107,6 +109,19 @@ func _palette() -> Dictionary:
 		"nose": Color(0.8, 0.58, 0.54), "freck": 0.35, "speckle": 0.0, "gloss": 0.1, "curls": 0.6, "white_amt": 0.0,
 		"pattern": "hereford", "horn": Color(0.85, 0.8, 0.68), "tip": Color(0.18, 0.15, 0.12), "hoof": Color(0.22, 0.18, 0.14)}
 	match breed:
+		"holstein":
+			# holandesa: malhada de preto e branco, focinho rosado com pintas,
+			# orelhas pretas com o miolo castanho e pelo curto e brilhante
+			p.coat = Color(0.032, 0.03, 0.032)
+			p.white = Color(0.93, 0.915, 0.875)
+			p.spot = Color(0.52, 0.34, 0.2)
+			p.nose = Color(0.84, 0.6, 0.55)
+			p.freck = 0.55
+			p.gloss = 0.5
+			p.curls = 0.35
+			p.pattern = "holstein"
+			p.hoof = Color(0.3, 0.27, 0.23)
+			p.horn = Color(0.8, 0.76, 0.66)
 		"angus":
 			p.coat = Color(0.055, 0.05, 0.048)
 			p.nose = Color(0.12, 0.1, 0.1)
@@ -217,6 +232,38 @@ func _coat(mp: Vector3, part: String, s: float, k: float, lp: Vector3) -> Color:
 				g = clampf(0.5 + st * 1.4, 0.0, 1.0) * clampf(1.0 - w, 0.0, 1.0)
 				if part == "leg" or part == "head":
 					g *= 0.5
+		"holstein":
+			# manchas grandes de borda recortada; barriga, canelas e vassoura brancas
+			var nv := _ln.get_noise_3d(mp.x * 1.05 + 3.0, mp.y * 1.25, mp.z * 1.0) * 0.5 + 0.5
+			nv += _ln2.get_noise_3d(mp.x * 4.0, mp.y * 4.0, mp.z * 4.0) * 0.07
+			var thr := 0.5 - 0.06 * float(variant % 3) + 0.04
+			w = clampf(0.5 + (nv - thr) * 5.0, 0.0, 1.0)
+			match part:
+				"body":
+					w = maxf(w, clampf((-s - 0.55) * 4.0, 0.0, 1.0))
+					if mp.y < 0.75:
+						w = maxf(w, clampf((0.75 - mp.y) * 6.0, 0.0, 1.0))
+				"neck":
+					w = maxf(w, clampf((-s - 0.6) * 3.0, 0.0, 1.0) * (0.6 + 0.4 * float(variant % 2)))
+				"leg":
+					w = maxf(w, clampf((0.72 - mp.y) * 7.0, 0.0, 1.0))
+				"head":
+					# testa branca que desce em lista até o focinho; olhos e lados pretos
+					var bl := 0.055 + 0.045 * clampf((lp.z + 0.1) * 4.0, 0.0, 1.0) + 0.04 * float(variant % 2)
+					if lp.z < -0.42:
+						bl = 0.11
+					w = clampf(0.5 + (bl - absf(lp.x)) * 16.0, 0.0, 1.0)
+					if absf(lp.x) > 0.085 and lp.z > -0.24 and lp.z < 0.0 and lp.y > -0.06:
+						w = 0.0
+					if lp.y < -0.08 and lp.z < -0.3:
+						w = maxf(w, 0.8)
+				"ear":
+					w = 0.0
+					g = clampf((0.75 - lp.length() / 0.2) * 2.5, 0.0, 1.0) if s > 0.0 else 0.0
+				"tail":
+					w = maxf(w, clampf((0.95 - mp.y) * 4.0, 0.0, 1.0))
+				"switch", "udder":
+					w = 1.0
 		"solid":
 			if part == "udder" and variant % 2 == 0:
 				w = 0.7
@@ -226,8 +273,21 @@ func _coat(mp: Vector3, part: String, s: float, k: float, lp: Vector3) -> Color:
 			w = 0.0
 	if part == "ear":
 		a = 0.0
-		if s < 0.0:
+		if s < 0.0 and pal.pattern != "holstein":
 			w = maxf(w, 0.42)
+	# joelhos e jarretes gastos de deitar na terra (marca castanha redonda)
+	if part == "leg":
+		if mp.z < 0.0:
+			var kd := pow((mp.y - 0.45) / 0.06, 2.0) + pow((1.0 - s) / 0.55, 2.0)
+			if kd < 1.0:
+				a = maxf(a, 0.93 + 0.07 * (1.0 - kd))
+		else:
+			var hd := pow((mp.y - 0.53) / 0.07, 2.0) + pow((mp.z - 0.82) / 0.07, 2.0)
+			if hd < 1.0 and absf(mp.x) > 0.21:
+				a = maxf(a, 0.93 + 0.07 * (1.0 - hd))
+		# lama seca nas quartelas
+		if mp.y < 0.17:
+			a = maxf(a, 0.8 + 0.15 * clampf((0.17 - mp.y) * 12.0, 0.0, 1.0))
 	return Color(w, g, b, a)
 
 
@@ -365,65 +425,98 @@ func _build() -> void:
 	body = _node(rig, Vector3(0, BODY_Y + (leg_k - 1.0) * 1.0, 0))
 	var bull := sex == "bull"
 	var calf := sex == "calf"
-	var lean := 1.0 if breed == "longhorn" else (0.3 if breed == "hereford" else 0.0)
-	var wk := 0.9 if breed == "longhorn" else (1.06 if breed == "angus" else 1.0)
+	var dairy := breed == "holstein"
+	var lean := 1.0 if breed == "longhorn" else (0.55 if dairy else (0.3 if breed == "hereford" else 0.0))
+	var wk := 0.9 if breed == "longhorn" else (1.06 if breed == "angus" else (1.08 if breed == "hereford" else 1.0))
 	if calf:
 		wk *= 0.88
+	# a leiteira é mais funda no costado e mais alta e quadrada na garupa;
+	# a de corte é mais cheia e roliça
+	var dk := 1.0 if dairy else 0.0
 
 	# ------------------------------------------------ tronco
 	_mesh(body, "body", func(accs: Dictionary) -> void:
+		# [z, lombo, barriga, meia largura, altura da parte mais larga, quadratura]
 		var secs := [
-			[-0.97, 1.06, 0.84, 0.1 * wk, -0.2, 2.2],
-			[-0.88, 1.2, 0.68, 0.19 * wk, -0.3, 2.3],
-			[-0.72, 1.3, 0.62, 0.24 * wk, -0.1, 2.4],
-			[-0.55, 1.335, 0.6, 0.27 * wk, -0.15, 2.5],
-			[-0.38, 1.315, 0.575, 0.3 * wk, -0.25, 2.5],
-			[-0.18, 1.295, 0.54, 0.335 * wk, -0.35, 2.4],
-			[0.02, 1.295, 0.525, 0.35 * wk, -0.4, 2.4],
-			[0.22, 1.305, 0.56, 0.34 * wk, -0.3, 2.5],
-			[0.38, 1.33, 0.66, 0.3 * wk, -0.05, 2.7],
-			[0.52, 1.35, 0.72, 0.285 * wk, 0.1, 2.9],
-			[0.66, 1.335, 0.7, 0.255 * wk, 0.0, 2.8],
-			[0.8, 1.3, 0.7, 0.2 * wk, -0.1, 2.6],
-			[0.9, 1.24, 0.78, 0.13 * wk, 0.1, 2.4],
-			[0.965, 1.16, 0.92, 0.06 * wk, 0.2, 2.0],
+			[-1.0, 1.08, 0.82, 0.1 * wk, -0.1, 2.2],
+			[-0.93, 1.21, 0.71, 0.19 * wk, -0.25, 2.3],
+			[-0.8, 1.31, 0.64, 0.245 * wk, -0.2, 2.4],
+			[-0.62, 1.355, 0.615, 0.27 * wk, -0.2, 2.5],
+			[-0.46, 1.345, 0.6 - 0.02 * dk, 0.285 * wk, -0.3, 2.4],
+			[-0.26, 1.335, 0.56 - 0.03 * dk, 0.33 * wk, -0.35, 2.3],
+			[-0.05, 1.335, 0.535 - 0.03 * dk, 0.355 * wk, -0.4, 2.3],
+			[0.15, 1.345, 0.55 - 0.02 * dk, 0.355 * wk, -0.35, 2.4],
+			[0.32, 1.36, 0.6, 0.335 * wk, -0.1, 2.6],
+			[0.46, 1.38 + 0.01 * dk, 0.68, 0.3 * wk, 0.3, 3.0],
+			[0.6, 1.385 + 0.01 * dk, 0.74, 0.27 * wk, 0.45, 3.1],
+			[0.74, 1.375, 0.78, 0.24 * wk, 0.45, 3.0],
+			[0.86, 1.36, 0.83, 0.2 * wk, 0.4, 2.8],
+			[0.95, 1.32, 0.9, 0.14 * wk, 0.3, 2.5],
+			[1.0, 1.25, 0.98, 0.06 * wk, 0.2, 2.1],
 		]
 		if bull:
 			secs[1][1] = 1.27
-			secs[2][1] = 1.38
-			secs[3][1] = 1.4
-			secs[1][2] = 0.6
+			secs[2][1] = 1.39
+			secs[3][1] = 1.42
+			secs[1][2] = 0.62
 		var bump := func(p: Vector3) -> float:
 			var q := p + Vector3(0, BODY_Y, 0)
 			var d := 0.0
 			for sx in [-1.0, 1.0]:
-				# ossos do quadril (ancas) e da ponta da anca
-				d += 0.03 * exp(-(q - Vector3(sx * 0.25 * wk, 1.31, 0.5)).length_squared() / 0.004)
-				d += 0.022 * exp(-(q - Vector3(sx * 0.12 * wk, 1.2, 0.87)).length_squared() / 0.0025)
-				# escápula e ponta do ombro
-				d += 0.016 * exp(-(q - Vector3(sx * 0.25 * wk, 1.12, -0.6)).length_squared() / 0.012)
-				d += 0.02 * exp(-(q - Vector3(sx * 0.16 * wk, 0.95, -0.9)).length_squared() / 0.003)
-				# vazio do flanco
-				d -= 0.022 * exp(-(q - Vector3(sx * 0.3 * wk, 1.13, 0.3)).length_squared() / 0.008)
+				# ponta do quadril (anca) saltada para cima e para fora
+				d += (0.035 + 0.02 * dk) * exp(-(q - Vector3(sx * 0.27 * wk, 1.36, 0.46)).length_squared() / 0.0035)
+				# ísquios (ponta da garupa) e o "thurl" entre eles
+				d += (0.025 + 0.012 * dk) * exp(-(q - Vector3(sx * 0.11 * wk, 1.3, 0.92)).length_squared() / 0.002)
+				d += 0.012 * exp(-(q - Vector3(sx * 0.22 * wk, 1.2, 0.72)).length_squared() / 0.004)
+				# lombo afundado entre a anca e a espinha
+				d -= 0.012 * dk * exp(-(q - Vector3(sx * 0.15 * wk, 1.39, 0.58)).length_squared() / 0.006)
+				# escápula, ponta do ombro e cotovelo
+				d += 0.02 * exp(-(q - Vector3(sx * 0.25 * wk, 1.16, -0.62)).length_squared() / 0.014)
+				d += 0.028 * exp(-(q - Vector3(sx * 0.17 * wk, 0.98, -0.92)).length_squared() / 0.003)
+				d += 0.025 * exp(-(q - Vector3(sx * 0.24 * wk, 0.74, -0.62)).length_squared() / 0.004)
+				# vazio do flanco (fossa triangular à frente da anca)
+				d -= (0.025 + 0.015 * dk) * exp(-(q - Vector3(sx * 0.33 * wk, 1.18, 0.3)).length_squared() / 0.012)
+				# sulco atrás do cotovelo (cilha)
+				d -= 0.018 * exp(-pow(q.z + 0.5, 2.0) / 0.004) * clampf((1.05 - q.y) * 4.0, 0.0, 1.0)
+				# veia do leite: corda sinuosa debaixo da barriga, do úbere para a frente
+				if sex == "cow" and q.y < 0.68 and q.z > -0.25 and q.z < 0.42:
+					var vx: float = sx * (0.17 + 0.03 * sin(q.z * 19.0)) * wk
+					d += 0.011 * dk * exp(-pow(q.x - vx, 2.0) / 0.0004)
 			# costelas no gado magro
-			if q.z > -0.4 and q.z < 0.28 and q.y > 0.72 and q.y < 1.18:
-				var fall := sin(PI * (q.y - 0.72) / 0.46) * sin(PI * (q.z + 0.4) / 0.68)
-				d += 0.006 * lean * fall * sin(q.z * TAU / 0.105 + q.y * 1.5)
-			# espinha marcada
-			d += 0.01 * lean * exp(-q.x * q.x / 0.002) * clampf((q.y - 1.2) * 8.0, 0.0, 1.0)
+			if q.z > -0.42 and q.z < 0.3 and q.y > 0.7 and q.y < 1.2:
+				var fall := sin(PI * (q.y - 0.7) / 0.5) * sin(PI * (q.z + 0.42) / 0.72)
+				d += 0.007 * lean * fall * sin(q.z * TAU / 0.105 + q.y * 1.5)
+			# espinha marcada e a cauda saindo alta
+			d += 0.011 * lean * exp(-q.x * q.x / 0.002) * clampf((q.y - 1.22) * 8.0, 0.0, 1.0)
+			d += 0.03 * exp(-(q - Vector3(0, 1.36, 0.95)).length_squared() / 0.003)
 			return d
-		Loft.loft(_a(accs, "coat"), secs, 34, 3, Transform3D(Basis(), Vector3(0, -BODY_Y, 0)), _shade_for(body, "body"), bump, 0.0)
+		Loft.loft(_a(accs, "coat"), secs, 40, 3, Transform3D(Basis(), Vector3(0, -BODY_Y, 0)), _shade_for(body, "body"), bump, 0.0)
 		if opened:
 			_open_flank(accs, secs)
-		# úbere com quatro tetas
+		# úbere: quartos da frente e de trás, preso alto entre as coxas,
+		# com o sulco do meio, e quatro tetas
 		if sex == "cow":
 			var ua := _a(accs, "coat")
 			var ush := _shade_for(body, "udder")
-			Loft.ellipsoid(ua, Transform3D(Basis(), Vector3(0, 0.62 - BODY_Y, 0.56)), Vector3(0.13, 0.11, 0.16), 16, 10, ush, 0.0)
-			for tx in [-0.055, 0.055]:
-				for tz in [0.49, 0.62]:
-					Loft.tube(ua, [Vector3(tx, 0.55 - BODY_Y, tz), Vector3(tx * 1.05, 0.5 - BODY_Y, tz), Vector3(tx * 1.08, 0.46 - BODY_Y, tz + 0.005)],
-						[0.016, 0.013, 0.011], 8, func(p: Vector3, _k: float) -> Color: return Color(0, 0, 1, 0.2), 0.0)
+			var ub := 1.0 + 0.45 * dk
+			var ubump := func(p: Vector3) -> float:
+				return -0.012 * ub * exp(-p.x * p.x / 0.0006)
+			Loft.loft(ua, [
+				[0.3, 0.74, 0.66, 0.05, 0.0, 2.0],
+				[0.38, 0.72, 0.56 - 0.04 * dk, 0.1 * ub, -0.2, 2.2],
+				[0.5, 0.74, 0.52 - 0.06 * dk, 0.13 * ub, -0.3, 2.3],
+				[0.64, 0.8, 0.52 - 0.06 * dk, 0.135 * ub, -0.3, 2.3],
+				[0.76, 0.92, 0.56 - 0.04 * dk, 0.115 * ub, -0.1, 2.3],
+				[0.84, 1.02, 0.7, 0.09 * ub, 0.1, 2.2],
+				[0.88, 1.06, 0.86, 0.05, 0.2, 2.0],
+			], 22, 2, Transform3D(Basis(), Vector3(0, -BODY_Y, 0)), ush, ubump, 0.0)
+			var tl := 0.055 + 0.015 * dk
+			var ty := 0.52 - 0.055 * dk
+			for tx in [-0.06, 0.06]:
+				for tz in [0.46, 0.66]:
+					var t0 := Vector3(tx * ub, ty + 0.03 - BODY_Y, tz)
+					Loft.tube(ua, [t0, t0 + Vector3(tx * 0.08, -tl * 0.5, 0), t0 + Vector3(tx * 0.12, -tl, 0.004)],
+						[0.017, 0.014, 0.011], 8, func(_p: Vector3, _k: float) -> Color: return Color(1, 0, 1, 0.2), 0.0)
 	)
 
 	# ------------------------------------------------ pescoço
@@ -431,10 +524,10 @@ func _build() -> void:
 	var crest := 0.07 if bull else 0.0
 	_mesh(neck, "neck", func(accs: Dictionary) -> void:
 		var secs := [
-			[-0.66, 0.12, -0.12, 0.105, 0.0, 2.2],
-			[-0.58, 0.13 + crest * 0.3, -0.19, 0.12, -0.1, 2.3],
-			[-0.46, 0.14 + crest * 0.7, -0.26, 0.13, -0.2, 2.3],
-			[-0.32, 0.155 + crest, -0.33, 0.145, -0.3, 2.3],
+			[-0.66, 0.12, -0.15, 0.11, 0.0, 2.2],
+			[-0.58, 0.13 + crest * 0.3, -0.23, 0.125, -0.2, 2.3],
+			[-0.46, 0.14 + crest * 0.7, -0.29, 0.135, -0.3, 2.3],
+			[-0.32, 0.155 + crest, -0.35, 0.15, -0.3, 2.3],
 			[-0.16, 0.175 + crest, -0.39, 0.165, -0.3, 2.4],
 			[0.0, 0.2 + crest * 0.8, -0.43, 0.19, -0.3, 2.4],
 			[0.16, 0.22, -0.45, 0.2, -0.3, 2.4],
@@ -443,9 +536,11 @@ func _build() -> void:
 	)
 
 	# ------------------------------------------------ cabeça
-	head = _node(neck, Vector3(0, 0.02, -0.6), Vector3(-1.2, 0, 0))
+	head = _node(neck, Vector3(0, 0.02, -0.6), Vector3(-1.05, 0, 0))
+	# cabeça mais curta e larga que a malha base (testa larga, cara curta)
+	head.scale = Vector3(1.06, 1.08, 0.84)
 	if calf:
-		head.scale = Vector3.ONE * 1.22
+		head.scale *= 1.22
 	_mesh(head, "head", func(accs: Dictionary) -> void:
 		var secs := [
 			[-0.572, 0.03, -0.04, 0.06, 0.0, 2.0],
@@ -464,7 +559,8 @@ func _build() -> void:
 			for sx in [-1.0, 1.0]:
 				d += 0.022 * exp(-(p - Vector3(sx * 0.12, 0.03, -0.14)).length_squared() / 0.0012)   # órbitas
 				d -= 0.016 * exp(-(p - Vector3(sx * 0.046, 0.045, -0.56)).length_squared() / 0.0003)  # narinas
-				d += 0.012 * exp(-(p - Vector3(sx * 0.1, -0.1, -0.1)).length_squared() / 0.004)     # bochechas
+				d += 0.026 * exp(-(p - Vector3(sx * 0.1, -0.1, -0.05)).length_squared() / 0.006)    # bochechas (masseter)
+				d += 0.01 * exp(-(p - Vector3(sx * 0.075, 0.03, -0.5)).length_squared() / 0.002)    # asas do focinho
 			# crista entre os chifres e o "remoinho" da testa
 			d += 0.012 * exp(-(p - Vector3(0, 0.11, 0.02)).length_squared() / 0.002)
 			return d
@@ -478,9 +574,9 @@ func _build() -> void:
 		# olhos (de lado, saltados), boca por dentro e narinas escuras
 		var ea := _a(accs, "eye")
 		for sx in [-1.0, 1.0]:
-			Loft.ellipsoid(ea, Transform3D(Basis.from_euler(Vector3(0, sx * 0.4, 0)), Vector3(sx * 0.128, 0.035, -0.145)), Vector3(0.017, 0.021, 0.024), 10, 6,
+			Loft.ellipsoid(ea, Transform3D(Basis.from_euler(Vector3(0, sx * 0.4, 0)), Vector3(sx * 0.13, 0.035, -0.145)), Vector3(0.021, 0.026, 0.03), 10, 6,
 				func(_p, _s, _c, _k): return Color(1, 1, 1))
-			Loft.ellipsoid(ea, Transform3D(Basis.from_euler(Vector3(0, 0, sx * 0.5)), Vector3(sx * 0.046, 0.035, -0.566)), Vector3(0.018, 0.009, 0.01), 8, 4,
+			Loft.ellipsoid(ea, Transform3D(Basis.from_euler(Vector3(0, 0, sx * 0.5)), Vector3(sx * 0.05, 0.03, -0.566)), Vector3(0.024, 0.012, 0.012), 8, 4,
 				func(_p, _s, _c, _k): return Color(1, 1, 1))
 		Loft.ellipsoid(_a(accs, "mouth"), Transform3D(Basis(), Vector3(0, -0.055, -0.38)), Vector3(0.06, 0.025, 0.15), 10, 6,
 			func(_p, _s, _c, _k): return Color(1, 1, 1))
@@ -543,41 +639,62 @@ func _build() -> void:
 	)
 	tongue.visible = false
 
-	# orelhas
+	# orelhas: largas e ovais, deitadas para o lado; pelo comprido na borda
+	# e no miolo
+	var ear_k := 1.1 if dairy else 1.0
 	for sx in [-1.0, 1.0]:
 		var ear := _node(head, Vector3(sx * 0.122, -0.01, 0.0), Vector3(0.0, sx * -0.25, sx * -0.35))
 		ears.append(ear)
 		_mesh(ear, "ear%d" % int(sx), func(accs: Dictionary) -> void:
 			var pts: Array = []
-			for q in [Vector3(0, 0, 0.028), Vector3(0.06, 0, 0.05), Vector3(0.13, 0, 0.05), Vector3(0.19, 0, 0.022), Vector3(0.205, 0, -0.002),
-				Vector3(0.18, 0, -0.025), Vector3(0.11, 0, -0.042), Vector3(0.05, 0, -0.036), Vector3(0, 0, -0.022)]:
-				pts.append(Vector3(q.x * sx, 0, q.z))
+			for q in [Vector3(0, 0, 0.03), Vector3(0.05, 0, 0.055), Vector3(0.11, 0, 0.066), Vector3(0.17, 0, 0.056), Vector3(0.21, 0, 0.03),
+				Vector3(0.225, 0, 0.0), Vector3(0.21, 0, -0.03), Vector3(0.16, 0, -0.05), Vector3(0.1, 0, -0.05), Vector3(0.04, 0, -0.038), Vector3(0, 0, -0.024)]:
+				pts.append(Vector3(q.x * sx * ear_k, 0, q.z * ear_k))
 			var es := _shade_for(ear, "ear")
-			Loft.leaf(_a(accs, "coat"), Transform3D(Basis.from_euler(Vector3(-0.5, 0, 0)), Vector3.ZERO), pts, 0.009, es, 4.0, 0.012)
+			var ea := _a(accs, "coat")
+			Loft.leaf(ea, Transform3D(Basis.from_euler(Vector3(-0.5, 0, 0)), Vector3.ZERO), pts, 0.01, es, 4.0, 0.016)
+			# franja de pelos na borda da orelha
+			var tilt := Basis.from_euler(Vector3(-0.5, 0, 0))
+			for j in 18:
+				var f := float(j) / 17.0
+				var ang := lerpf(-1.3, 1.3, f)
+				var e0 := Vector3((0.1 + 0.11 * cos(ang)) * sx * ear_k, 0, 0.055 * sin(ang) * ear_k)
+				var dirv := Vector3(cos(ang) * sx, -0.25, sin(ang) * 0.8).normalized()
+				Loft.tube(ea, [tilt * e0, tilt * (e0 + dirv * 0.025 + Vector3(0, -0.005, 0))], [0.005, 0.0012], 4,
+					func(pp: Vector3, kk: float) -> Color: return es.call(pp, 1.0, 0.0, kk), 4.0)
 		)
 
 	# ------------------------------------------------ cauda
-	var tp: Node3D = _node(body, Vector3(0, 1.27 - BODY_Y, 0.93), Vector3(-0.95, 0, 0))
-	var seg_rot := [0.0, 0.5, 0.3, 0.12, 0.05]
+	# a cauda sai alta e cai rente à traseira até o jarrete; a vassoura de
+	# pelos compridos quase chega ao chão
+	var tp: Node3D = _node(body, Vector3(0, 1.35 - BODY_Y, 0.985), Vector3(-0.38, 0, 0))
+	var seg_rot := [0.0, 0.32, 0.16, 0.05, 0.02]
 	for i in 5:
 		var seg := tp if i == 0 else _node(tail[i - 1], Vector3(0, -0.17, 0), Vector3(seg_rot[i], 0, 0))
 		tail.append(seg)
-		var r0 := 0.042 - i * 0.004
+		var r0 := 0.034 - i * 0.004
+		var r1 := 0.034 - (i + 1) * 0.004
 		var last := i == 4
 		_mesh(seg, "tail%d" % i, func(accs: Dictionary) -> void:
 			var ts := _shade_for(seg, "tail")
-			Loft.tube(_a(accs, "coat"), [Vector3(0, 0.02, 0), Vector3(0, -0.09, 0), Vector3(0, -0.19, 0)], [r0, r0 * 0.93, r0 * 0.88], 10,
+			Loft.tube(_a(accs, "coat"), [Vector3(0, 0.025, 0), Vector3(0, -0.09, 0), Vector3(0, -0.19, 0)], [r0, (r0 + r1) * 0.5, r1], 10,
 				func(p: Vector3, k: float) -> Color: return ts.call(p, 0.0, 0.0, k), 3.0)
 			if last:
-				# vassoura: tufo de pelos compridos
+				# vassoura: miolo afunilado e muitos tufos que caem e se abrem na ponta
 				var ws := _shade_for(seg, "switch")
-				var sw := func(p: Vector3, s: float, c: float, k: float) -> Color: return ws.call(p, s, c, k)
-				Loft.ellipsoid(_a(accs, "coat"), Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)), Vector3(0, -0.34, 0)), Vector3(0.066, 0.06, 0.2), 12, 8, sw, 3.0)
-				for j in 16:
-					var ang := TAU * float(j) / 16.0 + 0.3 * float(j % 2)
-					var o := Vector3(cos(ang), 0, sin(ang)) * (0.03 + 0.012 * float(j % 3))
-					Loft.tube(_a(accs, "coat"), [Vector3(0, -0.24, 0) + o, Vector3(0, -0.4, 0) + o * 1.3, Vector3(0, -0.53 - 0.025 * (j % 4), 0) + o * 0.8],
-						[0.016, 0.012, 0.003], 5, func(p: Vector3, k: float) -> Color: return ws.call(p, 0.0, 0.0, k), 3.0)
+				var sw := func(p: Vector3, s2: float, c: float, k: float) -> Color: return ws.call(p, s2, c, k)
+				Loft.loft(_a(accs, "coat"), [[0.16, 0.02, -0.02, 0.02, 0.0, 2.0], [0.24, 0.045, -0.045, 0.045, 0.0, 2.0],
+					[0.36, 0.05, -0.05, 0.05, 0.0, 2.0], [0.5, 0.03, -0.03, 0.03, 0.0, 2.0], [0.56, 0.005, -0.005, 0.005, 0.0, 2.0]], 10, 2,
+					Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)), Vector3.ZERO), sw, Callable(), 3.0)
+				for j in 30:
+					var ang := TAU * float(j) / 30.0 + 0.4 * sin(float(j) * 2.3)
+					var rr := 0.015 + 0.03 * float((j * 7) % 5) / 4.0
+					var o := Vector3(cos(ang), 0, sin(ang)) * rr
+					var ln := 0.5 + 0.12 * float((j * 3) % 7) / 6.0
+					var wv := Vector3(sin(float(j) * 1.7), 0, cos(float(j) * 2.9)) * 0.012
+					Loft.tube(_a(accs, "coat"), [Vector3(0, -0.2, 0) + o * 0.6, Vector3(0, -0.36, 0) + o * 1.2 + wv,
+						Vector3(0, -0.2 - ln * 0.75, 0) + o * 1.45 - wv, Vector3(0, -0.2 - ln, 0) + o * 1.2 + wv * 0.5],
+						[0.011, 0.009, 0.005, 0.0015], 4, func(p: Vector3, k: float) -> Color: return ws.call(p, 0.0, 0.0, k), 3.0)
 		)
 
 	# ------------------------------------------------ pernas
@@ -587,49 +704,64 @@ func _build() -> void:
 	for li in 4:
 		var front := li < 2
 		var sx := -1.0 if li % 2 == 0 else 1.0
-		var piv := Vector3(sx * 0.165 * wk, 1.06, -0.6) if front else Vector3(sx * 0.19 * wk, 1.1, 0.6)
+		var piv := Vector3(sx * 0.17 * wk, 1.06, -0.62) if front else Vector3(sx * 0.2 * wk, 1.12, 0.64)
 		var up := _node(body, piv - Vector3(0, BODY_Y, 0), Vector3(0.0 if front else -0.3, 0, 0))
 		up.scale = Vector3(1, leg_k, 1)
-		var upper_len := 0.63 if front else 0.607
+		var upper_len := 0.63 if front else 0.62
 		var lo := _node(up, Vector3(0, -upper_len, 0), Vector3(0.0 if front else 0.3, 0, 0))
 		legs.append(up)
 		lower.append(lo)
 		var nm := "leg%d" % li
 		_mesh(up, nm + "u", func(accs: Dictionary) -> void:
+			# [descida, frente, trás, meia largura, ...]: braço e antebraço musculosos
+			# com o cotovelo atrás; coxa larga, soldra na frente e a perna afinando
+			# até a ponta do jarrete
 			var secs: Array
 			if front:
-				secs = [[0.0, 0.12, -0.12, 0.1, 0.0, 2.4], [0.2, 0.11, -0.115, 0.095, 0.0, 2.4], [0.28, 0.09, -0.125, 0.085, -0.2, 2.5],
-					[0.38, 0.072, -0.072, 0.07, 0.0, 2.4], [0.5, 0.054, -0.05, 0.055, 0.0, 2.6], [0.6, 0.05, -0.048, 0.056, 0.0, 2.8],
-					[0.66, 0.045, -0.042, 0.05, 0.0, 2.6]]
+				secs = [[-0.12, 0.13, -0.13, 0.1, 0.0, 2.3], [0.08, 0.14, -0.15, 0.115, 0.0, 2.3], [0.26, 0.12, -0.165, 0.11, 0.0, 2.4],
+					[0.34, 0.12, -0.13, 0.105, 0.0, 2.4], [0.42, 0.11, -0.09, 0.092, 0.0, 2.4], [0.5, 0.088, -0.07, 0.077, 0.0, 2.5],
+					[0.57, 0.068, -0.056, 0.064, 0.0, 2.6], [0.63, 0.064, -0.056, 0.068, 0.0, 2.8]]
 			else:
-				secs = [[0.0, 0.17, -0.17, 0.13, 0.0, 2.4], [0.15, 0.16, -0.17, 0.125, 0.0, 2.4], [0.3, 0.12, -0.13, 0.105, 0.0, 2.4],
-					[0.4, 0.08, -0.1, 0.08, 0.0, 2.4], [0.5, 0.055, -0.07, 0.06, 0.0, 2.6], [0.58, 0.045, -0.078, 0.052, 0.0, 2.8],
-					[0.64, 0.04, -0.05, 0.048, 0.0, 2.6]]
-			Loft.loft(_a(accs, "coat"), secs, 16, 2, Transform3D(down, Vector3.ZERO), _shade_for(up, "leg"), Callable(), 2.0)
+				secs = [[-0.22, 0.12, -0.26, 0.14, 0.0, 2.3], [-0.02, 0.17, -0.3, 0.15, 0.0, 2.3], [0.16, 0.2, -0.27, 0.145, 0.0, 2.4],
+					[0.3, 0.19, -0.2, 0.125, 0.0, 2.4], [0.38, 0.15, -0.15, 0.1, 0.0, 2.4], [0.46, 0.1, -0.14, 0.082, 0.0, 2.4],
+					[0.54, 0.072, -0.12, 0.066, 0.0, 2.5], [0.6, 0.058, -0.1, 0.058, 0.0, 2.6], [0.64, 0.055, -0.085, 0.055, 0.0, 2.6]]
+			var lb := func(p: Vector3) -> float:
+				# tendões da canela e o osso da ponta do jarrete
+				if front:
+					return 0.008 * exp(-pow(p.y + 0.6, 2.0) / 0.002) * clampf(-p.z * 20.0, 0.0, 1.0)
+				return 0.012 * exp(-pow(p.y + 0.6, 2.0) / 0.0015) * clampf(p.z * 15.0, 0.0, 1.0)
+			Loft.loft(_a(accs, "coat"), secs, 18, 2, Transform3D(down, Vector3.ZERO), _shade_for(up, "leg"), lb, 2.0)
 		)
-		var ground := -(1.06 - 0.63) if front else -(1.1 - 0.607 * cos(0.3))
+		var ground := -(1.06 - 0.63) if front else -(1.12 - 0.62 * cos(0.3))
 		_mesh(lo, nm + "l", func(accs: Dictionary) -> void:
 			var L := -ground
-			var secs := [[0.0, 0.045, -0.05, 0.052, 0.0, 2.6], [0.07, 0.036, -0.038, 0.042, 0.0, 2.6], [0.17, 0.03, -0.033, 0.034, 0.0, 2.6],
-				[L - 0.15, 0.032, -0.035, 0.036, 0.0, 2.6], [L - 0.11, 0.043, -0.047, 0.046, 0.0, 2.6], [L - 0.07, 0.038, -0.04, 0.044, 0.0, 2.6],
-				[L - 0.045, 0.034, -0.03, 0.045, 0.0, 2.6]]
-			Loft.loft(_a(accs, "coat"), secs, 14, 2, Transform3D(down, Vector3.ZERO), _shade_for(lo, "leg"), Callable(), 2.0)
-			# unhas fendidas: duas metades com a pinça para a frente; unhas de trás
+			var secs: Array
+			if front:
+				secs = [[0.0, 0.066, -0.056, 0.07, 0.0, 2.8], [0.05, 0.064, -0.054, 0.066, 0.0, 2.8], [0.1, 0.047, -0.045, 0.05, 0.0, 2.6],
+					[0.18, 0.04, -0.043, 0.044, 0.0, 2.6]]
+			else:
+				secs = [[0.0, 0.055, -0.088, 0.056, 0.0, 2.6], [0.04, 0.052, -0.075, 0.053, 0.0, 2.6], [0.1, 0.044, -0.05, 0.046, 0.0, 2.6],
+					[0.2, 0.038, -0.044, 0.041, 0.0, 2.6]]
+			secs.append_array([[L - 0.15, 0.04, -0.044, 0.044, 0.0, 2.6], [L - 0.11, 0.05, -0.062, 0.054, 0.0, 2.6],
+				[L - 0.07, 0.044, -0.048, 0.051, 0.0, 2.6], [L - 0.04, 0.046, -0.032, 0.054, 0.0, 2.6]])
+			Loft.loft(_a(accs, "coat"), secs, 16, 2, Transform3D(down, Vector3.ZERO), _shade_for(lo, "leg"), Callable(), 2.0)
+			# unhas fendidas: duas metades grandes com a pinça para a frente,
+			# parede com estrias e terra na sola; unhas de trás
 			var pal := colors
 			var hcol: Color = pal.hoof
 			if breed == "hereford":
 				hcol = Color(0.42, 0.36, 0.28)
 			var ha := _a(accs, "hoof")
 			for cx in [-1.0, 1.0]:
-				var csecs := [[0.04, 0.05, 0.0, 0.016, 0.0, 2.6], [0.0, 0.075, 0.0, 0.024, 0.0, 3.0], [-0.04, 0.052, 0.0, 0.023, 0.0, 3.0],
-					[-0.07, 0.022, 0.0, 0.014, 0.0, 2.6], [-0.08, 0.006, 0.0, 0.004, 0.0, 2.0]]
-				var hsh := func(p: Vector3, s: float, _c: float, _k: float) -> Color:
+				var csecs := [[0.05, 0.05, 0.0, 0.019, 0.0, 2.6], [0.02, 0.082, 0.0, 0.03, 0.0, 3.0], [-0.03, 0.062, 0.0, 0.03, 0.0, 3.0],
+					[-0.07, 0.03, 0.0, 0.021, 0.0, 2.6], [-0.092, 0.007, 0.0, 0.006, 0.0, 2.0]]
+				var hsh := func(p: Vector3, _s: float, _c: float, _k: float) -> Color:
 					var hy := p.y - ground
-					var col := hcol.darkened(0.25 * clampf(1.0 - hy / 0.07, 0.0, 1.0))
-					col = col.lerp(Color(0.5, 0.42, 0.32), 0.3 * clampf(1.0 - hy / 0.025, 0.0, 1.0))
-					return col.darkened(0.08 * absf(sin(hy * 400.0)))
-				Loft.loft(ha, csecs, 12, 2, Transform3D(Basis(), Vector3(cx * 0.025, ground, -0.005)), hsh, Callable(), 0.0)
-				Loft.ellipsoid(ha, Transform3D(Basis(), Vector3(cx * 0.026, ground + 0.1, 0.042)), Vector3(0.011, 0.014, 0.016), 8, 5,
+					var col := hcol.darkened(0.25 * clampf(1.0 - hy / 0.08, 0.0, 1.0))
+					col = col.lerp(Color(0.36, 0.28, 0.19), 0.55 * clampf(1.0 - hy / 0.035, 0.0, 1.0))
+					return col.darkened(0.1 * absf(sin(hy * 420.0)))
+				Loft.loft(ha, csecs, 12, 2, Transform3D(Basis(), Vector3(cx * 0.029, ground, -0.004)), hsh, Callable(), 0.0)
+				Loft.ellipsoid(ha, Transform3D(Basis(), Vector3(cx * 0.03, ground + 0.105, 0.05)), Vector3(0.014, 0.017, 0.019), 8, 5,
 					func(_p, _s, _c, _k): return hcol.darkened(0.2))
 		)
 
@@ -853,7 +985,7 @@ func animate(delta: float) -> void:
 	var gs := smoothstep(0.0, 1.0, _gr) * (1.0 - _moo)
 	var ds := smoothstep(0.0, 1.0, _dr) * (1.0 - _moo)
 	var nx := 0.2
-	var hx := -1.2
+	var hx := -1.05
 	nx = lerpf(nx, -1.05, gs)
 	hx = lerpf(hx, -0.45, gs)
 	nx = lerpf(nx, -0.62, ds)
@@ -910,7 +1042,7 @@ func animate(delta: float) -> void:
 		var z := sin(_t * 1.3 + _seed_f - lag) * 0.05 + sin(_t * 7.0 - lag) * sw_amp * _swish_side
 		tail[i].rotation.z = z * (0.4 + 0.25 * i)
 		if i == 0:
-			tail[i].rotation.x = -0.95 - (0.25 if trot else 0.0) + lh * 0.25
+			tail[i].rotation.x = -0.38 - (0.5 if trot else 0.0) + lh * 0.15
 	# o controle consome as ações já usadas
 	turn = 0.0
 
@@ -931,7 +1063,7 @@ func set_dead_pose(side := 1.0, bloat := 0.0, t := 1.0) -> void:
 	body.scale = Vector3(1.0 + 0.22 * bloat, 1.0 + 0.12 * bloat, 1.0 + 0.03 * bloat)
 	body.rotation = Vector3.ZERO
 	neck.rotation = Vector3(lerpf(0.2, 0.55, t), 0, side * -0.25 * t)
-	head.rotation = Vector3(lerpf(-1.2, -0.5, t), 0, 0)
+	head.rotation = Vector3(lerpf(-1.05, -0.5, t), 0, 0)
 	jaw.rotation = Vector3(0.12 * t, 0, 0)
 	for i in 4:
 		var front := i < 2

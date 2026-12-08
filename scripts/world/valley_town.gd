@@ -1145,7 +1145,7 @@ func _tall_grass(node: Node3D) -> void:
 	grass_mat.set_shader_parameter("color_base", Color(0.42, 0.36, 0.16))
 	grass_mat.set_shader_parameter("color_tip", Color(0.9, 0.78, 0.46))
 	grass_mat.set_shader_parameter("wind_strength", 0.3)
-	grass_mat.set_shader_parameter("blades", 12.0)
+	grass_mat.set_shader_parameter("blades", 28.0)
 	MF.shader_mats.append(grass_mat)
 	var green := grass_mat.duplicate() as ShaderMaterial
 	green.set_shader_parameter("color_base", Color(0.22, 0.28, 0.1))

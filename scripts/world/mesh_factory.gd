@@ -11,6 +11,7 @@ static var lamp_mat: StandardMaterial3D
 static var window_in_mat: StandardMaterial3D
 static var stained_mat: ShaderMaterial
 static var shader_mats: Array[ShaderMaterial] = []   # materiais com wind_time
+static var blade_mats: Array[ShaderMaterial] = []    # capim de fios: vento e pisoteio
 
 
 # ------------------------------------------------------------ texturas
@@ -608,6 +609,141 @@ static func cactus_mat() -> StandardMaterial3D:
 
 
 ## Tufo de capim: três planos cruzados com UV para o shader de lâminas.
+## Touceira de capim de fios de verdade (geometria fina, sem recorte).
+## kind 0: capim seco do deserto (fios finos arqueados, tocos quebrados e
+## hastes com espigas); 1: capim verde de pasto (mais baixo e cheio, umas
+## espigas); 2: capim rapado pelo gado (curto).
+## UV.y: 1 no pé, 0 na ponta. UV.x: sorteio do fio. UV2: x de um lado ao
+## outro da lâmina (-1..1), y = 1 nas espiguetas.
+## COLOR: r tom do fio, g fase do vento, b haste com semente, a comprimento (m).
+static func grass_blades_mesh(kind: int, variant := 0) -> ArrayMesh:
+	var key := "gb%d_%d" % [kind, variant]
+	if _meshes.has(key):
+		return _meshes[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9100 + kind * 131 + variant * 17
+	var A := {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(),
+		"uv2": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
+	var nb: int = [58, 52, 46][kind]
+	var base_r: float = [0.075, 0.1, 0.13][kind]
+	for b in nb:
+		var rr := base_r * sqrt(rng.randf())
+		var th := rng.randf() * TAU
+		var outer := rr / base_r
+		var phi := 0.05 + (0.32 if kind == 0 else 0.45) * outer + rng.randf_range(0.0, 0.25)
+		var L: float
+		match kind:
+			0:
+				L = rng.randf_range(0.2, 0.48) * (1.15 - 0.35 * outer)
+			1:
+				L = rng.randf_range(0.13, 0.3) * (1.1 - 0.3 * outer)
+			_:
+				L = rng.randf_range(0.04, 0.11)
+		var tone := rng.randf()
+		if kind == 0 and rng.randf() < 0.12:
+			L *= 0.3   # toco quebrado
+			tone = 0.999
+		var w0 := rng.randf_range(0.0032, 0.0062) if kind == 0 else rng.randf_range(0.0045, 0.0085)
+		var droop := rng.randf_range(0.25, 1.0) * clampf(L / 0.3, 0.3, 1.6)
+		var root := Vector3(cos(th) * rr, 0.0, sin(th) * rr)
+		_grass_strip(A, root, th, phi, L, w0, 4 if kind == 0 else 3, droop, rng.randf_range(-0.9, 0.9), tone, rng.randf(), 0.0)
+	# hastes com espigas
+	var ns: int = [5, 3, 0][kind]
+	for k in ns:
+		var th := rng.randf() * TAU
+		var rr := base_r * 0.5 * sqrt(rng.randf())
+		var L := rng.randf_range(0.5, 0.8) if kind == 0 else rng.randf_range(0.3, 0.45)
+		var phi := rng.randf_range(0.04, 0.3)
+		var pts := _grass_strip(A, Vector3(cos(th) * rr, 0, sin(th) * rr), th, phi, L, 0.0022, 5, 0.12, 0.0, rng.randf(), rng.randf(), 1.0)
+		# espiguetas alternadas no último terço
+		var spk := 9 if kind == 0 else 7
+		for j in spk:
+			var t := 0.66 + 0.33 * float(j) / float(spk)
+			var fi := t * float(pts.size() - 1)
+			var i0 := mini(int(fi), pts.size() - 2)
+			var at: Vector3 = (pts[i0] as Vector3).lerp(pts[i0 + 1], fi - float(i0))
+			var sdir: Vector3 = ((pts[i0 + 1] as Vector3) - (pts[i0] as Vector3)).normalized()
+			var side := Vector3(-sin(th + float(j) * 2.4), 0, cos(th + float(j) * 2.4))
+			var d2 := sdir.rotated(side.normalized(), 0.5 * (1.0 if j % 2 == 0 else -1.0))
+			var sl := rng.randf_range(0.025, 0.045) * (1.0 - 0.4 * float(j) / float(spk))
+			var base: int = A.v.size()
+			var sw := 0.0045
+			var nrm := (d2.cross(side).normalized() + Vector3.UP * 0.5).normalized()
+			for q in [at - side * sw, at + side * sw, at + d2 * sl * 0.55 - side * sw * 0.8, at + d2 * sl * 0.55 + side * sw * 0.8, at + d2 * sl, at + d2 * sl]:
+				A.v.append(q)
+				A.n.append(nrm)
+				A.uv.append(Vector2(rng.randf(), 1.0 - t))
+				A.uv2.append(Vector2(0.0, 1.0))
+				A.c.append(Color(0.5, 0.5, 1.0, L))
+			for tri in [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]:
+				A.i.append(base + tri)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = A.v
+	arr[Mesh.ARRAY_NORMAL] = A.n
+	arr[Mesh.ARRAY_TEX_UV] = A.uv
+	arr[Mesh.ARRAY_TEX_UV2] = A.uv2
+	arr[Mesh.ARRAY_COLOR] = A.c
+	arr[Mesh.ARRAY_INDEX] = A.i
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_meshes[key] = m
+	return m
+
+
+## Um fio (tira que afina até a ponta), arqueado para fora e torcido.
+## Devolve os pontos do eixo do fio.
+static func _grass_strip(A: Dictionary, root: Vector3, th: float, phi: float, L: float, w0: float, segs: int,
+		droop: float, twist: float, tone: float, phase: float, stalk: float) -> Array:
+	var outv := Vector3(cos(th), 0, sin(th))
+	var axis := Vector3(sin(th), 0, -cos(th))
+	var dir := Vector3.UP.rotated(axis, phi)
+	var p := root
+	var pts: Array = [p]
+	var base: int = A.v.size()
+	for k in segs + 1:
+		var t := float(k) / float(segs)
+		var side := axis.rotated(dir, twist * t)
+		var w := w0 * (1.0 - pow(t, 1.8)) * (0.85 + 0.3 * sin(PI * minf(t * 1.6, 1.0)))
+		var fn := dir.cross(side).normalized()
+		if fn.y < 0.0:
+			fn = -fn
+		for sd in [-1.0, 1.0]:
+			A.v.append(p + side * w * sd)
+			A.n.append((fn + Vector3.UP * 0.45 + side * sd * 0.35).normalized())
+			A.uv.append(Vector2(tone, 1.0 - t))
+			A.uv2.append(Vector2(sd, 0.0))
+			A.c.append(Color(tone, phase, stalk, L))
+		if k < segs:
+			dir = dir.rotated(axis, droop / float(segs))
+			p += dir * (L / float(segs))
+			pts.append(p)
+	for k in segs:
+		var a := base + k * 2
+		A.i.append_array(PackedInt32Array([a, a + 2, a + 1, a + 1, a + 2, a + 3]))
+	return pts
+
+
+## Material do capim de fios. dry: capim do deserto; senão, verde de pasto.
+static func grass_blade_mat(dry: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/grass_blades.gdshader")
+	if not dry:
+		m.set_shader_parameter("color_base", Color(0.13, 0.2, 0.06))
+		m.set_shader_parameter("color_mid", Color(0.3, 0.44, 0.13))
+		m.set_shader_parameter("color_tip", Color(0.5, 0.6, 0.24))
+		m.set_shader_parameter("color_alt", Color(0.22, 0.36, 0.12))
+		m.set_shader_parameter("color_dead", Color(0.62, 0.56, 0.36))
+		m.set_shader_parameter("seed_color", Color(0.5, 0.46, 0.3))
+		m.set_shader_parameter("alt_amount", 0.35)
+		m.set_shader_parameter("dead_amount", 0.08)
+		m.set_shader_parameter("gloss", 0.45)
+		m.set_shader_parameter("translucency", 0.75)
+	blade_mats.append(m)
+	return m
+
+
+## Touceira antiga em cartões (capim alto do vale): muitos fios finos recortados.
 static func grass_clump_mesh() -> ArrayMesh:
 	if _meshes.has("grass"):
 		return _meshes["grass"]

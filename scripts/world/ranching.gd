@@ -77,7 +77,9 @@ func _ranch_pasture() -> void:
 	_mud(tank_p, 5.5)
 	_mud(feed_p, 4.0)
 	_mud((gate_a + gate_b) * 0.5 + Vector3(2.5, 0, 0), 3.5)
-	_pasture_grass(r)
+	var gate_m := (gate_a + gate_b) * 0.5 + Vector3(2.5, 0, 0)
+	_pasture_grass(r, Vector2.ZERO, 0.0, [[tank_p, 7.5, 1.0], [feed_p, 6.0, 1.0], [gate_m, 5.0, 0.9], [salt_p, 2.2, 0.7]],
+		[[gate_m, tank_p], [tank_p, feed_p], [feed_p, salt_p], [Vector3(r.end.x - 1.5, 0, r.position.y + 3.0), Vector3(r.end.x - 1.5, 0, r.end.y - 3.0)]], 1900)
 	_cow_pies(r, 70)
 	var herd := Herd.new()
 	herd.name = "RebanhoRancho"
@@ -87,12 +89,12 @@ func _ranch_pasture() -> void:
 	herd.feeders.append(_ground(feed_p))
 	add_child(herd)
 	var list := [
-		["hereford", "cow", 0, 1], ["hereford", "calf", 0, 0],
-		["hereford", "cow", 1, 0], ["hereford", "cow", 2, 1], ["hereford", "calf", 2, 0],
-		["angus", "cow", 0, 0], ["angus", "calf", 1, 0],
-		["hereford", "cow", 3, 0], ["angus", "cow", 2, 0],
-		["hereford", "bull", 1, 1],
-		["hereford", "cow", 4, 1], ["hereford", "calf", 3, 0],
+		["holstein", "cow", 0, 0], ["holstein", "calf", 0, 0],
+		["holstein", "cow", 1, 0], ["holstein", "cow", 2, 0], ["holstein", "calf", 2, 0],
+		["holstein", "cow", 3, 0], ["holstein", "cow", 4, 0],
+		["hereford", "cow", 3, 0], ["holstein", "cow", 5, 0],
+		["holstein", "bull", 1, 1],
+		["holstein", "cow", 6, 0], ["holstein", "calf", 3, 0],
 	]
 	herd.spawn(list, rng)
 	herds.append(herd)
@@ -328,7 +330,7 @@ func _mud(p0: Vector3, radius: float) -> void:
 				st.set_color(Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0)))
 				st.set_uv(Vector2(x, z))
 				st.set_normal(terrain.get_normal(x, z))
-				st.add_vertex(Vector3(x, _h(x, z) + 0.03, z))
+				st.add_vertex(Vector3(x, _h(x, z) + 0.1, z))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = mat
@@ -336,15 +338,108 @@ func _mud(p0: Vector3, radius: float) -> void:
 	add_child(mi)
 
 
-func _pasture_grass(r: Rect2) -> void:
-	var gx: Array[Transform3D] = []
-	var grass := MF.grass_clump_mesh()
-	for i in 1400:
-		var x := rng.randf_range(r.position.x + 0.5, r.end.x - 0.5)
-		var z := rng.randf_range(r.position.y + 0.5, r.end.y - 0.5)
-		var s := rng.randf_range(0.45, 1.0)
-		gx.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s, s * rng.randf_range(0.5, 1.0), s)), Vector3(x, _h(x, z) - 0.04, z)))
-	_mm(grass, gx, grass_mat, 110.0)
+## Pasto verde: um tapete de capim rente que acompanha o chão (turf) e
+## touceiras de fios verdes por cima; rapado e pisado perto da água, do
+## cocho, do sal e da porteira, com trilhas de terra batida por onde o gado
+## anda. Pasto retangular (r) ou redondo (centro e raio).
+## worn: [[posição, raio, força]], trails: [[de, até]].
+func _pasture_grass(r: Rect2, cen: Vector2, radius: float, worn: Array, trails: Array, clumps: int) -> void:
+	var grng := RandomNumberGenerator.new()
+	grng.seed = 7311 + clumps
+	var round_p := radius > 0.0
+	var area := Rect2(cen.x - radius, cen.y - radius, radius * 2.0, radius * 2.0) if round_p else r
+	var inside := func(x: float, z: float) -> float:
+		if round_p:
+			return (radius - Vector2(x, z).distance_to(cen)) / 4.0
+		return minf(minf(x - r.position.x, r.end.x - x), minf(z - r.position.y, r.end.y - z)) / 2.0
+	var wear := func(x: float, z: float) -> float:
+		var w := 0.0
+		for e: Array in worn:
+			var q: Vector3 = e[0]
+			var d := Vector2(x - q.x, z - q.z).length() / float(e[1])
+			w = maxf(w, (1.0 - smoothstep(0.5, 1.0, d)) * float(e[2]))
+		for t: Array in trails:
+			var a3: Vector3 = t[0]
+			var b3: Vector3 = t[1]
+			var a2 := Vector2(a3.x, a3.z)
+			var ab := Vector2(b3.x, b3.z) - a2
+			var k := clampf((Vector2(x, z) - a2).dot(ab) / maxf(ab.length_squared(), 1e-4), 0.0, 1.0)
+			var d := Vector2(x, z).distance_to(a2 + ab * k)
+			w = maxf(w, (1.0 - smoothstep(0.3, 0.9, d)) * 0.8)
+		return w
+	# tapete de capim rente
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/turf.gdshader")
+	mat.set_shader_parameter("dirt", load("res://textures/ground/gravelly_sand_diff.jpg"))
+	mat.set_shader_parameter("seed", grng.randf() * 40.0)
+	var bare: Array[Vector4] = []
+	for e: Array in worn:
+		var q: Vector3 = e[0]
+		bare.append(Vector4(q.x, q.z, float(e[1]), float(e[2])))
+	while bare.size() < 8:
+		bare.append(Vector4(0, 0, 1, 0))
+	var tr: Array[Vector4] = []
+	for t: Array in trails:
+		tr.append(Vector4((t[0] as Vector3).x, (t[0] as Vector3).z, (t[1] as Vector3).x, (t[1] as Vector3).z))
+	while tr.size() < 6:
+		tr.append(Vector4(0, 0, 0, 0))
+	mat.set_shader_parameter("bare", bare)
+	mat.set_shader_parameter("bare_count", worn.size())
+	mat.set_shader_parameter("trails", tr)
+	mat.set_shader_parameter("trail_count", trails.size())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step := 1.0
+	var nx := int(ceil(area.size.x / step)) + 2
+	var nz := int(ceil(area.size.y / step)) + 2
+	var org := area.position - Vector2(step, step)
+	for iz in nz:
+		for ix in nx:
+			var quad := [Vector2(ix, iz), Vector2(ix + 1, iz), Vector2(ix + 1, iz + 1), Vector2(ix, iz + 1)]
+			var any_in := false
+			for g: Vector2 in quad:
+				if float(inside.call(org.x + g.x * step, org.y + g.y * step)) > -0.6:
+					any_in = true
+			if not any_in:
+				continue
+			for k in [0, 1, 2, 0, 2, 3]:
+				var g: Vector2 = quad[k]
+				var x := org.x + g.x * step
+				var z := org.y + g.y * step
+				st.set_color(Color(1, 1, 1, clampf(float(inside.call(x, z)) + 0.35, 0.0, 1.0)))
+				st.set_uv(Vector2(x, z))
+				st.set_normal(terrain.get_normal(x, z))
+				st.add_vertex(Vector3(x, _h(x, z) + 0.075, z))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	# touceiras de fios: verdes e cheias no meio, rapadas e baixas no pisoteio
+	var gm := MF.grass_blade_mat(false)
+	var l0: Array[Transform3D] = []
+	var l1: Array[Transform3D] = []
+	var l2: Array[Transform3D] = []
+	var lush: Array = [l0, l1, l2]
+	var short: Array[Transform3D] = []
+	for i in clumps:
+		var x := grng.randf_range(area.position.x, area.end.x)
+		var z := grng.randf_range(area.position.y, area.end.y)
+		var ins: float = inside.call(x, z)
+		if ins < 0.15:
+			continue
+		var w: float = wear.call(x, z)
+		if grng.randf() < w * 0.85:
+			continue
+		var s := grng.randf_range(0.8, 1.5)
+		var t := Transform3D(Basis.from_euler(Vector3(0, grng.randf() * TAU, 0)).scaled(Vector3(s, s * grng.randf_range(0.75, 1.25), s)), Vector3(x, _h(x, z) + 0.06, z))
+		if w > 0.25 or grng.randf() < 0.12:
+			short.append(t)
+		else:
+			(lush[grng.randi() % 3] as Array[Transform3D]).append(t)
+	for v in 3:
+		_mm(MF.grass_blades_mesh(1, v), lush[v], gm, 85.0)
+	_mm(MF.grass_blades_mesh(2, 0), short, gm, 60.0)
 
 
 ## Bostas: frescas (escuras e brilhantes) e secas (claras, rachadas).
@@ -355,7 +450,7 @@ func _cow_pies(r: Rect2, count: int) -> void:
 		var x := rng.randf_range(r.position.x + 1.0, r.end.x - 1.0)
 		var z := rng.randf_range(r.position.y + 1.0, r.end.y - 1.0)
 		var s := rng.randf_range(0.7, 1.2)
-		var t := Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, 0)).scaled(Vector3(s, s, s * rng.randf_range(0.8, 1.2))), Vector3(x, _h(x, z), z))
+		var t := Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, 0)).scaled(Vector3(s, s, s * rng.randf_range(0.8, 1.2))), Vector3(x, _h(x, z) + 0.06, z))
 		if rng.randf() < 0.35:
 			fresh.append(t)
 		else:
@@ -423,7 +518,8 @@ func _open_range() -> void:
 	# o cocho do catavento fica em (3,3; 0; 2,7) no espaço dele
 	var trough := w.transform * Vector3(3.3, 0, 2.7)
 	_mud(trough, 5.0)
-	_cow_pies(Rect2(c.x - 30.0, c.z - 30.0, 60.0, 60.0), 50)
+	_pasture_grass(Rect2(), Vector2(c.x, c.z), 44.0, [[trough, 7.0, 1.0], [wpos, 3.0, 0.8]], [[trough, c]], 1500)
+	_cow_pies(Rect2(c.x - 28.0, c.z - 28.0, 56.0, 56.0), 50)
 	var herd := Herd.new()
 	herd.name = "GadoSolto"
 	herd.center = Vector3(c.x, _h(c.x, c.z), c.z)

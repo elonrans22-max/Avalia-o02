@@ -299,7 +299,7 @@ func _ready() -> void:
 	elif what == "cows":
 		# --what=cows --list=hereford:cow:0:1,angus:calf:1:0,... [--pose=stand|graze|moo|lie|walk|trot|dead|bloat]
 		# [--gap=2.8]: gado lado a lado, de lado para a câmera (olhando para -X)
-		var lst := str(args.get("list", "hereford:cow:0:1,hereford:bull:1:1,angus:cow:0:0,longhorn:cow:0:2,longhorn:cow:3:2,hereford:calf:0:0")).split(",")
+		var lst := str(args.get("list", "holstein:cow:0:0,holstein:bull:1:1,holstein:calf:0:0,hereford:cow:0:1,angus:cow:0:0,longhorn:cow:3:2")).split(",")
 		var gap := float(args.get("gap", "2.8"))
 		var pose := str(args.get("pose", "stand"))
 		for k in lst.size():
@@ -327,6 +327,44 @@ func _ready() -> void:
 					cm.set_dead_pose(1.0, 0.0)
 				"bloat":
 					cm.set_dead_pose(1.0, 1.0)
+	elif what == "grass":
+		# --what=grass: capim do deserto (esquerda) e pasto verde (direita),
+		# com uma vaca pisando o capim verde
+		var r := RandomNumberGenerator.new()
+		r.seed = 5
+		var dry := MF.grass_blade_mat(true)
+		var green := MF.grass_blade_mat(false)
+		var sets := [[0, dry, Rect2(-7, -4, 6.5, 8), 110], [1, green, Rect2(0.5, -4, 6.5, 8), 420], [2, green, Rect2(0.5, -4, 6.5, 8), 90]]
+		for gset: Array in sets:
+			var xs: Array[Transform3D] = []
+			var rc: Rect2 = gset[2]
+			for i in int(gset[3]):
+				var sc := r.randf_range(0.8, 1.5)
+				xs.append(Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)).scaled(Vector3(sc, sc * r.randf_range(0.8, 1.3), sc)),
+					Vector3(r.randf_range(rc.position.x, rc.end.x), 0, r.randf_range(rc.position.y, rc.end.y))))
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = MF.grass_blades_mesh(int(gset[0]), 0)
+			mm.instance_count = xs.size()
+			for k in xs.size():
+				mm.set_instance_transform(k, xs[k])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = gset[1]
+			add_child(mi)
+		var cmg := CowModel.new()
+		cmg.configure("holstein", "cow", 2, 0)
+		cmg.position = Vector3(4.0, 0, 1.5)
+		cmg.rotation.y = 0.4
+		cmg.graze = 1.0
+		add_child(cmg)
+		var pu: Array[Vector4] = []
+		for k in 12:
+			pu.append(Vector4(4.0, 0.0, 1.5, 0.95) if k == 0 else Vector4(0, -999, 0, 0))
+		for m in [dry, green]:
+			m.set_shader_parameter("pushers", pu)
+			m.set_shader_parameter("push_count", 1)
+			m.set_shader_parameter("wind_strength", 0.3)
 	elif what == "carrion":
 		# --what=carrion --kind=fresh|opened|skeleton [--birds=N]: carniça com urubus
 		var cs := CarrionSite.new()

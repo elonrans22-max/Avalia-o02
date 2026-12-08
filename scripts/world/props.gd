@@ -24,8 +24,7 @@ func build(t: Terrain) -> void:
 	terrain = t
 	rng.seed = 1999
 	add_to_group("quality_aware")
-	grass_mat = ShaderMaterial.new()
-	grass_mat.shader = load("res://shaders/grass.gdshader")
+	grass_mat = MF.grass_blade_mat(true)
 	_buttes()
 	_scatter()
 	_trees()
@@ -120,7 +119,7 @@ func _scatter() -> void:
 	var bush_meshes := [MF.bush_mesh(0, bush_mat), MF.bush_mesh(1, bush_mat), MF.bush_mesh(2, dry_mat)]
 	var rock_mat := MF.rock_mat(2)
 	var rock_meshes := [MF.rock_mesh(31, 1.0, 0.6, 16), MF.rock_mesh(32, 1.0, 0.8, 16), MF.rock_mesh(33, 1.0, 0.5, 16)]
-	var grass_mesh := MF.grass_clump_mesh()
+	var grass_meshes := [MF.grass_blades_mesh(0, 0), MF.grass_blades_mesh(0, 1), MF.grass_blades_mesh(0, 2)]
 	var tiles := int(Terrain.SIZE / TILE)
 	var cactus_body := StaticBody3D.new()
 	add_child(cactus_body)
@@ -131,6 +130,9 @@ func _scatter() -> void:
 			var center := Vector3(ox + TILE * 0.5, 0, oz + TILE * 0.5)
 			# capim
 			var gx: Array[Transform3D] = []
+			var gx1: Array[Transform3D] = []
+			var gx2: Array[Transform3D] = []
+			var gxv: Array = [gx, gx1, gx2]
 			for i in 520:
 				var x := ox + rng.randf() * TILE
 				var z := oz + rng.randf() * TILE
@@ -140,10 +142,13 @@ func _scatter() -> void:
 				if not _ok_spot(x, z, 0.3):
 					continue
 				var s := rng.randf_range(0.7, 1.5)
-				gx.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s, s * rng.randf_range(0.8, 1.4), s)), Vector3(x, terrain.get_height(x, z) - 0.05, z)))
-			var gmi := _mm(grass_mesh, gx, grass_mat, 120.0, false)
-			if gmi:
-				grass_tiles.append(gmi)
+				# a variante sai da posição (não gasta sorteio: o mundo continua igual)
+				var gv := int(absf(x * 12.9898 + z * 78.233)) % 3
+				(gxv[gv] as Array[Transform3D]).append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s, s * rng.randf_range(0.8, 1.4), s)), Vector3(x, terrain.get_height(x, z) - 0.02, z)))
+			for gv in 3:
+				var gmi := _mm(grass_meshes[gv], gxv[gv], grass_mat, 110.0, false)
+				if gmi:
+					grass_tiles.append(gmi)
 			# arbustos
 			for v in bush_meshes.size():
 				var bx: Array[Transform3D] = []
@@ -491,9 +496,48 @@ func _dust() -> void:
 	add_child(drift)
 
 
+## Vento e pisoteio do capim de fios: o jogador, os cavalos e o gado perto
+## da câmera entortam o capim por onde passam.
+func _update_grass(gust: float, cam: Camera3D) -> void:
+	var pushers: Array[Vector4] = []
+	if cam:
+		var cp := cam.global_position
+		var cands: Array = []
+		for n in get_tree().get_nodes_in_group("player"):
+			cands.append([n, 0.55])
+		if Game.player and Game.player.get("horse") is Node3D:
+			cands.append([Game.player.get("horse"), 0.9])
+		for n in get_tree().get_nodes_in_group("cattle"):
+			cands.append([n, 0.95])
+		var near: Array = []
+		for cd: Array in cands:
+			var nd := cd[0] as Node3D
+			if nd == null or not nd.is_inside_tree():
+				continue
+			var d2 := nd.global_position.distance_squared_to(cp)
+			if d2 < 3600.0:
+				near.append([d2, nd.global_position, cd[1]])
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for k in mini(near.size(), 12):
+			var gp: Vector3 = near[k][1]
+			pushers.append(Vector4(gp.x, gp.y, gp.z, near[k][2]))
+	while pushers.size() < 12:
+		pushers.append(Vector4(0, -9999, 0, 0))
+	var cnt := 0
+	for v in pushers:
+		if v.w > 0.0:
+			cnt += 1
+	for m in MF.blade_mats:
+		m.set_shader_parameter("wind_time", _wind_time)
+		m.set_shader_parameter("wind_strength", 0.18 + 0.32 * gust)
+		m.set_shader_parameter("wind_dir", wind_dir)
+		m.set_shader_parameter("pushers", pushers)
+		m.set_shader_parameter("push_count", cnt)
+
+
 func apply_quality(q: int) -> void:
 	for g in grass_tiles:
-		g.visibility_range_end = [50.0, 90.0, 130.0, 180.0][q]
+		g.visibility_range_end = [45.0, 80.0, 110.0, 140.0][q]
 	if dust:
 		dust.amount = [80, 180, 300, 400][q]
 	if drift:
@@ -514,11 +558,10 @@ func _physics_process(delta: float) -> void:
 	gust = clampf(gust + Game.weather_wind, 0.15, 1.0)
 	Game.wind_gust = gust
 	Game.wind_dir = wind_dir
-	grass_mat.set_shader_parameter("wind_time", _wind_time)
-	grass_mat.set_shader_parameter("wind_strength", 0.12 + 0.18 * gust)
 	for m in MF.shader_mats:
 		m.set_shader_parameter("wind_time", _wind_time)
 	var cam := get_viewport().get_camera_3d()
+	_update_grass(gust, cam)
 	if cam == null:
 		return
 	var cp := cam.global_position
