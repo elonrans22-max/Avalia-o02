@@ -67,19 +67,12 @@ func _ok_spot(x: float, z: float, max_slope := 0.35, avoid_roads := true) -> boo
 	return true
 
 
-# ------------------------------------------------------------ paredões/mesas
-## Paredões de arenito em blocos (Terrain.cliffs): mesas soltas, a muralha da
-## borda e as mesas do horizonte. Em volta de cada um, blocos caídos no talude e
-## zimbros nos patamares e na borda do topo. Os sorteios do rng do mundo que as
-## mesas antigas faziam continuam iguais (o resto do cenário não muda); o
-## formato dos paredões vem do sorteio próprio do terreno.
+# ------------------------------------------------------------ afloramentos
+## Onde antes ficavam as mesas de arenito, hoje só um amontoado de matacões de
+## granito no meio do deserto aberto (os paredões saíram do mapa). Os sorteios
+## do rng do mundo são os mesmos de sempre, para o resto do cenário não mudar.
 func _buttes() -> void:
-	var mat := MF.rock_mat(0)
 	var boulder_mat := MF.rock_mat(3)
-	var by_spot := {}
-	for c in terrain.cliffs:
-		if int(c["spot"]) >= 0:
-			by_spot[int(c["spot"])] = c
 	for i in Terrain.BUTTE_SPOTS.size():
 		var sp: Vector2 = Terrain.BUTTE_SPOTS[i]
 		if terrain.is_keepout(sp.x, sp.y) > 0.3:
@@ -87,22 +80,19 @@ func _buttes() -> void:
 		var r := rng.randf_range(14.0, 34.0)
 		var _h := rng.randf_range(30.0, 70.0)
 		var _rot := rng.randf() * TAU
-		var c: Dictionary = by_spot.get(i, {})
-		var cr: float = c.get("r", r)
-		var cex: float = c.get("ex", 1.0)
-		var crot: float = c.get("rot", 0.0)
-		# pedregulhos caídos em volta
 		for k in 10:
 			var a := rng.randf() * TAU
 			var d := rng.randf_range(1.6, 2.6) * r
 			var s := rng.randf_range(1.0, 3.2)
 			var brot := rng.randf() * TAU
-			if c.is_empty():
+			# os 6 primeiros viram o amontoado; os outros só gastam o sorteio
+			if k >= 6:
 				continue
-			var l := Vector2(cos(a) * cr * cex, sin(a) * cr) * (d / r * 0.55 + 0.25)
-			var q: Vector2 = sp + l.rotated(crot)
-			var bp := Vector3(q.x, terrain.get_height(q.x, q.y) - 0.3, q.y)
-			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75, 28), bp, boulder_mat, Vector3(0, brot, 0), Vector3.ONE * s)
+			var q := sp + Vector2(cos(a), sin(a)) * d * 0.12
+			if not _ok_spot(q.x, q.y, 0.45, true):
+				continue
+			var bp := Vector3(q.x, terrain.get_height(q.x, q.y) - 0.35 * s, q.y)
+			var rm := MF.add_mesh(self, MF.rock_mesh(k + i * 20, 1.0, 0.75, 28), bp, boulder_mat, Vector3(0, brot, 0), Vector3.ONE * s * 0.9)
 			rm.visibility_range_end = 700.0
 			var sb := StaticBody3D.new()
 			var sc := CollisionShape3D.new()
@@ -111,68 +101,17 @@ func _buttes() -> void:
 			sc.shape = sph
 			sb.add_child(sc)
 			rm.add_child(sb)
-	var jun: Array[ArrayMesh] = [MF.juniper_mesh(0), MF.juniper_mesh(1), MF.juniper_mesh(2)]
-	var rubble: Array[ArrayMesh] = [MF.rock_mesh(71, 1.0, 0.55, 10), MF.rock_mesh(72, 1.0, 0.7, 10), MF.rock_mesh(73, 1.0, 0.45, 10)]
-	var rubble_mat := MF.rock_mat(4)
-	for c in terrain.cliffs:
-		var far: bool = c["far"]
-		var p2: Vector2 = c["pos"]
-		var res: Array = MF.cliff_mesh(int(c["seed"]), float(c["r"]), float(c["h"]), int(c["style"]), float(c["ex"]), 0 if far else 1)
-		var mesh: ArrayMesh = res[0]
-		var pos := Vector3(p2.x, float(c["y"]), p2.y)
-		var mi := MF.add_mesh(self, mesh, pos, mat, Vector3(0, -float(c["rot"]), 0))
-		mi.visibility_range_end = 0.0
-		if far:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			continue
-		var body := StaticBody3D.new()
-		var cs := CollisionShape3D.new()
-		cs.shape = mesh.create_trimesh_shape()
-		body.add_child(cs)
-		mi.add_child(body)
-		var xf := mi.transform
-		var lr := RandomNumberGenerator.new()
-		lr.seed = int(c["seed"]) * 31 + 7
-		# zimbros nos patamares, nas rampas e na borda do topo
-		var pts: PackedVector3Array = res[1]
-		var jx: Array = [[], [], []]
-		for q in pts:
-			var v := lr.randi() % 3
-			var sc := lr.randf_range(1.8, 3.8) * (0.7 if v == 2 else 1.0)
-			var b := Basis(Vector3.UP, lr.randf() * TAU).scaled(Vector3(sc, sc * lr.randf_range(0.8, 1.15), sc))
-			jx[v].append(Transform3D(b, xf * q))
-		for v in 3:
-			var arr: Array[Transform3D] = []
-			arr.assign(jx[v])
-			if arr.size() > 0:
-				_mm(jun[v], arr, null, 520.0, true)
-		# blocos caídos no talude: maiores perto da parede, menores longe
-		var rx: Array = [[], [], []]
-		var r: float = c["r"]
-		var ex: float = c["ex"]
-		for k in int(clampf(r * 1.1, 24.0, 70.0)):
-			var a := lr.randf() * TAU
-			var f := lr.randf_range(0.92, 1.75)
-			var l := Vector2(cos(a) * r * ex, sin(a) * r) * f
-			var q: Vector2 = p2 + l.rotated(float(c["rot"]))
-			if terrain.road_weight(q.x, q.y) > 0.05 or absf(q.y - Terrain.RAIL_Z) < 8.0:
-				continue
-			var sz := lr.randf_range(0.5, 2.0) * (1.8 - f * 0.6) * clampf(r / 40.0, 0.7, 1.4)
-			var b := Basis.from_euler(Vector3(lr.randf_range(-0.4, 0.4), lr.randf() * TAU, lr.randf_range(-0.4, 0.4))).scaled(Vector3(sz * lr.randf_range(0.9, 1.5), sz, sz * lr.randf_range(0.8, 1.3)))
-			var y := terrain.get_height(q.x, q.y) - sz * 0.25
-			rx[k % 3].append(Transform3D(b, Vector3(q.x, y, q.y)))
-		for v in 3:
-			var arr: Array[Transform3D] = []
-			arr.assign(rx[v])
-			if arr.size() > 0:
-				_mm(rubble[v], arr, rubble_mat, 600.0, true)
 
 
 # ------------------------------------------------------------ dispersão
 func _scatter() -> void:
+	# saguaros: malha cheia de perto e uma leve para longe
 	var cactus_meshes: Array[ArrayMesh] = []
+	var cactus_far: Array[ArrayMesh] = []
 	for v in 4:
-		cactus_meshes.append(MF.cactus_mesh(v))
+		cactus_meshes.append(MF.cactus_mesh(v, 1))
+		cactus_far.append(MF.cactus_mesh(v, 0))
+	var small_cacti: Array[ArrayMesh] = [MF.opuntia_mesh(0), MF.opuntia_mesh(1), MF.barrel_cactus_mesh(0), MF.barrel_cactus_mesh(1)]
 	var bush_mat := MF.foliage_mat(Color(0.42, 0.45, 0.33), Color(0.62, 0.62, 0.5), 0.04)
 	var dry_mat := MF.foliage_mat(Color(0.52, 0.42, 0.28), Color(0.7, 0.6, 0.42), 0.03)
 	var bush_meshes := [MF.bush_mesh(0, bush_mat), MF.bush_mesh(1, bush_mat), MF.bush_mesh(2, dry_mat)]
@@ -251,9 +190,14 @@ func _scatter() -> void:
 					cx.append(Transform3D(cb.scaled(Vector3.ONE * s), Vector3(x, y, z)))
 					if not _keep_out(x, z):
 						MF.add_collision_cyl(cactus_body, 0.3 * s, 5.0 * s, Vector3(x, y + 2.5 * s, z))
-				_mm(cactus_meshes[v], cx, null, 650.0, true)
-			# cactos baixos tipo "palma" (opúncia) — reaproveita arbusto verde achatado
-			var px: Array[Transform3D] = []
+				var near := _mm(cactus_meshes[v], cx, null, 140.0, true)
+				var far := _mm(cactus_far[v], cx, null, 650.0, true)
+				if near and far:
+					far.visibility_range_begin = 140.0
+					far.visibility_range_begin_margin = 15.0
+			# cactos baixos: palmas (opúncia) e cactos-barril; o tipo sai da
+			# posição (não gasta sorteio: o resto do mundo continua igual)
+			var px: Array = [[], [], [], []]
 			for i in 8:
 				var x := ox + rng.randf() * TILE
 				var z := oz + rng.randf() * TILE
@@ -262,9 +206,13 @@ func _scatter() -> void:
 				var s := rng.randf_range(0.4, 0.8)
 				if _thin(x, z, 0.5):
 					continue
-				s *= 0.75
-				px.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3(s * 0.7, s * 1.3, s * 0.7)), Vector3(x, terrain.get_height(x, z) - 0.05, z)))
-			_mm(MF.bush_mesh(9, MF.foliage_mat(Color(0.3, 0.42, 0.22), Color(0.42, 0.5, 0.28), 0.0)), px, null, 220.0, true)
+				var kind := hash(Vector2i(int(x * 3.0), int(z * 3.0))) % 4
+				s *= 1.15 if kind < 2 else 0.9
+				px[kind].append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3.ONE * s), Vector3(x, terrain.get_height(x, z) - 0.04, z)))
+			for k in 4:
+				var arr: Array[Transform3D] = []
+				arr.assign(px[k])
+				_mm(small_cacti[k], arr, null, 220.0, true)
 
 
 ## Descarta um ponto de forma fixa (pela posição), sem gastar o sorteio.

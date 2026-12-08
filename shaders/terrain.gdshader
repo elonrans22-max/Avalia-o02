@@ -23,6 +23,10 @@ uniform vec3 sand_color : source_color = vec3(0.74, 0.55, 0.38);
 uniform vec3 dirt_color : source_color = vec3(0.62, 0.36, 0.22);
 uniform vec3 rock_color : source_color = vec3(0.62, 0.33, 0.20);
 uniform vec3 rock_color2 : source_color = vec3(0.78, 0.52, 0.34);
+uniform vec3 foot_color : source_color = vec3(0.80, 0.50, 0.31);
+uniform vec3 foot_color2 : source_color = vec3(0.68, 0.36, 0.22);
+uniform vec3 granite_color : source_color = vec3(0.70, 0.54, 0.45);
+uniform vec3 granite_color2 : source_color = vec3(0.55, 0.41, 0.35);
 uniform vec3 grass_color : source_color = vec3(0.60, 0.55, 0.32);
 uniform vec3 road_color : source_color = vec3(0.58, 0.47, 0.36);
 uniform vec3 wet_color : source_color = vec3(0.36, 0.30, 0.22);
@@ -144,6 +148,36 @@ void fragment() {
 		rock = mix(rock, lr, lush);
 	}
 	float rockw = smoothstep(0.30, 0.52, slope + (mid - 0.5) * 0.25);
+	// serras fora do mapa (ver Terrain.analytic_height):
+	// contrafortes = morros redondos de terra laranja, com sulcos de erosão e
+	// moitas escuras salpicadas; serra alta = granito rosado-bege recortado
+	float ed = max(abs(wpos.x), abs(wpos.z)) + (n2(wpos.xz * 0.0009) - 0.5) * 220.0;
+	float fz = smoothstep(780.0, 1000.0, ed) * (1.0 - lush);
+	if (fz > 0.001) {
+		float pz = smoothstep(1250.0, 1750.0, ed) * smoothstep(110.0, 260.0, wpos.y + (mid - 0.5) * 80.0);
+		// terra dos morros: laranja queimado, mais vermelha nos sulcos (onde a
+		// encosta é mais íngreme) e mais clara nas lombadas
+		vec3 fcol = mix(foot_color, foot_color2, smoothstep(0.08, 0.32, slope + (fine - 0.5) * 0.12));
+		fcol *= 0.9 + 0.2 * mid;
+		// faixas de sedimento bem suaves e largas, só de cor (nada de degrau)
+		fcol *= 0.94 + 0.08 * sin(wpos.y * 0.21 + big * 5.0);
+		float dots = smoothstep(0.62, 0.74, n2(wpos.xz * 0.075) * 0.65 + n2(wpos.xz * 0.37) * 0.35) * (1.0 - smoothstep(0.3, 0.55, slope));
+		fcol = mix(fcol, vec3(0.25, 0.27, 0.17) * (0.8 + 0.3 * fine), dots * 0.75);
+		// granito: blocos rosados com fendas escuras e manchas de líquen claro
+		vec3 gcol = mix(granite_color, granite_color2, smoothstep(0.35, 0.7, n2(wpos.xz * 0.011 + wpos.y * 0.004)));
+		float crev = smoothstep(0.58, 0.7, n2(vec2(wpos.x - wpos.z, wpos.y * 1.7) * 0.018));
+		gcol *= 1.0 - crev * 0.38 * smoothstep(0.3, 0.6, slope);
+		gcol *= 0.86 + 0.24 * n2(vec2(wpos.x + wpos.z, wpos.y) * 0.05);
+		vec3 scree = mix(granite_color, foot_color, 0.45) * (0.88 + 0.2 * fine);
+		scree = mix(scree, vec3(0.28, 0.29, 0.2), dots * 0.5);
+		float grock = smoothstep(0.18, 0.4, slope + (mid - 0.5) * 0.2);
+		vec3 pcol = mix(scree, gcol, grock);
+		vec3 hz = mix(fcol, pcol, pz);
+		ground = mix(ground, hz * mix(vec3(1.0), gdet, 0.5), fz);
+		rock = mix(rock, mix(fcol * 0.92, gcol, pz), fz);
+		// os morros são de terra: rocha só onde for quase a prumo; o granito sim
+		rockw = mix(rockw, mix(smoothstep(0.62, 0.85, slope), grock, pz), fz);
+	}
 	if (tex_on > 0.5 && rockw > 0.01) {
 		// paredão em camadas, projetado nos três eixos (sem esticar nas encostas)
 		vec3 r_avg = textureLod(rock_tex, vec2(0.5), 11.0).rgb;
@@ -163,7 +197,7 @@ void fragment() {
 	rock *= 1.0 - smoothstep(0.55, 0.8, vstreak) * 0.35 * smoothstep(0.45, 0.8, slope);
 	// nos patamares das montanhas: talude de pedra solta (mais claro) e moitas
 	// escuras de arbusto espalhadas, que de longe salpicam a encosta
-	float mtn = smoothstep(40.0, 90.0, wpos.y) * (1.0 - lush);
+	float mtn = smoothstep(40.0, 90.0, wpos.y) * (1.0 - lush) * (1.0 - fz);
 	if (mtn > 0.001) {
 		float talus = smoothstep(0.12, 0.3, slope) * (1.0 - rockw);
 		ground = mix(ground, mix(rock, sand_color, 0.45) * (0.9 + 0.2 * fine), talus * mtn * 0.7);

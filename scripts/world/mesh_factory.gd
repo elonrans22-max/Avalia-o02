@@ -833,66 +833,309 @@ static func juniper_mesh(variant: int) -> ArrayMesh:
 	return m
 
 
-## Cacto saguaro com braços (malha única).
-static func cactus_mesh(variant: int) -> ArrayMesh:
-	var key := "cactus%d" % variant
+# ------------------------------------------------------------ cactos
+## Geometria acumulada dos cactos (vários tubos numa malha só).
+class CactusGeo:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var c := PackedColorArray()
+	var idx := PackedInt32Array()
+
+	func commit(mat: Material) -> ArrayMesh:
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_COLOR] = c
+		arr[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		m.surface_set_material(0, mat)
+		return m
+
+
+## Tubo canelado ao longo de um caminho (tronco ou braço de cacto).
+## pts/rads: eixo e raio em cada anel. nr costelas, spr segmentos por costela,
+## depth = fundo do sulco (fração do raio). UV.x = costela (crista nos
+## inteiros), UV.y = metros ao longo do eixo; COLOR.r = casca lenhosa da base,
+## g = feltro da ponta, b = largura da costela (×4 m), a = 1 (modo costela).
+static func _rib_tube(g: CactusGeo, pts: PackedVector3Array, rads: PackedFloat32Array, nr: int, spr: int, depth: float, twist: float, woody_h: float) -> void:
+	var seg := nr * spr
+	var cols := seg + 1
+	var base := g.v.size()
+	var rings := pts.size()
+	# referenciais por transporte paralelo (sem torcer o tubo nas curvas)
+	var t0 := (pts[1] - pts[0]).normalized()
+	var nrm := Vector3.FORWARD if absf(t0.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+	nrm = (nrm - t0 * nrm.dot(t0)).normalized()
+	var arc := 0.0
+	var grid := PackedVector3Array()
+	grid.resize(rings * cols)
+	var tip_len := rads[rings - 1] + rads[maxi(rings - 6, 0)]
+	var total := 0.0
+	for k in range(1, rings):
+		total += pts[k].distance_to(pts[k - 1])
+	var prev_t := t0
+	for k in rings:
+		var t: Vector3
+		if k == 0:
+			t = t0
+		elif k == rings - 1:
+			t = (pts[k] - pts[k - 1]).normalized()
+		else:
+			t = (pts[k + 1] - pts[k - 1]).normalized()
+		if k > 0:
+			arc += pts[k].distance_to(pts[k - 1])
+			# gira o referencial do tangente anterior para o novo
+			var ax := prev_t.cross(t)
+			if ax.length() > 1e-5:
+				nrm = nrm.rotated(ax.normalized(), prev_t.angle_to(t))
+			nrm = (nrm - t * nrm.dot(t)).normalized()
+		prev_t = t
+		var bin := t.cross(nrm)
+		var r := rads[k]
+		var woody := 1.0 - smoothstep(woody_h * 0.35, woody_h, pts[k].y)
+		var tip := smoothstep(total - tip_len * 1.6, total, arc)
+		var ribw := clampf(TAU * r / float(nr) * 4.0, 0.0, 1.0)
+		for s in cols:
+			var th := float(s) / float(seg) * TAU + twist * arc
+			var cr := 0.5 + 0.5 * cos(float(nr) * (th - twist * arc))
+			var rr := r * (1.0 - depth * (1.0 - pow(cr, 0.55)))
+			var p := pts[k] + (nrm * cos(th) + bin * sin(th)) * rr
+			grid[k * cols + s] = p
+			g.v.append(p)
+			g.uv.append(Vector2(float(s) / float(spr), arc))
+			g.c.append(Color(woody, tip, ribw, 1.0))
+	# normais pelas diferenças da grade (contínuas na emenda)
+	for k in rings:
+		var k0 := maxi(k - 1, 0)
+		var k1 := mini(k + 1, rings - 1)
+		for s in cols:
+			var sa := (s - 1 + seg) % seg
+			var sb := (s + 1) % seg
+			var du := grid[k * cols + sb] - grid[k * cols + sa]
+			var dv := grid[k1 * cols + s] - grid[k0 * cols + s]
+			var nn := du.cross(dv)
+			if nn.length_squared() < 1e-12:
+				nn = (pts[k1] - pts[k0]).normalized()
+			nn = nn.normalized()
+			if nn.dot(grid[k * cols + s] - pts[k]) < 0.0 and k < rings - 1:
+				nn = -nn
+			g.n.append(nn)
+	for k in rings - 1:
+		for s in seg:
+			var a := base + k * cols + s
+			var b := a + cols
+			g.idx.append_array([a, b, a + 1, a + 1, b, b + 1])
+
+
+## Refaz o último trecho do caminho (comprimento tl) com anéis bem juntos,
+## para a cúpula da ponta sair redonda e não pontuda.
+static func _refine_tip(pts: PackedVector3Array, tl: float) -> PackedVector3Array:
+	var end := pts[pts.size() - 1]
+	var dir := (end - pts[pts.size() - 2]).normalized()
+	var out := PackedVector3Array()
+	for p in pts:
+		if p.distance_to(end) > tl * 1.05:
+			out.append(p)
+	var s0 := end - dir * tl
+	for i in 9:
+		var q := float(i) / 8.0
+		# mais anéis perto do fim, onde a cúpula vira
+		out.append(s0 + dir * tl * sin(q * PI * 0.5))
+	return out
+
+
+## Raios de um tubo com ponta em cúpula: r0 no começo, r1 no fim do corpo.
+static func _dome_rads(pts: PackedVector3Array, r0: float, r1: float, neck := 0.0) -> PackedFloat32Array:
+	var total := 0.0
+	var acc := PackedFloat32Array([0.0])
+	for k in range(1, pts.size()):
+		total += pts[k].distance_to(pts[k - 1])
+		acc.append(total)
+	var out := PackedFloat32Array()
+	for k in pts.size():
+		var f := acc[k] / total
+		var r := lerpf(r0, r1, f)
+		# estrangulamento no pescoço do braço (onde ele sai do tronco)
+		if neck > 0.0:
+			r *= 1.0 - neck * (1.0 - smoothstep(0.0, 0.12, f))
+		# cúpula: o último trecho (um raio de comprimento) fecha arredondado
+		var rem := total - acc[k]
+		if rem < r1:
+			var q := 1.0 - rem / r1
+			r *= sqrt(maxf(1.0 - q * q, 0.0))
+		out.append(maxf(r, 0.004))
+	return out
+
+
+## Caminho do braço do saguaro: sai na horizontal (às vezes caindo um pouco),
+## faz a curva em J e sobe na vertical.
+static func _arm_path(start: Vector3, dir: Vector3, reach: float, droop: float, bend: float, up: float, lean: float, step: float) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	var n := maxi(int(reach / step), 2)
+	for i in n:
+		var f := float(i) / float(n)
+		pts.append(start + dir * reach * f + Vector3.DOWN * droop * sin(f * PI * 0.5))
+	var c0 := start + dir * reach + Vector3.DOWN * droop + Vector3.UP * bend
+	var na := maxi(int(bend * PI * 0.5 / step), 3)
+	for i in na:
+		var a := float(i) / float(na) * PI * 0.5
+		pts.append(c0 + dir * sin(a) * bend - Vector3.UP * cos(a) * bend)
+	var top := c0 + dir * bend
+	var nv := maxi(int(up / step), 2)
+	for i in nv + 1:
+		var f := float(i) / float(nv)
+		pts.append(top + Vector3.UP * up * f + dir * lean * f * f)
+	return pts
+
+
+## Saguaro: tronco canelado com braços em J, base lenhosa e espinhos no
+## shader. detail 1 = perto (anéis a cada 14 cm), 0 = longe (mais leve).
+static func cactus_mesh(variant: int, detail := 1) -> ArrayMesh:
+	var key := "cactus%d_%d" % [variant, detail]
 	if _meshes.has(key):
 		return _meshes[key]
-	var green := cactus_mat()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 100 + variant
-	var parts: Array = []
-	var h := rng.randf_range(3.2, 6.0)
-	var r := rng.randf_range(0.22, 0.32)
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = r * 0.9
-	trunk.bottom_radius = r
-	trunk.height = h
-	trunk.radial_segments = 14
-	parts.append([trunk, xf(Vector3(0, h * 0.5, 0)), green])
-	parts.append([sphere_mesh(r * 0.9, 14), xf(Vector3(0, h, 0)), green])
-	var arms := rng.randi_range(0 if variant == 0 else 1, 3)
+	var spr := 4 if detail == 1 else 2
+	var step := 0.14 if detail == 1 else 0.4
+	var g := CactusGeo.new()
+	var h: float = [5.0, 7.5, 6.2, 8.4][variant % 4] * rng.randf_range(0.92, 1.08)
+	var r: float = [0.22, 0.27, 0.25, 0.3][variant % 4]
+	var lean := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
+	var pts := PackedVector3Array()
+	var n := int((h + 0.4) / step)
+	for i in n + 1:
+		var f := float(i) / float(n)
+		pts.append(Vector3(0, -0.4 + (h + 0.4) * f, 0) + lean * f * f)
+	pts = _refine_tip(pts, r * 0.9)
+	n = pts.size() - 1
+	var rads := _dome_rads(pts, r * 0.92, r * 0.9)
+	# o tronco engorda um pouco no meio (água guardada) e afina na base
+	for i in rads.size():
+		var f := float(i) / float(n)
+		rads[i] *= 1.0 + 0.08 * sin(f * PI) - 0.06 * (1.0 - smoothstep(0.0, 0.08, f))
+	_rib_tube(g, pts, rads, 14, spr, 0.13, 0.0, 0.9)
+	var arms: int = [0, 3, 2, 4][variant % 4]
+	var a0 := rng.randf() * TAU
 	for i in arms:
-		var ay := rng.randf_range(h * 0.35, h * 0.7)
-		var ang := rng.randf() * TAU
+		var ang := a0 + float(i) * TAU / float(arms) + rng.randf_range(-0.5, 0.5)
 		var dir := Vector3(cos(ang), 0, sin(ang))
-		var out := rng.randf_range(0.5, 0.8)
-		var up := rng.randf_range(0.8, 1.8)
-		var ar := r * 0.7
-		var horiz := CylinderMesh.new()
-		horiz.top_radius = ar
-		horiz.bottom_radius = ar
-		horiz.height = out
-		horiz.radial_segments = 10
-		var b := Basis(Vector3(0, 1, 0).cross(dir).normalized(), PI / 2)
-		parts.append([horiz, Transform3D(b, Vector3(0, ay, 0) + dir * out * 0.5), green])
-		parts.append([sphere_mesh(ar, 10), xf(Vector3(0, ay, 0) + dir * out), green])
-		var vert := CylinderMesh.new()
-		vert.top_radius = ar * 0.9
-		vert.bottom_radius = ar
-		vert.height = up
-		vert.radial_segments = 10
-		parts.append([vert, xf(Vector3(0, ay + up * 0.5, 0) + dir * out), green])
-		parts.append([sphere_mesh(ar * 0.9, 10), xf(Vector3(0, ay + up, 0) + dir * out), green])
-	var m := merge(parts)
+		var ay: float = h * rng.randf_range(0.38, 0.62)
+		var ar: float = r * rng.randf_range(0.68, 0.8)
+		var axis := Vector3(0, ay, 0) + lean * pow(ay / h, 2.0)
+		var reach: float = r + rng.randf_range(0.12, 0.35)
+		var droop := rng.randf_range(0.0, 0.25) if rng.randf() < 0.6 else 0.0
+		var bend := rng.randf_range(0.28, 0.48)
+		var up := minf(rng.randf_range(1.0, 2.6), h - ay - 0.3)
+		var ap := _arm_path(axis, dir, reach, droop, bend, up, rng.randf_range(-0.1, 0.18), step * 0.8)
+		ap = _refine_tip(ap, ar * 0.95)
+		_rib_tube(g, ap, _dome_rads(ap, ar, ar * 0.95, 0.22), 11, spr, 0.14, 0.0, 0.0)
+	var m := g.commit(cactus_mat())
 	_meshes[key] = m
 	return m
 
 
-static func cactus_mat() -> StandardMaterial3D:
+## Cacto-barril: bola canelada e baixa, espinhos fortes e a coroa de feltro.
+static func barrel_cactus_mesh(variant: int) -> ArrayMesh:
+	var key := "barrel%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var g := CactusGeo.new()
+	var h := 0.55 + 0.25 * float(variant)
+	var r := 0.3 + 0.04 * float(variant)
+	var pts := PackedVector3Array()
+	for i in 13:
+		pts.append(Vector3(0.0, -0.15 + (h + 0.15) * float(i) / 12.0, 0.03 * float(i) / 12.0))
+	pts = _refine_tip(pts, r)
+	var rads := _dome_rads(pts, r * 0.9, r)
+	for i in rads.size():
+		rads[i] *= 1.0 + 0.1 * sin(float(i) / float(rads.size() - 1) * PI)
+	_rib_tube(g, pts, rads, 20, 4, 0.16, 0.0, 0.0)
+	# marca de cacto-barril no shader (espinhos grandes e avermelhados)
+	for i in g.c.size():
+		g.c[i].a = 0.6
+	var m := g.commit(cactus_mat())
+	_meshes[key] = m
+	return m
+
+
+## Palma (opúncia): raquetes achatadas brotando umas das outras.
+## COLOR.a = 0 (modo raquete): UV = coordenada no plano da raquete (m).
+static func opuntia_mesh(variant: int) -> ArrayMesh:
+	var key := "opuntia%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 700 + variant
+	var g := CactusGeo.new()
+	# cada raquete: (centro da base, direção, tamanho); cresce em ramos
+	var pads: Array = []
+	var queue: Array = []
+	for i in 3 + variant:
+		var a := rng.randf() * TAU
+		queue.append([Vector3(cos(a) * 0.12, 0.0, sin(a) * 0.12), Vector3(cos(a) * 0.5, 1.0, sin(a) * 0.5).normalized(), 1.0, 0])
+	while queue.size() > 0 and pads.size() < 9 + variant * 3:
+		var q: Array = queue.pop_front()
+		var p: Vector3 = q[0]
+		var d: Vector3 = q[1]
+		var s: float = q[2]
+		pads.append(q)
+		if int(q[3]) < 2:
+			var tip: Vector3 = p + d * 0.36 * s
+			for j in rng.randi_range(1, 2):
+				var side := d.cross(Vector3.UP).normalized() if absf(d.y) < 0.99 else Vector3.RIGHT
+				var nd := (d + side * rng.randf_range(-0.8, 0.8) + Vector3.UP * rng.randf_range(0.0, 0.4)).normalized()
+				queue.append([tip - d * 0.04 + side * rng.randf_range(-0.06, 0.06), nd, s * rng.randf_range(0.78, 0.95), int(q[3]) + 1])
+	for q in pads:
+		var p: Vector3 = q[0]
+		var d: Vector3 = q[1]
+		var s: float = q[2]
+		var face := d.cross(Vector3.UP)
+		if face.length() < 0.1:
+			face = Vector3.RIGHT
+		face = face.normalized().rotated(d, rng.randf_range(-0.9, 0.9))
+		var wdir := d.cross(face).normalized()
+		var L := 0.38 * s
+		var W := 0.15 * s
+		var T := 0.028 * s
+		var cen := p + d * L * 0.5
+		var base := g.v.size()
+		var us := 14
+		var vs := 9
+		for j in vs + 1:
+			var phi := float(j) / float(vs) * PI - PI * 0.5
+			for i in us + 1:
+				var th := float(i) / float(us) * TAU
+				# elipse um pouco mais larga no alto (forma de gota invertida)
+				var ly := sin(th)
+				var wide := 1.0 + 0.15 * ly
+				var lp := Vector3(cos(th) * cos(phi) * W * wide, sin(phi) * T * (0.4 + 0.6 * cos(asin(clampf(ly, -1.0, 1.0)))), ly * cos(phi) * L * 0.5)
+				var pos := cen + wdir * lp.x + face * lp.y + d * lp.z
+				var nl := Vector3(lp.x / (W * W * wide * wide), lp.y / (T * T), lp.z / (L * L * 0.25)).normalized()
+				g.v.append(pos)
+				g.n.append((wdir * nl.x + face * nl.y + d * nl.z).normalized())
+				g.uv.append(Vector2(lp.x, lp.z) + Vector2(float(pads.find(q)) * 0.37, 0.0))
+				g.c.append(Color(0.0, 0.0, 0.0, 0.0))
+		for j in vs:
+			for i in us:
+				var a := base + j * (us + 1) + i
+				var b := a + us + 1
+				g.idx.append_array([a, b, a + 1, a + 1, b, b + 1])
+	var m := g.commit(cactus_mat())
+	_meshes[key] = m
+	return m
+
+
+static func cactus_mat() -> ShaderMaterial:
 	if _mats.has("cactus"):
 		return _mats["cactus"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.36, 0.44, 0.28)
-	m.roughness = 0.75
-	m.normal_enabled = true
-	m.normal_texture = normal_tex()
-	m.normal_scale = 0.6
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.8, 0.15, 0.8)
-	m.rim_enabled = true
-	m.rim = 0.25
-	m.rim_tint = 0.6
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/cactus.gdshader")
+	m.set_shader_parameter("noise_tex", noise_tex())
 	_mats["cactus"] = m
 	return m
 

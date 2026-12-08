@@ -41,25 +41,21 @@ var town_height := 0.0
 
 var n_base := FastNoiseLite.new()
 var n_ridge := FastNoiseLite.new()
-var n_mesa := FastNoiseLite.new()
 var n_detail := FastNoiseLite.new()
 var n_grass := FastNoiseLite.new()
-var n_gully := FastNoiseLite.new()   # espigões e sulcos de erosão das montanhas
-var n_joint := FastNoiseLite.new()   # células de junta: blocos de rocha em degrau nas encostas
+var n_warp := FastNoiseLite.new()    # entorta a linha onde começam as serras
+var n_hill := FastNoiseLite.new()    # morros arredondados dos contrafortes
+var n_flute := FastNoiseLite.new()   # caneluras de erosão nas encostas dos morros
+var n_peak := FastNoiseLite.new()    # cristas da serra alta ao fundo
+var n_crag := FastNoiseLite.new()    # recortes de rocha nas cristas
 
-## Mesas soltas no meio do mapa (as mesmas posições de sempre).
+## Onde ficavam as mesas soltas (os paredões saíram do mapa); as posições só
+## servem para os sorteios do mundo continuarem iguais (ver Props._buttes).
 const BUTTE_SPOTS := [
 	Vector2(-260, -560), Vector2(-560, -200), Vector2(560, 120), Vector2(120, -620),
 	Vector2(-620, 520), Vector2(620, -620), Vector2(-90, 600), Vector2(560, 560),
 	Vector2(-420, -40), Vector2(660, -280), Vector2(-660, -640), Vector2(40, 380),
 ]
-## Áreas que os paredões não podem invadir (pasto aberto do gado).
-const CLIFF_CLEAR := [[Vector2(-92, 552), 52.0]]
-## Paredões de arenito (malhas de MF.cliff_mesh), definidos com um sorteio
-## próprio para não mudar o resto do mundo. Cada um é um Dictionary:
-## pos (Vector2), y (base), r, h, style, ex, rot, seed, far (horizonte, sem
-## colisão), spot (índice em BUTTE_SPOTS ou -1).
-var cliffs: Array = []
 
 var terrain_mat: ShaderMaterial
 var splat_image: Image
@@ -78,27 +74,37 @@ func _init() -> void:
 	n_ridge.frequency = 0.0028
 	n_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	n_ridge.fractal_octaves = 5
-	n_mesa.seed = 99
-	n_mesa.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n_mesa.frequency = 0.0042
-	n_mesa.fractal_octaves = 3
 	n_detail.seed = 5
 	n_detail.frequency = 0.045
 	n_detail.fractal_octaves = 3
 	n_grass.seed = 77
 	n_grass.frequency = 0.012
 	n_grass.fractal_octaves = 3
-	n_gully.seed = 313
-	n_gully.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	n_gully.frequency = 0.0075
-	n_gully.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	n_gully.fractal_octaves = 4
-	n_joint.seed = 4242
-	n_joint.noise_type = FastNoiseLite.TYPE_CELLULAR
-	n_joint.frequency = 0.045
-	n_joint.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
-	n_joint.cellular_jitter = 0.9
-	n_joint.fractal_type = FastNoiseLite.FRACTAL_NONE
+	n_warp.seed = 808
+	n_warp.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n_warp.frequency = 0.0011
+	n_warp.fractal_octaves = 2
+	n_hill.seed = 2611
+	n_hill.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n_hill.frequency = 0.0034
+	n_hill.fractal_octaves = 3
+	n_hill.fractal_gain = 0.4
+	n_flute.seed = 313
+	n_flute.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	n_flute.frequency = 0.016
+	n_flute.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	n_flute.fractal_octaves = 3
+	n_peak.seed = 9071
+	n_peak.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	n_peak.frequency = 0.0011
+	n_peak.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	n_peak.fractal_octaves = 4
+	n_peak.fractal_gain = 0.45
+	n_crag.seed = 1414
+	n_crag.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	n_crag.frequency = 0.0075
+	n_crag.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	n_crag.fractal_octaves = 3
 	_define_paths()
 
 
@@ -132,40 +138,31 @@ func _edge(x: float, z: float) -> float:
 	return maxf(absf(x), absf(z))
 
 
-func analytic_height(x: float, z: float, ko := 0.0) -> float:
+func analytic_height(x: float, z: float, _ko := 0.0) -> float:
 	var h := 22.0 + n_base.get_noise_2d(x, z) * 18.0
 	var e := _edge(x, z)
 	var ridge := n_ridge.get_noise_2d(x, z) * 0.5 + 0.5
-	# colinas suaves no interior
-	h += ridge * ridge * 18.0 * (1.0 - ko)
-	# mesas: platôs de arenito com paredão a prumo, um patamar no meio e talude
-	# na base; o contorno anda em blocos (células de junta), como paredes que
-	# racham em colunas
-	var m := n_mesa.get_noise_2d(x, z)
-	var jc := n_joint.get_noise_2d(x, z)
-	# as mesas do relevo agora são paredões de malha (ver _mesa_cliffs); aqui
-	# fica só um calombo baixo de entulho onde elas ficam, para a base assentar
-	var mj := m - ko * 0.6
-	h += smoothstep(0.2, 0.3, mj) * 4.0
-	# montanhas nas bordas do mapa
-	var wall := smoothstep(600.0, 820.0, e)
-	h += wall * wall * 150.0 + wall * ridge * ridge * 90.0
-	var far := smoothstep(850.0, 2500.0, e)
-	h += far * (ridge * 260.0 + 40.0)
-	# montanhas mais reais: espigões separados por sulcos de erosão e degraus de
-	# estrato (paredão íngreme + patamar de talude), como as serras do deserto
-	var mt := clampf(wall + far * 1.5, 0.0, 1.5)
-	if mt > 0.001:
-		var g := n_gully.get_noise_2d(x, z) * 0.5 + 0.5
-		h += mt * (g * g * 34.0 - 10.0)
-		# blocos de junta: cada célula um pouco mais alta ou mais baixa, o que
-		# vira degraus e colunas quando os estratos cortam a encosta
-		h += mt * jc * 9.0
-		var S := 22.0
-		var k := (h + ridge * 7.0) / S
-		var fl := floorf(k)
-		var th := (fl + smoothstep(0.38, 0.56, k - fl)) * S - ridge * 7.0
-		h = lerpf(h, th, clampf(mt, 0.0, 1.0) * 0.82)
+	# colinas suaves no interior (o deserto aberto)
+	h += ridge * ridge * 18.0 * (1.0 - _ko)
+	# a borda das serras anda em curvas, não em linha reta paralela ao mapa
+	var e2 := e + n_warp.get_noise_2d(x, z) * 110.0
+	# contrafortes: morros grandes e arredondados de terra laranja logo depois
+	# da borda do mapa, com sulcos de erosão (caneluras) descendo as encostas
+	var foot := smoothstep(760.0, 1180.0, e2)
+	if foot > 0.001:
+		var hb := n_hill.get_noise_2d(x, z) * 0.5 + 0.5
+		hb = hb * hb * (3.0 - 2.0 * hb)
+		var fl := n_flute.get_noise_2d(x, z) * 0.5 + 0.5
+		h += foot * (18.0 + hb * 170.0 + (fl * fl * 26.0 - 9.0) * (0.35 + hb))
+	# serra alta ao fundo: picos de granito recortados, bem longe da cidade
+	var pk := smoothstep(1300.0, 2000.0, e2)
+	if pk > 0.001:
+		# corpo do maciço (largo e liso) + cristas (ridged) + recortes de rocha
+		var ms := n_hill.get_noise_2d(x * 0.37 + 913.0, z * 0.37 - 377.0) * 0.5 + 0.5
+		ms = ms * ms * (3.0 - 2.0 * ms)
+		var r1 := n_peak.get_noise_2d(x, z) * 0.5 + 0.5
+		var cr := n_crag.get_noise_2d(x, z) * 0.5 + 0.5
+		h += pk * (80.0 + ms * 360.0 + pow(r1, 1.35) * (140.0 + ms * 260.0) + cr * cr * 28.0 * r1)
 	return maxf(h, WATER_LEVEL + 1.6)
 
 
@@ -242,11 +239,6 @@ func generate() -> void:
 			var h := analytic_height(x, z, ko)
 			h += n_detail.get_noise_2d(x, z) * 0.9
 			heights[_idx(ix, iz)] = h
-	# paredões de arenito e o talude de entulho em volta da base de cada um
-	_define_cliffs()
-	for c in cliffs:
-		if not c["far"]:
-			_talus_stamp(c)
 	base_heights = heights.duplicate()
 
 	# 2) achatar cidade e locais
@@ -316,247 +308,6 @@ func generate() -> void:
 
 	_build_splat()
 	print("Terreno gerado em %d ms" % (Time.get_ticks_msec() - t0))
-
-
-## Escolhe onde ficam os paredões: as mesas soltas, uma muralha de paredões
-## ao longo da borda do mapa (com gargantas entre eles) e, no horizonte, mesas
-## e agulhas distantes que somem na névoa.
-func _define_cliffs() -> void:
-	cliffs.clear()
-	var cr := RandomNumberGenerator.new()
-	cr.seed = 18770
-	# mesas soltas
-	for i in BUTTE_SPOTS.size():
-		var p: Vector2 = BUTTE_SPOTS[i]
-		var st := 1 if i % 3 != 2 else 0
-		var r := cr.randf_range(17.0, 30.0) if st == 1 else cr.randf_range(26.0, 40.0)
-		var hh := cr.randf_range(38.0, 64.0) if st == 1 else cr.randf_range(30.0, 46.0)
-		var ex := cr.randf_range(1.0, 1.35) if st == 1 else cr.randf_range(1.3, 1.8)
-		var rot := cr.randf() * TAU
-		if _ko_sample(p.x, p.y) > 0.3:
-			continue
-		for z in CLIFF_CLEAR:
-			var zc: Vector2 = z[0]
-			var need: float = float(z[1]) + r * ex + 6.0
-			if p.distance_to(zc) < need:
-				p = zc + (p - zc).normalized() * need
-		cliffs.append(_cliff(p, r, hh, st, ex, rot, 500 + i * 13, false, i))
-	_mesa_cliffs(cr)
-	# muralha na borda
-	for side in 4:
-		var t := -640.0 + cr.randf_range(0.0, 40.0)
-		while t < 640.0:
-			var r := cr.randf_range(46.0, 74.0)
-			var ex := cr.randf_range(1.35, 1.9)
-			var e := cr.randf_range(675.0, 705.0)
-			var hh := cr.randf_range(130.0, 210.0)
-			var st := 0 if cr.randf() < 0.75 else 1
-			var jr := cr.randf_range(-0.25, 0.25)
-			var skip := cr.randf() < 0.14   # garganta: deixa ver o horizonte
-			var seed := cr.randi() % 100000
-			var p := Vector2(t, -e) if side == 0 else (Vector2(e, t) if side == 1 else (Vector2(t, e) if side == 2 else Vector2(-e, t)))
-			var rot := (0.0 if side % 2 == 0 else PI * 0.5) + jr
-			t += r * ex * cr.randf_range(1.15, 1.6)
-			if skip:
-				continue
-			if _in_clear(p, r * ex + 10.0):
-				continue
-			var reach := r * ex + 30.0
-			if _river_distance(p.x, p.y) < reach + 40.0:
-				continue
-			var inward := -p.normalized() * r
-			if _ko_sample(p.x, p.y) > 0.2 or _ko_sample(p.x + inward.x, p.y + inward.y) > 0.2 \
-					or _ko_sample(p.x + inward.x * 1.6, p.y + inward.y * 1.6) > 0.2:
-				continue
-			cliffs.append(_cliff(p, r, hh, st, ex, rot, seed, false, -1))
-	# horizonte: mesas e agulhas longe, sobre as serras de fora
-	for i in 46:
-		var a := cr.randf() * TAU
-		var d := cr.randf_range(880.0, 1450.0)
-		var p := Vector2(cos(a), sin(a)) * d / maxf(absf(cos(a)), absf(sin(a)))
-		var st := 2 if cr.randf() < 0.18 else (0 if cr.randf() < 0.6 else 1)
-		var r := cr.randf_range(30.0, 50.0) if st == 2 else cr.randf_range(60.0, 140.0)
-		var hh := cr.randf_range(70.0, 120.0) if st == 2 else cr.randf_range(90.0, 200.0)
-		var ex := 1.0 if st == 2 else cr.randf_range(1.0, 2.0)
-		var rot := cr.randf() * TAU
-		var seed := cr.randi() % 100000
-		if _river_distance(p.x, p.y) < r * ex + 120.0:
-			continue
-		var c := _cliff(p, r, hh, st, ex, rot, seed, true, -1)
-		c["y"] = _carve_outer(p.x, p.y, analytic_height(p.x, p.y)) - 12.0
-		cliffs.append(c)
-
-
-## Mesas do relevo: acha as manchas do ruído de mesa numa grade de 16 m, separa
-## cada mancha em pedaços que caibam numa elipse (dividindo pelo eixo maior) e
-## põe um paredão em cada pedaço.
-func _mesa_cliffs(cr: RandomNumberGenerator) -> void:
-	var G := 16.0
-	var n := int(SIZE / G)
-	var mark := PackedByteArray()
-	mark.resize(n * n)
-	var mval := PackedFloat32Array()
-	mval.resize(n * n)
-	for j in n:
-		for i in n:
-			var x := ORIGIN.x + (i + 0.5) * G
-			var z := ORIGIN.y + (j + 0.5) * G
-			var mj := n_mesa.get_noise_2d(x, z) - _ko_sample(x, z) * 0.6
-			mval[j * n + i] = mj
-			mark[j * n + i] = 1 if mj > 0.29 and _edge(x, z) < 610.0 else 0
-	var seen := PackedByteArray()
-	seen.resize(n * n)
-	for j0 in n:
-		for i0 in n:
-			var k0 := j0 * n + i0
-			if mark[k0] == 0 or seen[k0] == 1:
-				continue
-			# mancha conectada
-			var cells: Array[Vector2] = []
-			var top := 0.0
-			var stack: Array[int] = [k0]
-			seen[k0] = 1
-			while not stack.is_empty():
-				var k: int = stack.pop_back()
-				var ci := k % n
-				var cj := k / n
-				cells.append(Vector2(ORIGIN.x + (ci + 0.5) * G, ORIGIN.y + (cj + 0.5) * G))
-				top = maxf(top, mval[k])
-				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var ni: int = ci + d.x
-					var nj: int = cj + d.y
-					if ni < 0 or nj < 0 or ni >= n or nj >= n:
-						continue
-					var nk := nj * n + ni
-					if mark[nk] == 1 and seen[nk] == 0:
-						seen[nk] = 1
-						stack.append(nk)
-			if cells.size() < 3:
-				continue
-			var hh := 30.0 + 14.0 * smoothstep(0.4, 0.62, top)
-			_fit_mesas(cells, G, hh, cr, 0)
-
-
-func _fit_mesas(cells: Array[Vector2], G: float, hh: float, cr: RandomNumberGenerator, depth: int) -> void:
-	var c := Vector2.ZERO
-	for p in cells:
-		c += p
-	c /= cells.size()
-	var sxx := 0.0
-	var szz := 0.0
-	var sxz := 0.0
-	for p in cells:
-		var d := p - c
-		sxx += d.x * d.x
-		szz += d.y * d.y
-		sxz += d.x * d.y
-	sxx /= cells.size()
-	szz /= cells.size()
-	sxz /= cells.size()
-	var tr := sxx + szz
-	var det := sxx * szz - sxz * sxz
-	var disc := sqrt(maxf(tr * tr * 0.25 - det, 0.0))
-	var l1 := tr * 0.5 + disc
-	var l2 := maxf(tr * 0.5 - disc, 1.0)
-	var ang := 0.5 * atan2(2.0 * sxz, sxx - szz)
-	var a := 2.0 * sqrt(l1) + G * 0.5
-	var b := 2.0 * sqrt(l2) + G * 0.5
-	var area := cells.size() * G * G
-	# a elipse cobre mal a mancha (forma de L, comprida demais): divide
-	if depth < 4 and cells.size() > 8 and (PI * a * b > area * 1.7 or a > 150.0):
-		var axis := Vector2(cos(ang), sin(ang))
-		var h1: Array[Vector2] = []
-		var h2: Array[Vector2] = []
-		for p in cells:
-			if (p - c).dot(axis) < 0.0:
-				h1.append(p)
-			else:
-				h2.append(p)
-		if h1.size() >= 2 and h2.size() >= 2:
-			_fit_mesas(h1, G, hh, cr, depth + 1)
-			_fit_mesas(h2, G, hh, cr, depth + 1)
-			return
-	var r := clampf(b, 14.0, 90.0)
-	var ex := clampf(a / r, 1.0, 2.4)
-	var seed := cr.randi() % 100000
-	var rot := ang
-	# não invadir cidade, estrada nem trilho: encolhe ou desiste
-	for tries in 4:
-		var ok := true
-		for k in 10:
-			var t := TAU * k / 10.0
-			var q := c + Vector2(cos(t) * r * ex, sin(t) * r).rotated(rot)
-			if _ko_sample(q.x, q.y) > 0.35 or _in_clear(q, 4.0):
-				ok = false
-				break
-		if ok:
-			cliffs.append(_cliff(c, r, hh * cr.randf_range(0.9, 1.15), 0 if r > 24.0 else 1, ex, rot, seed, false, -1))
-			return
-		r *= 0.8
-		if r < 12.0:
-			return
-
-
-func _in_clear(p: Vector2, margin: float) -> bool:
-	for z in CLIFF_CLEAR:
-		if p.distance_to(z[0]) < float(z[1]) + margin:
-			return true
-	return false
-
-
-func _cliff(p: Vector2, r: float, hh: float, st: int, ex: float, rot: float, seed: int, far: bool, spot: int) -> Dictionary:
-	var y := INF
-	if not far:
-		# base no ponto mais baixo do contorno: nada fica flutuando
-		for k in 12:
-			var a := TAU * k / 12.0
-			var q := Vector2(cos(a) * r * ex * 0.95, sin(a) * r * 0.95).rotated(rot)
-			y = minf(y, get_height(p.x + q.x, p.y + q.y))
-		y = minf(y, get_height(p.x, p.y)) - 1.5
-	return {"pos": p, "y": y, "r": r, "h": hh, "style": st, "ex": ex, "rot": rot, "seed": seed, "far": far, "spot": spot}
-
-
-## Rampa de entulho (talude) em volta da base do paredão: o chão sobe até
-## cobrir o pé da rocha, com caroços de blocos caídos.
-func _talus_stamp(c: Dictionary) -> void:
-	var p: Vector2 = c["pos"]
-	var r: float = c["r"]
-	var ex: float = c["ex"]
-	var rot: float = c["rot"]
-	var y0: float = c["y"]
-	var A := clampf(r * 0.28, 6.0, 18.0)
-	var reach := r * ex * 1.9
-	var ix0 := maxi(int((p.x - reach - ORIGIN.x) / RES), 0)
-	var ix1 := mini(int((p.x + reach - ORIGIN.x) / RES) + 1, N)
-	var iz0 := maxi(int((p.y - reach - ORIGIN.y) / RES), 0)
-	var iz1 := mini(int((p.y + reach - ORIGIN.y) / RES) + 1, N)
-	for iz in range(iz0, iz1):
-		for ix in range(ix0, ix1):
-			var w := Vector2(ORIGIN.x + ix * RES, ORIGIN.y + iz * RES)
-			var l := (w - p).rotated(-rot)
-			var q := sqrt(pow(l.x / (r * ex), 2.0) + pow(l.y / r, 2.0))
-			if q > 1.85:
-				continue
-			var lump := n_joint.get_noise_2d(w.x * 3.0, w.y * 3.0) * 0.6 + n_detail.get_noise_2d(w.x * 2.0, w.y * 2.0) * 0.8
-			var t := pow(1.0 - smoothstep(0.78, 1.85, q), 1.6)
-			var k := _idx(ix, iz)
-			heights[k] = maxf(heights[k], y0 + A * t + lump * t)
-
-
-## 1 dentro da base de um paredão (para não pôr nada lá dentro).
-func in_cliff(x: float, z: float, margin := 0.0) -> bool:
-	for c in cliffs:
-		if c["far"]:
-			continue
-		var p: Vector2 = c["pos"]
-		var r: float = c["r"]
-		var ex: float = c["ex"]
-		if absf(x - p.x) > r * ex * 1.4 + margin or absf(z - p.y) > r * ex * 1.4 + margin:
-			continue
-		var l := (Vector2(x, z) - p).rotated(-float(c["rot"]))
-		if sqrt(pow(l.x / (r * ex + margin), 2.0) + pow(l.y / (r + margin), 2.0)) < 1.0:
-			return true
-	return false
 
 
 func _avg_height(p: Vector2, r: float) -> float:
@@ -825,35 +576,55 @@ func _chunk_mesh(cx: int, cz: int, step: int, skirt: bool) -> ArrayMesh:
 
 
 func _build_outer() -> void:
-	# anel de montanhas distantes (horizonte)
-	var step := 25.0
-	var half := 3200.0
-	var cnt := int(half * 2.0 / step) + 1
+	# anel de serras distantes (horizonte): grade mais fina nos contrafortes e
+	# na serra alta (até 2,2 km), mais grossa no fim do anel
+	var xs := PackedFloat32Array()
+	var c := -3200.0
+	while c <= 3200.0:
+		xs.append(c)
+		c += 12.5 if absf(c) < 2200.0 else 50.0
+	var cnt := xs.size()
 	var verts := PackedVector3Array()
-	var idx := PackedInt32Array()
 	verts.resize(cnt * cnt)
 	for j in cnt:
 		for i in cnt:
-			var x := -half + i * step
-			var z := -half + j * step
-			var h := analytic_height(x, z)
+			var x := xs[i]
+			var z := xs[j]
+			var h: float
 			if _edge(x, z) < 799.0:
 				h = get_height(x, z) - 4.0
 			else:
-				h = _carve_outer(x, z, h)
+				h = _carve_outer(x, z, analytic_height(x, z))
 			verts[j * cnt + i] = Vector3(x, h, z)
+	var idx := PackedInt32Array()
 	for j in cnt - 1:
 		for i in cnt - 1:
+			# o miolo fica escondido debaixo do mapa jogável: não precisa
+			if maxf(maxf(absf(xs[i]), absf(xs[i + 1])), maxf(absf(xs[j]), absf(xs[j + 1]))) < 780.0:
+				continue
 			var a := j * cnt + i
 			idx.append_array([a, a + 1, a + cnt, a + 1, a + cnt + 1, a + cnt])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in idx:
-		st.add_vertex(verts[k])
-	st.index()
-	st.generate_normals()
+	# normais suaves pelas diferenças das alturas vizinhas
+	var norms := PackedVector3Array()
+	norms.resize(cnt * cnt)
+	for j in cnt:
+		for i in cnt:
+			var il := maxi(i - 1, 0)
+			var ir := mini(i + 1, cnt - 1)
+			var jd := maxi(j - 1, 0)
+			var ju := mini(j + 1, cnt - 1)
+			var dx := (verts[j * cnt + ir].y - verts[j * cnt + il].y) / (xs[ir] - xs[il])
+			var dz := (verts[ju * cnt + i].y - verts[jd * cnt + i].y) / (xs[ju] - xs[jd])
+			norms[j * cnt + i] = Vector3(-dx, 1.0, -dz).normalized()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = am
 	mi.material_override = terrain_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
