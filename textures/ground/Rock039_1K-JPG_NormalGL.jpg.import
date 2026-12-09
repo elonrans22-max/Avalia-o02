@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d23ftoc5k6mks"
-path.s3tc="res://.godot/imported/rock_face_nor_gl.jpg-38b14f1a424ac4c5de918c13540d2a60.s3tc.ctex"
+uid="uid://bnhhlv400xfml"
+path.s3tc="res://.godot/imported/Rock039_1K-JPG_NormalGL.jpg-d794cf0c8d2718bb6e01dff8c902c206.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/rock_face_nor_gl.jpg"
-dest_files=["res://.godot/imported/rock_face_nor_gl.jpg-38b14f1a424ac4c5de918c13540d2a60.s3tc.ctex"]
+source_file="res://textures/ground/Rock039_1K-JPG_NormalGL.jpg"
+dest_files=["res://.godot/imported/Rock039_1K-JPG_NormalGL.jpg-d794cf0c8d2718bb6e01dff8c902c206.s3tc.ctex"]
 
 [params]
 

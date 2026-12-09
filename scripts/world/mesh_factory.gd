@@ -155,17 +155,32 @@ static func wood_mat(base: Color, alt: Color, axis := 0, paint := 0.0, paint_col
 	return m
 
 
-## Fotos de parede (CC0): veio de madeira "Wood 099" do ambientCG (girada para
-## o veio correr de cima a baixo; o relevo é tirado do mapa de altura da mesma
-## textura, com o veio saltado como em tábua gasta pelo tempo), e do Poly Haven
-## a tinta descascada (só a máscara de onde caiu) e o reboco de barro rachado.
+## Fotos de parede, todas do ambientCG (CC0): veio de madeira "Wood 099" (girada
+## para o veio correr de cima a baixo; o relevo é tirado do mapa de altura da
+## mesma textura, com o veio saltado como em tábua gasta pelo tempo), máscara de
+## tinta descascada tirada da "Painted Wood 002" (branco = onde a tinta verde da
+## foto caiu e a madeira aparece) e o reboco velho e quebrado "Plaster 007".
 ## Os shaders de madeira, tábuas de Águas Claras e adobe usam o que precisarem.
 static func wall_textures(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("grain_tex", load("res://textures/walls/Wood099_1K-JPG_Color.jpg"))
 	m.set_shader_parameter("grain_nrm", load("res://textures/walls/Wood099_1K-JPG_NormalGL_veio.jpg"))
-	m.set_shader_parameter("peel_tex", load("res://textures/walls/wood_peeling_paint_weathered_diff.jpg"))
-	m.set_shader_parameter("plaster_tex", load("res://textures/walls/clay_block_wall_diff.jpg"))
-	m.set_shader_parameter("plaster_nrm", load("res://textures/walls/clay_block_wall_nor_gl.jpg"))
+	m.set_shader_parameter("peel_tex", load("res://textures/walls/PaintedWood002_1K-JPG_mascara_descascado.jpg"))
+	m.set_shader_parameter("plaster_tex", load("res://textures/walls/Plaster007_1K-JPG_Color.jpg"))
+	m.set_shader_parameter("plaster_nrm", load("res://textures/walls/Plaster007_1K-JPG_NormalGL.jpg"))
+
+
+## Fotos de solo e rocha do ambientCG (CC0), pelo papel que fazem no jogo.
+const GROUND_PHOTOS := {
+	"red_dirt": "Ground031",    # terra seca rachada em placas
+	"trail": "Ground079S",      # chão de terra com cascalho fino (estradas)
+	"cliff": "Rock029",         # paredão de arenito laranja do deserto
+	"boulder": "Rock039",       # rocha manchada (pedregulhos)
+	"pale_rock": "Rock052",     # rocha clara em camadas (pedras soltas)
+}
+
+
+static func ground_photo(role: String, map := "Color") -> Texture2D:
+	return load("res://textures/ground/%s_1K-JPG_%s.jpg" % [GROUND_PHOTOS[role], map])
 
 
 ## Alvenaria de blocos de arenito (foto "Bricks 109 A" do ambientCG, CC0).
@@ -196,16 +211,16 @@ static func rock_mat(variant := 0) -> ShaderMaterial:
 	m.shader = load("res://shaders/rock.gdshader")
 	m.set_shader_parameter("noise_tex", noise_tex())
 	m.set_shader_parameter("detail_normal", normal_tex())
-	# fotos de rocha (Poly Haven, CC0): paredão em camadas, granito avermelhado
-	# manchado e arenito gasto claro
-	var ta := "rock_face"
-	var tb := "tiger_rock"
+	# fotos de rocha (ambientCG, CC0): paredão de arenito, rocha manchada e
+	# rocha clara em camadas
+	var ta := "cliff"
+	var tb := "boulder"
 	if variant == 1 or variant == 2:  # rocha mais clara/acinzentada
 		m.set_shader_parameter("color_a", Color(0.58, 0.47, 0.38))
 		m.set_shader_parameter("color_b", Color(0.72, 0.62, 0.5))
 		m.set_shader_parameter("color_c", Color(0.4, 0.33, 0.28))
 		m.set_shader_parameter("band_scale", 1.4)
-		ta = "worn_rock_natural_01"
+		ta = "pale_rock"
 		m.set_shader_parameter("tex_scale", 0.55)
 		m.set_shader_parameter("tex_b_amount", 0.35)
 	elif variant == 0:  # paredões e mesas: arenito vermelho-alaranjado
@@ -217,8 +232,8 @@ static func rock_mat(variant := 0) -> ShaderMaterial:
 		m.set_shader_parameter("tex_scale", 0.16)
 		m.set_shader_parameter("tex_b_amount", 0.3)
 	elif variant == 4:  # entulho do talude: blocos do mesmo arenito vermelho
-		ta = "rock_face"
-		tb = "worn_rock_natural_01"
+		ta = "cliff"
+		tb = "pale_rock"
 		m.set_shader_parameter("color_a", Color(0.68, 0.34, 0.19))
 		m.set_shader_parameter("color_b", Color(0.8, 0.5, 0.31))
 		m.set_shader_parameter("color_c", Color(0.5, 0.25, 0.15))
@@ -226,14 +241,14 @@ static func rock_mat(variant := 0) -> ShaderMaterial:
 		m.set_shader_parameter("tex_scale", 0.45)
 		m.set_shader_parameter("tex_b_amount", 0.35)
 	elif variant == 3:  # pedregulhos caídos das mesas: granito manchado
-		ta = "tiger_rock"
-		tb = "rock_face"
+		ta = "boulder"
+		tb = "cliff"
 		m.set_shader_parameter("tex_scale", 0.4)
 		m.set_shader_parameter("tex_b_amount", 0.4)
-	m.set_shader_parameter("tex_a", load("res://textures/ground/%s_diff.jpg" % ta))
-	m.set_shader_parameter("nrm_a", load("res://textures/ground/%s_nor_gl.jpg" % ta))
-	m.set_shader_parameter("tex_b", load("res://textures/ground/%s_diff.jpg" % tb))
-	m.set_shader_parameter("nrm_b", load("res://textures/ground/%s_nor_gl.jpg" % tb))
+	m.set_shader_parameter("tex_a", ground_photo(ta))
+	m.set_shader_parameter("nrm_a", ground_photo(ta, "NormalGL"))
+	m.set_shader_parameter("tex_b", ground_photo(tb))
+	m.set_shader_parameter("nrm_b", ground_photo(tb, "NormalGL"))
 	# 0 = mesas, 2 = pedras soltas, 3 = pedregulhos: malhas com oclusão no COLOR
 	m.set_shader_parameter("use_vcolor", 0.0 if variant == 1 else 1.0)
 	_mats[key] = m

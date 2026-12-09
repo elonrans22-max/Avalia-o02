@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ci14xx7we1lt0"
-path.s3tc="res://.godot/imported/rock_face_diff.jpg-00691325b28cd8b01cf53aefe22489be.s3tc.ctex"
+uid="uid://dv3c1ni5bedv"
+path.s3tc="res://.godot/imported/Ground079S_1K-JPG_Color.jpg-d1bc55f8c3baf77a1dea2be34efa8329.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/rock_face_diff.jpg"
-dest_files=["res://.godot/imported/rock_face_diff.jpg-00691325b28cd8b01cf53aefe22489be.s3tc.ctex"]
+source_file="res://textures/ground/Ground079S_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Ground079S_1K-JPG_Color.jpg-d1bc55f8c3baf77a1dea2be34efa8329.s3tc.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

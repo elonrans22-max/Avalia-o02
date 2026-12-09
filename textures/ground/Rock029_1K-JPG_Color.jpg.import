@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5bija18hdisj"
-path.s3tc="res://.godot/imported/clay_block_wall_nor_gl.jpg-4cc0bdaf399f93b87dfc4c62fd3731c0.s3tc.ctex"
+uid="uid://b8wvrcg7j3h3y"
+path.s3tc="res://.godot/imported/Rock029_1K-JPG_Color.jpg-a8a0598e47c1ae46a94b9ed83f831a67.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/walls/clay_block_wall_nor_gl.jpg"
-dest_files=["res://.godot/imported/clay_block_wall_nor_gl.jpg-4cc0bdaf399f93b87dfc4c62fd3731c0.s3tc.ctex"]
+source_file="res://textures/ground/Rock029_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Rock029_1K-JPG_Color.jpg-a8a0598e47c1ae46a94b9ed83f831a67.s3tc.ctex"]
 
 [params]
 

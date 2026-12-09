@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1ivmjprfqi27"
-path.s3tc="res://.godot/imported/worn_rock_natural_01_nor_gl.jpg-122c54d4da05860a8c1b929ae5e6e43e.s3tc.ctex"
+uid="uid://7sutj0uhndoe"
+path.s3tc="res://.godot/imported/Ground031_1K-JPG_Color.jpg-5173120cfd03a622661334423efbf5ba.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/worn_rock_natural_01_nor_gl.jpg"
-dest_files=["res://.godot/imported/worn_rock_natural_01_nor_gl.jpg-122c54d4da05860a8c1b929ae5e6e43e.s3tc.ctex"]
+source_file="res://textures/ground/Ground031_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Ground031_1K-JPG_Color.jpg-5173120cfd03a622661334423efbf5ba.s3tc.ctex"]
 
 [params]
 

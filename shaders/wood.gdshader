@@ -75,7 +75,7 @@ void fragment() {
 	float peel = smoothstep(0.7, 0.78, texture(noise_tex, vec2(u * 0.35, v * 0.8) + vec2(id * 0.13, 0.0)).r);
 	if (tex_on > 0.5 && paint_amount > 0.0) {
 		vec3 pt = texture(peel_tex, vec2(u, v) / 0.76 + vec2(0.0, id * 0.37)).rgb;
-		float bare = smoothstep(0.03, 0.12, pt.r - pt.b);
+		float bare = smoothstep(0.3, 0.7, pt.r);   // máscara: branco = madeira exposta
 		float zone = smoothstep(0.3, 0.6, texture(noise_tex, vec2(u, v) * 0.09).r + (1.0 - seam) * 0.3);
 		peel = max(peel * 0.5, bare * zone);
 	}

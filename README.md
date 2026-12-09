@@ -1,6 +1,6 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de solo, rocha, tinta descascada e reboco de domínio público (CC0, [Poly Haven](https://polyhaven.com)), a areia do deserto "Ground 054", o veio de madeira "Wood 099", a alvenaria de blocos de arenito "Bricks 109 A" e o céu fotografado do amanhecer "Morning Sky HDRI 008 B" (CC0, [ambientCG](https://ambientcg.com)), usadas como detalhe por cima das cores do jogo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de domínio público (CC0) do [ambientCG](https://ambientcg.com): solo (areia, terra rachada, estrada), rocha, madeira, tinta descascada, reboco, alvenaria de arenito e o céu do amanhecer, usadas como detalhe por cima das cores do jogo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
@@ -143,10 +143,18 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - quando não há nada para olhar, a cabeça dá olhadas rápidas em volta e segura o olhar;
   - depois de correr, o peito e os ombros arfam e o fôlego volta aos poucos.
 - **Alvenaria de pedra com foto do ambientCG** (rodada 18): as fundações das casas e lojas, as chaminés, os degraus da igreja, o bocal dos poços, o calçamento e a base do coreto da praça, a parede de pedra da cadeia e as chaminés de Águas Claras usam agora a textura **Bricks 109 A** do [ambientCG](https://ambientcg.com) (CC0): blocos de arenito de tamanhos alternados, com cor, relevo (normal OpenGL), rugosidade e oclusão da própria foto. O shader novo `shaders/masonry.gdshader` projeta a foto nos três eixos no espaço da peça (as fiadas ficam alinhadas com as quinas, sem depender das UVs), começa cada peça num ponto diferente da foto, varia o tom de longe e assenta poeira do deserto nas faces de cima. As lápides do cemitério continuam lisas. Foto: `docs/alvenaria.jpg` (cena de prévia `--what=masonry`).
-  - As outras fotos ainda são do Poly Haven: o site ambientcg.com está bloqueado na rede deste ambiente de nuvem, então só entram as texturas do ambientCG que vêm anexadas ao pedido.
 - **Areia do deserto com foto do ambientCG** (rodada 19): o chão de areia do deserto inteiro trocou a foto de areia com cascalho do Poly Haven (`gravelly_sand`, removida do projeto) pela **Ground 054** do [ambientCG](https://ambientcg.com) (CC0): areia fina e solta, cheia de covinhas e marcas, como chão pisado e varrido pelo vento. Entram a cor (só como variação sobre a paleta do jogo, que continua mandando no tom), o relevo (normal OpenGL), que faz cada covinha pegar a luz de lado, e a oclusão da foto, que escurece o fundo das covinhas de perto. Como a foto nova não tem cascalho, os pedregulhos escuros feitos por ruído voltaram em menor quantidade. A terra vermelha rachada, a estrada e a rocha continuam com as fotos do Poly Haven. Foto: `docs/areia.jpg`.
 - **Veio de madeira com foto do ambientCG** (rodada 20): todas as tábuas (Pedra Seca, Águas Claras, assoalhos, varandas, telhados de tabuinha e a carroça) trocaram a foto de madeira rachada do Poly Haven (`rough_wood`, removida do projeto) pela **Wood 099** do [ambientCG](https://ambientcg.com) (CC0): pinho serrado com veio flameado, os anéis em ondas e "chamas". A foto foi girada 90° para o veio correr ao longo da tábua e cada tábua continua pegando um pedaço diferente dela. O mapa de relevo que vem com a textura é quase liso (madeira aplainada), então o relevo usado é tirado do mapa de altura da própria Wood 099: os anéis duros ficam saltados e a parte mole entre eles afundada, como acontece com tábua velha lixada pelo vento e pela areia. A cor da foto continua entrando só como claro/escuro sobre as cores do jogo, e a tinta descascada e o reboco seguem com as fotos do Poly Haven. Foto: `docs/madeira.jpg`.
 - **Céu fotografado no amanhecer e no entardecer** (rodada 21): o céu do jogo continua sendo desenhado pelo shader (gradiente, nuvens que andam, estrelas, lua, chuva e tempestade de areia), mas perto do nascer e do pôr do sol ele passa a mostrar a foto HDR **Morning Sky HDRI 008 B** do [ambientCG](https://ambientcg.com) (CC0): céu de manhã cedo com véu de nuvens altas e o clarão dourado no horizonte. A foto é girada a cada quadro para o clarão dela ficar no rumo do sol do jogo (nasce a leste e se põe a oeste, então serve para as duas pontas do dia) e sobe um pouco junto com o sol. Ela começa a aparecer quando o sol ainda está uns 9° abaixo do horizonte (mais escura), fica inteira com o sol baixo e some quando o sol passa de uns 18°, voltando ao céu desenhado do dia. O disco do sol da foto é cortado (quem desenha o sol é o céu do jogo, que bate com a luz e as sombras) e o resto entra com o brilho real da foto (HDR, sem passar por sRGB), então ilumina e reflete na cena como céu de verdade. Com chuva ou areia no ar a foto some e fica o céu carregado do jogo. Foto: `docs/ceu.jpg`.
+- **Todas as fotos agora são do ambientCG** (rodada 22): as últimas fotos do Poly Haven saíram do projeto e foram trocadas por materiais do [ambientCG](https://ambientcg.com) (CC0), baixados direto do site:
+  - terra vermelha rachada (manchas de terra no deserto e o barro pisoteado dos currais): **Ground 031**, chão seco rachado em placas;
+  - estradas e trilhas: **Ground 079 S**, terra batida com cascalho fino;
+  - paredões, encostas das serras e entulho de arenito: **Rock 029**, paredão de arenito laranja do deserto;
+  - pedregulhos: **Rock 039**, rocha manchada;
+  - pedras soltas claras: **Rock 052**, rocha clara em camadas;
+  - reboco de barro do adobe (vilarejo): **Plaster 007**, reboco velho e quebrado;
+  - tinta descascando nas tábuas pintadas: máscara tirada da **Painted Wood 002** (tábua com tinta verde gasta). A cor da foto marca onde a tinta caiu e a madeira aparece, em lascas compridas ao longo do veio; o shader lê essa máscara (branco = madeira exposta), e a tinta continua com a cor de cada casa.
+  Como antes, as fotos entram como claro/escuro e relevo (normal OpenGL) sobre as cores do jogo, então o deserto, as serras e as casas mantêm a paleta. No código, as fotos de solo e rocha são escolhidas pelo papel que fazem (`MF.ground_photo("cliff")`, `"red_dirt"`, `"trail"`, `"boulder"`, `"pale_rock"`), e trocar uma foto é mudar uma linha. Foto: `docs/ambientcg.jpg`.
 - **Caminhada refeita, sem "pulinhos"**: antes o quadril subia e descia 14 cm andando e 25 a 37 cm correndo, caindo de uma vez a cada passo (parecia que o personagem saltitava). Agora a altura do quadril é uma curva lisa calculada para cada andadura: 5 cm andando, 8 cm no passo rápido, 2 cm no trote e 9 cm correndo. O pé toca o chão pouco à frente do corpo e o resto do apoio fica para trás, onde o calcanhar sobe e a ponta empurra; a ponta do pé de trás pode sair do chão um pouco antes, como no impulso de verdade. Os braços são um pêndulo: o ombro vai junto, o cotovelo dobra na ida e abre na volta, e o punho vem atrasado. O peito assenta logo depois de cada toque do pé.
 - **O pistoleiro anda por padrão** (passo firme, 1,85 m/s), como num faroeste: segurando Shift ele corre e, depois de um instante correndo e com fôlego, abre em disparada; Ctrl anda devagar. Antes o padrão era um trote de corrida.
 - Duas animações novas:
@@ -338,12 +346,11 @@ shaders/               terreno, céu, rocha, madeira, água, capim, folhagem e p
 shaders/char/          pele (com rugas e cicatriz), olhos, dentes, boca, cabelo, tecido, couro e pelagem de cavalo
                        (horse_coat: castanho, tordilho rodado, rosilho, lista de mula, pampa)
 textures/horse_hair.png textura de pelo de cavalo (tom, relevo, fio e brilho)
-textures/ground/       Ground054 (ambientCG, CC0, 1k: cor, NormalGL, oclusão) = areia do deserto;
-                       fotos CC0 do Poly Haven (cor + relevo, 1k): cracked_red_ground,
-                       rocky_trail_02, rock_face, tiger_rock, worn_rock_natural_01
-textures/walls/        Wood099 (ambientCG, CC0): cor girada 90° e relevo de veio saltado tirado do mapa de altura;
-                       fotos CC0 do Poly Haven (1k): clay_block_wall (reboco),
-                       wood_peeling_paint_weathered (máscara de tinta descascada)
+textures/ground/       fotos CC0 do ambientCG (1k, cor + NormalGL): Ground054 (areia, com oclusão),
+                       Ground031 (terra rachada), Ground079S (estrada), Rock029 (paredão),
+                       Rock039 (pedregulhos), Rock052 (pedras claras)
+textures/walls/        fotos CC0 do ambientCG: Wood099 (veio, girada 90°, relevo tirado do mapa de altura),
+                       Plaster007 (reboco do adobe), PaintedWood002 (máscara de tinta descascada tirada da cor)
 textures/sky/          MorningSkyHDRI008B_1K_HDR.exr (ambientCG, CC0): céu do amanhecer/entardecer
 textures/stone/        foto CC0 do ambientCG (1k): Bricks109A (cor, NormalGL, rugosidade, oclusão)
 shaders/ground_detail.gdshaderinc  usa as fotos como detalhe sobre a paleta (relevo em espaço de mundo, triplanar)
@@ -468,6 +475,10 @@ Vacas holandesas refeitas (prévia): pastando, de três quartos, lado a lado com
 Capim de fios e pasto verde: o capim seco do deserto e o verde do pasto, a vaca pastando no capim verde, e o curral com capim verde dentro do jogo:
 
 ![Capim](docs/capim.jpg)
+
+Todas as fotos do ambientCG (rodada 22): o vilarejo de adobe com o reboco Plaster 007, o curral com o barro rachado Ground 031 e as serras com o arenito Rock 029:
+
+![ambientCG](docs/ambientcg.jpg)
 
 Céu fotografado (rodada 21, HDRI Morning Sky 008 B do ambientCG): o nascer do sol às 6h olhando para o leste e o pôr do sol perto das 19h olhando para o oeste:
 

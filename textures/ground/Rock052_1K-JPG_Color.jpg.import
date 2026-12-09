@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpsd7excguf5a"
-path.s3tc="res://.godot/imported/worn_rock_natural_01_diff.jpg-731ff417c3b86c2eeb77ee43831e139f.s3tc.ctex"
+uid="uid://h12hhh3b4xjm"
+path.s3tc="res://.godot/imported/Rock052_1K-JPG_Color.jpg-9bb9c697d86ea3739ee91022a3ce62b7.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/worn_rock_natural_01_diff.jpg"
-dest_files=["res://.godot/imported/worn_rock_natural_01_diff.jpg-731ff417c3b86c2eeb77ee43831e139f.s3tc.ctex"]
+source_file="res://textures/ground/Rock052_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Rock052_1K-JPG_Color.jpg-9bb9c697d86ea3739ee91022a3ce62b7.s3tc.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4ucthx1ghcq2"
-path.s3tc="res://.godot/imported/wood_peeling_paint_weathered_diff.jpg-2a5d15fcbe0415b2c89740fcffd445df.s3tc.ctex"
+uid="uid://d4jtni3sity5y"
+path.s3tc="res://.godot/imported/Ground031_1K-JPG_NormalGL.jpg-68f9d62ce0ea35e5db64f0d31c98b4c1.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/walls/wood_peeling_paint_weathered_diff.jpg"
-dest_files=["res://.godot/imported/wood_peeling_paint_weathered_diff.jpg-2a5d15fcbe0415b2c89740fcffd445df.s3tc.ctex"]
+source_file="res://textures/ground/Ground031_1K-JPG_NormalGL.jpg"
+dest_files=["res://.godot/imported/Ground031_1K-JPG_NormalGL.jpg-68f9d62ce0ea35e5db64f0d31c98b4c1.s3tc.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

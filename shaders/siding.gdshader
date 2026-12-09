@@ -223,7 +223,7 @@ void fragment() {
 		if (tex_on > 0.5) {
 			// onde a foto de tinta descascada mostra madeira, em zonas mais castigadas
 			vec3 pt = texture(peel_tex, vec2(u, v) / 0.76 + vec2(0.0, bid * 0.37)).rgb;
-			float bare = smoothstep(0.03, 0.12, pt.r - pt.b);
+			float bare = smoothstep(0.3, 0.7, pt.r);   // máscara: branco = madeira exposta
 			float zone = smoothstep(0.55, 0.75, nz(vec2(u, v) * 0.09) + weather * 0.15 + (1.0 - smoothstep(0.0, 1.5, lpos.y)) * 0.15);
 			peel = max(peel * 0.6, bare * zone);
 		}

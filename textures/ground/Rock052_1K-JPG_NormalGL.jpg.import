@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyu18whcxi4ms"
-path.s3tc="res://.godot/imported/rocky_trail_02_diff.jpg-c355988c3afc0afb991495a057aae496.s3tc.ctex"
+uid="uid://cc1ctp5bcbtfe"
+path.s3tc="res://.godot/imported/Rock052_1K-JPG_NormalGL.jpg-1ea717af7e7908b7d1b24381236acaf7.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/rocky_trail_02_diff.jpg"
-dest_files=["res://.godot/imported/rocky_trail_02_diff.jpg-c355988c3afc0afb991495a057aae496.s3tc.ctex"]
+source_file="res://textures/ground/Rock052_1K-JPG_NormalGL.jpg"
+dest_files=["res://.godot/imported/Rock052_1K-JPG_NormalGL.jpg-1ea717af7e7908b7d1b24381236acaf7.s3tc.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

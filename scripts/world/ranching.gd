@@ -311,8 +311,8 @@ func _salt_block(p0: Vector3) -> void:
 func _mud(p0: Vector3, radius: float) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/mud.gdshader")
-	mat.set_shader_parameter("tex", load("res://textures/ground/cracked_red_ground_diff.jpg"))
-	mat.set_shader_parameter("nrm", load("res://textures/ground/cracked_red_ground_nor_gl.jpg"))
+	mat.set_shader_parameter("tex", MF.ground_photo("red_dirt"))
+	mat.set_shader_parameter("nrm", MF.ground_photo("red_dirt", "NormalGL"))
 	mat.set_shader_parameter("seed", rng.randf() * 50.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

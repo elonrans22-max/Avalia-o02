@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqvhxcl3e5c7q"
-path.s3tc="res://.godot/imported/cracked_red_ground_nor_gl.jpg-d03ff99378c403894fe3dc4e7efc1086.s3tc.ctex"
+uid="uid://dvdd6tcy4c3gg"
+path.s3tc="res://.godot/imported/Rock029_1K-JPG_NormalGL.jpg-71019aff713236b5d8934062a4551ca4.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/ground/cracked_red_ground_nor_gl.jpg"
-dest_files=["res://.godot/imported/cracked_red_ground_nor_gl.jpg-d03ff99378c403894fe3dc4e7efc1086.s3tc.ctex"]
+source_file="res://textures/ground/Rock029_1K-JPG_NormalGL.jpg"
+dest_files=["res://.godot/imported/Rock029_1K-JPG_NormalGL.jpg-71019aff713236b5d8934062a4551ca4.s3tc.ctex"]
 
 [params]
 

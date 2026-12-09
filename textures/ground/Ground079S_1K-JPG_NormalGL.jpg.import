@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cprubexygcovj"
-path.s3tc="res://.godot/imported/clay_block_wall_diff.jpg-fe5b49310996375ccd36c8c5ca1d8b86.s3tc.ctex"
+uid="uid://oo8sfr8vyvpf"
+path.s3tc="res://.godot/imported/Ground079S_1K-JPG_NormalGL.jpg-d184fc437d583573ea095f6db8cdfeca.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/walls/clay_block_wall_diff.jpg"
-dest_files=["res://.godot/imported/clay_block_wall_diff.jpg-fe5b49310996375ccd36c8c5ca1d8b86.s3tc.ctex"]
+source_file="res://textures/ground/Ground079S_1K-JPG_NormalGL.jpg"
+dest_files=["res://.godot/imported/Ground079S_1K-JPG_NormalGL.jpg-d184fc437d583573ea095f6db8cdfeca.s3tc.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
