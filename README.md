@@ -155,6 +155,7 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - reboco de barro do adobe (vilarejo): **Plaster 007**, reboco velho e quebrado;
   - tinta descascando nas tábuas pintadas: máscara tirada da **Painted Wood 002** (tábua com tinta verde gasta). A cor da foto marca onde a tinta caiu e a madeira aparece, em lascas compridas ao longo do veio; o shader lê essa máscara (branco = madeira exposta), e a tinta continua com a cor de cada casa.
   Como antes, as fotos entram como claro/escuro e relevo (normal OpenGL) sobre as cores do jogo, então o deserto, as serras e as casas mantêm a paleta. No código, as fotos de solo e rocha são escolhidas pelo papel que fazem (`MF.ground_photo("cliff")`, `"red_dirt"`, `"trail"`, `"boulder"`, `"pale_rock"`), e trocar uma foto é mudar uma linha. Foto: `docs/ambientcg.jpg`.
+- **Alvenaria de pedra irregular** (rodada 23): a alvenaria das fundações, chaminés, degraus, poços, calçamento e base do coreto, parede da cadeia e chaminés de Águas Claras trocou os blocos retos de arenito (Bricks 109 A, removida do projeto) pela **Bricks 084** do [ambientCG](https://ambientcg.com) (CC0): pedras de arenito amarelado de tamanhos e alturas desencontrados, assentadas com rejunte largo e claro, como as construções de pedra do oeste feitas com o que se achava por perto. Entram cor, relevo (normal OpenGL), rugosidade e oclusão. A foto é duas vezes mais larga que alta, e o shader `masonry.gdshader` ganhou o parâmetro `aspect` para não esticar as pedras; na escala usada, elas têm de 10 a 25 cm de altura. Foto: `docs/alvenaria.jpg` (refeita).
 - **Caminhada refeita, sem "pulinhos"**: antes o quadril subia e descia 14 cm andando e 25 a 37 cm correndo, caindo de uma vez a cada passo (parecia que o personagem saltitava). Agora a altura do quadril é uma curva lisa calculada para cada andadura: 5 cm andando, 8 cm no passo rápido, 2 cm no trote e 9 cm correndo. O pé toca o chão pouco à frente do corpo e o resto do apoio fica para trás, onde o calcanhar sobe e a ponta empurra; a ponta do pé de trás pode sair do chão um pouco antes, como no impulso de verdade. Os braços são um pêndulo: o ombro vai junto, o cotovelo dobra na ida e abre na volta, e o punho vem atrasado. O peito assenta logo depois de cada toque do pé.
 - **O pistoleiro anda por padrão** (passo firme, 1,85 m/s), como num faroeste: segurando Shift ele corre e, depois de um instante correndo e com fôlego, abre em disparada; Ctrl anda devagar. Antes o padrão era um trote de corrida.
 - Duas animações novas:
@@ -352,11 +353,11 @@ textures/ground/       fotos CC0 do ambientCG (1k, cor + NormalGL): Ground054 (a
 textures/walls/        fotos CC0 do ambientCG: Wood099 (veio, girada 90°, relevo tirado do mapa de altura),
                        Plaster007 (reboco do adobe), PaintedWood002 (máscara de tinta descascada tirada da cor)
 textures/sky/          MorningSkyHDRI008B_1K_HDR.exr (ambientCG, CC0): céu do amanhecer/entardecer
-textures/stone/        foto CC0 do ambientCG (1k): Bricks109A (cor, NormalGL, rugosidade, oclusão)
+textures/stone/        foto CC0 do ambientCG (1k, 2:1): Bricks084 (cor, NormalGL, rugosidade, oclusão)
 shaders/ground_detail.gdshaderinc  usa as fotos como detalhe sobre a paleta (relevo em espaço de mundo, triplanar)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
-shaders/masonry.gdshader alvenaria de arenito (Bricks 109 A, triplanar no espaço da peça, poeira)
+shaders/masonry.gdshader alvenaria de arenito (Bricks 084, triplanar no espaço da peça, poeira)
 shaders/adobe.gdshader reboco de barro, caiação e tijolos de adobe (vilarejo)
 shaders/siding.gdshader tábuas, assoalho e telhas de madeira envelhecidas (Águas Claras)
 shaders/grass_blades.gdshader capim de fios (cores, vento em rajadas, pisoteio)
@@ -431,7 +432,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=grass`: capim do deserto e capim verde de pasto lado a lado, com uma vaca holandesa pastando e pisando o capim.
 - `--what=carrion --kind=fresh|opened|skeleton --birds=N`: um lugar de carniça com N urubus.
 - `--what=walls`: amostras de cada tipo de parede (Pedra Seca, Águas Claras, adobe) e telhado; `--notex` mostra sem as fotos.
-- `--what=masonry`: alvenaria de arenito (Bricks 109 A do ambientCG): calçamento, fundação, chaminé, degraus, poço e parede.
+- `--what=masonry`: alvenaria de arenito (Bricks 084 do ambientCG): calçamento, fundação, chaminé, degraus, poço e parede.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
 
@@ -492,7 +493,7 @@ Areia do deserto (rodada 19, foto Ground 054 do ambientCG): de perto, as covinha
 
 ![Areia](docs/areia.jpg)
 
-Alvenaria de arenito (rodada 18, foto Bricks 109 A do ambientCG): na prévia, calçamento, fundação, chaminé, degraus e poço; e no jogo, a praça com o coreto:
+Alvenaria de pedra de arenito (rodada 23, foto Bricks 084 do ambientCG): na prévia, calçamento, fundação, chaminé, degraus e poço; e no jogo, a praça com o coreto:
 
 ![Alvenaria](docs/alvenaria.jpg)
 

@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode diffuse_burley;
 // Alvenaria de pedra (fundações, chaminés, degraus, poços, praça, cadeia).
-// Foto de blocos de arenito assentados "Bricks 109 A" (ambientCG, CC0):
-// cor, relevo (normal OpenGL), rugosidade e oclusão.
+// Foto de pedra de arenito irregular com rejunte largo "Bricks 084" (ambientCG,
+// CC0): cor, relevo (normal OpenGL), rugosidade e oclusão. A foto é 2:1
+// (mais larga que alta), então a largura dela cobre 2x tile_m.
 // Projeção nos três eixos no espaço da própria peça, então as fiadas ficam
 // alinhadas com as quinas da caixa e não dependem das UVs da malha.
 
@@ -11,7 +12,8 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);   // multiplica a cor da foto
-uniform float tile_m = 2.4;                     // metros por repetição da foto
+uniform float tile_m = 1.6;                     // altura da foto em metros
+uniform float aspect = 2.0;                     // largura/altura da foto
 uniform float normal_strength = 1.0;
 uniform float dust = 0.35;                      // poeira assentada no topo e embaixo
 uniform vec3 dust_color : source_color = vec3(0.72, 0.58, 0.43);
@@ -45,9 +47,9 @@ void fragment() {
 	// cada peça começa num ponto diferente da foto
 	vec2 seed = vec2(hash(NODE_POSITION_WORLD.xz), hash(NODE_POSITION_WORLD.zx + 7.1));
 	vec3 p = lpos / tile_m;
-	vec2 uvx = vec2(p.z, -p.y) + seed;
-	vec2 uvy = vec2(p.x, p.z) + seed.yx;
-	vec2 uvz = vec2(p.x, -p.y) + seed;
+	vec2 uvx = vec2(p.z / aspect, -p.y) + seed;
+	vec2 uvy = vec2(p.x / aspect, p.z) + seed.yx;
+	vec2 uvz = vec2(p.x / aspect, -p.y) + seed;
 
 	vec3 col = texture(color_tex, uvx).rgb * w.x + texture(color_tex, uvy).rgb * w.y + texture(color_tex, uvz).rgb * w.z;
 	float rough = texture(rough_tex, uvx).r * w.x + texture(rough_tex, uvy).r * w.y + texture(rough_tex, uvz).r * w.z;

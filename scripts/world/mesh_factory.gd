@@ -183,21 +183,23 @@ static func ground_photo(role: String, map := "Color") -> Texture2D:
 	return load("res://textures/ground/%s_1K-JPG_%s.jpg" % [GROUND_PHOTOS[role], map])
 
 
-## Alvenaria de blocos de arenito (foto "Bricks 109 A" do ambientCG, CC0).
-## tint escurece/avermelha a foto; tile_m = metros por repetição da foto.
+## Alvenaria de pedra de arenito irregular (foto "Bricks 084" do ambientCG, CC0).
+## tint escurece/avermelha a foto; tile_m = escala (2,4 = pedras de 10 a 25 cm de
+## altura); a foto é 2:1 e cobre 0,7 x tile_m de altura e o dobro de largura.
 static func masonry_mat(tint := Color(1, 1, 1), tile_m := 2.4, dust := 0.35) -> ShaderMaterial:
 	var key := "masonry_%s_%.2f_%.2f" % [tint.to_html(), tile_m, dust]
 	if _mats.has(key):
 		return _mats[key]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/masonry.gdshader")
-	const T := "res://textures/stone/Bricks109A_1K-JPG_%s.jpg"
+	const T := "res://textures/stone/Bricks084_1K-JPG_%s.jpg"
 	m.set_shader_parameter("color_tex", load(T % "Color"))
 	m.set_shader_parameter("normal_tex", load(T % "NormalGL"))
 	m.set_shader_parameter("rough_tex", load(T % "Roughness"))
 	m.set_shader_parameter("ao_tex", load(T % "AmbientOcclusion"))
 	m.set_shader_parameter("tint", tint)
-	m.set_shader_parameter("tile_m", tile_m)
+	m.set_shader_parameter("tile_m", tile_m * 0.7)
+	m.set_shader_parameter("aspect", 2.0)
 	m.set_shader_parameter("dust", dust)
 	_mats[key] = m
 	return m

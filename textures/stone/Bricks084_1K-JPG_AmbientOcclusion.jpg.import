@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cse5r03bkkf7c"
-path.s3tc="res://.godot/imported/Bricks109A_1K-JPG_NormalGL.jpg-161bd359c3198854273a8a154332a2b9.s3tc.ctex"
+uid="uid://d3b7abycsta1o"
+path.s3tc="res://.godot/imported/Bricks084_1K-JPG_AmbientOcclusion.jpg-ed9e7add84eab10d576160ddf59ab6cd.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/stone/Bricks109A_1K-JPG_NormalGL.jpg"
-dest_files=["res://.godot/imported/Bricks109A_1K-JPG_NormalGL.jpg-161bd359c3198854273a8a154332a2b9.s3tc.ctex"]
+source_file="res://textures/stone/Bricks084_1K-JPG_AmbientOcclusion.jpg"
+dest_files=["res://.godot/imported/Bricks084_1K-JPG_AmbientOcclusion.jpg-ed9e7add84eab10d576160ddf59ab6cd.s3tc.ctex"]
 
 [params]
 
