@@ -1,6 +1,6 @@
 # Poeira & Pólvora
 
-Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de domínio público (CC0) do [ambientCG](https://ambientcg.com): solo (areia, terra rachada, estrada), rocha, madeira, tinta descascada, reboco, alvenaria de arenito e o céu do amanhecer, usadas como detalhe por cima das cores do jogo.
+Jogo **original** de faroeste em mundo aberto feito com **Godot 4.7.2**. Tudo é gerado por código: terreno, cidade, personagens, cavalos, vegetação, céu, efeitos, sons e trilha sonora. O projeto não usa nenhum modelo ou áudio externo; as únicas texturas de fora são fotos de domínio público (CC0) do [ambientCG](https://ambientcg.com): solo (areia, terra rachada, estrada), rocha, madeira, tinta descascada, reboco, alvenaria de arenito e o céu do amanhecer, mais a casca e as folhas da Island Tree 02 do [Poly Haven](https://polyhaven.com) (também CC0), usadas como detalhe por cima das cores do jogo.
 
 > Vale do Escorpião, 1899. Felgron Alexandre, um pistoleiro sem rumo, chega à cidade de Pedra Seca, onde a Gangue Varga aterroriza a região.
 
@@ -156,6 +156,11 @@ O jogo usa o renderizador **Forward+** e precisa de uma placa de vídeo com Vulk
   - tinta descascando nas tábuas pintadas: máscara tirada da **Painted Wood 002** (tábua com tinta verde gasta). A cor da foto marca onde a tinta caiu e a madeira aparece, em lascas compridas ao longo do veio; o shader lê essa máscara (branco = madeira exposta), e a tinta continua com a cor de cada casa.
   Como antes, as fotos entram como claro/escuro e relevo (normal OpenGL) sobre as cores do jogo, então o deserto, as serras e as casas mantêm a paleta. No código, as fotos de solo e rocha são escolhidas pelo papel que fazem (`MF.ground_photo("cliff")`, `"red_dirt"`, `"trail"`, `"boulder"`, `"pale_rock"`), e trocar uma foto é mudar uma linha. Foto: `docs/ambientcg.jpg`.
 - **Alvenaria de pedra irregular** (rodada 23): a alvenaria das fundações, chaminés, degraus, poços, calçamento e base do coreto, parede da cadeia e chaminés de Águas Claras trocou os blocos retos de arenito (Bricks 109 A, removida do projeto) pela **Bricks 084** do [ambientCG](https://ambientcg.com) (CC0): pedras de arenito amarelado de tamanhos e alturas desencontrados, assentadas com rejunte largo e claro, como as construções de pedra do oeste feitas com o que se achava por perto. Entram cor, relevo (normal OpenGL), rugosidade e oclusão. A foto é duas vezes mais larga que alta, e o shader `masonry.gdshader` ganhou o parâmetro `aspect` para não esticar as pedras; na escala usada, elas têm de 10 a 25 cm de altura. Foto: `docs/alvenaria.jpg` (refeita).
+- **Casca e folhas de árvore fotografadas** (rodada 24): as árvores trocaram a casca feita de ruído e as folhas desenhadas pelo shader pelas fotos do modelo **Island Tree 02** do [Poly Haven](https://polyhaven.com/a/island_tree_02) (CC0, escaneado por Rob Tuytel), baixadas direto do site em 1k:
+  - **casca** (a textura de galhos do modelo, que repete sem emenda): cor, relevo (normal OpenGL), rugosidade e oclusão, projetadas nos três eixos para as fendas correrem ao longo do tronco sem esticar nos galhos finos. Vale para os choupos, carvalhos e pinheiros de Águas Claras, os choupos da beira do rio e as árvores mortas do deserto (essas num cinza de madeira queimada de sol). A cor da foto é dividida pela média dela, então cada árvore mantém o tom que tinha;
+  - **folhas**: o atlas com 8 folhas fotografadas. Cada cartão da copa continua com uma grade de folhas giradas ao acaso, mas cada folha agora é uma das 8 fotos, com o contorno recortado pela máscara da foto (bordas mordidas e tortas), as nervuras e manchas, o relevo e a rugosidade. A cor da copa continua vindo da paleta de cada árvore (choupo verde-claro, carvalho escuro, umas folhas secas), com o claro/escuro e parte do matiz da foto por cima. O atlas é lido com gradientes calculados a partir da grade contínua, para o mipmap não piscar na borda das células, e a cor da foto foi estendida para fora das folhas para não aparecer contorno preto de longe.
+  
+  O tronco grande do modelo (a imagem com os pedaços de tronco desembrulhados) não foi usado: ele só serve na malha do próprio modelo, e as árvores do jogo são geradas por código. As agulhas dos pinheiros e as copas em bolo dos choupos do rio continuam como antes. Foto: `docs/arvores.jpg` (cena de prévia `--what=trees`).
 - **Caminhada refeita, sem "pulinhos"**: antes o quadril subia e descia 14 cm andando e 25 a 37 cm correndo, caindo de uma vez a cada passo (parecia que o personagem saltitava). Agora a altura do quadril é uma curva lisa calculada para cada andadura: 5 cm andando, 8 cm no passo rápido, 2 cm no trote e 9 cm correndo. O pé toca o chão pouco à frente do corpo e o resto do apoio fica para trás, onde o calcanhar sobe e a ponta empurra; a ponta do pé de trás pode sair do chão um pouco antes, como no impulso de verdade. Os braços são um pêndulo: o ombro vai junto, o cotovelo dobra na ida e abre na volta, e o punho vem atrasado. O peito assenta logo depois de cada toque do pé.
 - **O pistoleiro anda por padrão** (passo firme, 1,85 m/s), como num faroeste: segurando Shift ele corre e, depois de um instante correndo e com fôlego, abre em disparada; Ctrl anda devagar. Antes o padrão era um trote de corrida.
 - Duas animações novas:
@@ -354,6 +359,8 @@ textures/walls/        fotos CC0 do ambientCG: Wood099 (veio, girada 90°, relev
                        Plaster007 (reboco do adobe), PaintedWood002 (máscara de tinta descascada tirada da cor)
 textures/sky/          MorningSkyHDRI008B_1K_HDR.exr (ambientCG, CC0): céu do amanhecer/entardecer
 textures/stone/        foto CC0 do ambientCG (1k, 2:1): Bricks084 (cor, NormalGL, rugosidade, oclusão)
+textures/trees/        Island Tree 02 do Poly Haven (CC0): casca (cor, NormalGL, rugosidade, oclusão) e
+                       atlas de 8 folhas (cor + recorte; NormalGL + rugosidade)
 shaders/ground_detail.gdshaderinc  usa as fotos como detalhe sobre a paleta (relevo em espaço de mundo, triplanar)
 shaders/weapons/       aço oxidado, cementado, latão, nogueira e chumbo das armas
 shaders/galvanized.gdshader  chapa galvanizada com ferrugem (cataventos)
@@ -432,6 +439,7 @@ godot --path . res://scenes/preview.tscn -- --what=horse --speed=16 --rider=1 --
 - `--what=grass`: capim do deserto e capim verde de pasto lado a lado, com uma vaca holandesa pastando e pisando o capim.
 - `--what=carrion --kind=fresh|opened|skeleton --birds=N`: um lugar de carniça com N urubus.
 - `--what=walls`: amostras de cada tipo de parede (Pedra Seca, Águas Claras, adobe) e telhado; `--notex` mostra sem as fotos.
+- `--what=trees`: casca e folhas fotografadas (Island Tree 02 do Poly Haven): choupo e carvalho do vale, pinheiro, choupo do rio e árvore morta.
 - `--what=masonry`: alvenaria de arenito (Bricks 084 do ambientCG): calçamento, fundação, chaminé, degraus, poço e parede.
 
 ## Capturas de tela (renderizadas pelo próprio jogo)
@@ -492,6 +500,10 @@ Veio de madeira (rodada 20, foto Wood 099 do ambientCG): as tábuas de perto na 
 Areia do deserto (rodada 19, foto Ground 054 do ambientCG): de perto, as covinhas e marcas na areia fina pegando a luz de lado; e o deserto aberto no fim da tarde:
 
 ![Areia](docs/areia.jpg)
+
+Árvores com casca e folhas fotografadas (rodada 24, Island Tree 02 do Poly Haven): na prévia, as árvores lado a lado e a copa de perto; e no jogo, Águas Claras:
+
+![Árvores](docs/arvores.jpg)
 
 Alvenaria de pedra de arenito (rodada 23, foto Bricks 084 do ambientCG): na prévia, calçamento, fundação, chaminé, degraus e poço; e no jogo, a praça com o coreto:
 

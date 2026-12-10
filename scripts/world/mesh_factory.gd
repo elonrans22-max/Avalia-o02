@@ -1363,7 +1363,7 @@ static func dead_tree_mesh(variant: int) -> ArrayMesh:
 	var key := "dtree%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
-	var bark := mat(Color(0.32, 0.27, 0.22), 0.95)
+	var bark := TreeGen.bark_mat(Color(0.4, 0.37, 0.33))   # madeira morta, acinzentada pelo sol
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 500 + variant
 	var parts: Array = []
@@ -1394,7 +1394,7 @@ static func cottonwood_mesh(variant: int) -> ArrayMesh:
 	var key := "ctree%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
-	var bark := mat(Color(0.35, 0.3, 0.25), 0.95)
+	var bark := TreeGen.bark_mat(Color(0.35, 0.3, 0.25))
 	var leaves := foliage_mat(Color(0.33, 0.42, 0.18), Color(0.55, 0.58, 0.25), 0.03)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 700 + variant

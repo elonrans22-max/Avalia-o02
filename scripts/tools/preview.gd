@@ -296,6 +296,14 @@ func _ready() -> void:
 				mats[k].set_shader_parameter("tex_on", 0.0)
 			MF.add_box(self, Vector3(2.0, 3.0, 0.2), Vector3(-7.35 + k * 2.1, 1.5, 0), mats[k])
 		MF.add_box(self, Vector3(16.8, 0.1, 2.2), Vector3(0, 3.6, -0.4), sm.call(3, Color(0.28, 0.23, 0.19), Color(0.42, 0.35, 0.29), 0.8), Vector3(0.45, 0, 0))
+	elif what == "trees":
+		# --what=trees: casca e folhas fotografadas (Island Tree 02, Poly Haven):
+		# choupo e carvalho do vale, pinheiro, choupo do rio e árvore morta
+		MF.add_mesh(self, TreeGen.broadleaf(0, 0), Vector3(-6, 0, 0), null)
+		MF.add_mesh(self, TreeGen.broadleaf(1, 1), Vector3(0, 0, -2), null)
+		MF.add_mesh(self, TreeGen.pine(0), Vector3(7, 0, -5), null)
+		MF.add_mesh(self, MF.cottonwood_mesh(0), Vector3(6, 0, 4), null)
+		MF.add_mesh(self, MF.dead_tree_mesh(1), Vector3(-2, 0, 5), null)
 	elif what == "masonry":
 		# --what=masonry: alvenaria de arenito (ambientCG): calçamento, fundação,
 		# chaminé, degraus, bocal de poço e parede da cadeia

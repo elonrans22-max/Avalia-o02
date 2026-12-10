@@ -12,19 +12,33 @@ static var _cache := {}
 static var _mats := {}
 
 
+## Casca fotografada da Island Tree 02 (Poly Haven, CC0): cor, relevo (normal
+## OpenGL), rugosidade e oclusão, projetadas nos três eixos (as fendas correm
+## ao longo do tronco e não esticam nos galhos finos). A cor da foto é
+## dividida pela média dela, então tint continua mandando no tom.
+const BARK := "res://textures/trees/island_tree_02_casca_%s_1k.jpg"
+const BARK_MEAN := Color(0.437, 0.401, 0.356)
+
 static func bark_mat(tint := Color(0.36, 0.31, 0.26)) -> StandardMaterial3D:
 	var key := "bark_" + tint.to_html()
 	if _mats.has(key):
 		return _mats[key]
 	var m := StandardMaterial3D.new()
-	m.albedo_color = tint
-	m.albedo_texture = MF.noise_tex()
+	m.albedo_color = Color(tint.r / BARK_MEAN.r, tint.g / BARK_MEAN.g, tint.b / BARK_MEAN.b)
+	m.albedo_texture = load(BARK % "diff")
 	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(1.2, 0.25, 1.2)
+	m.uv1_triplanar_sharpness = 4.0
+	m.uv1_scale = Vector3(1.1, 0.9, 1.1)   # foto com ~1 m de casca
 	m.normal_enabled = true
-	m.normal_texture = MF.normal_tex()
-	m.normal_scale = 1.4
-	m.roughness = 0.95
+	m.normal_texture = load(BARK % "nor_gl")
+	m.normal_scale = 1.3
+	m.roughness_texture = load(BARK % "rough")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.roughness = 1.0
+	m.ao_enabled = true
+	m.ao_texture = load(BARK % "ao")
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.ao_light_affect = 0.3
 	_mats[key] = m
 	return m
 
@@ -41,6 +55,11 @@ static func leaf_mat(a: Color, b: Color, needles := false, dry := 0.12, cells :=
 	m.set_shader_parameter("dry_amount", dry)
 	m.set_shader_parameter("cells", cells)
 	m.set_shader_parameter("sway", 0.05 if needles else 0.07)
+	if not needles:
+		# folhas fotografadas da Island Tree 02 (Poly Haven, CC0)
+		m.set_shader_parameter("photo", true)
+		m.set_shader_parameter("leaf_color", load("res://textures/trees/island_tree_02_folhas_cor_alfa_1k.png"))
+		m.set_shader_parameter("leaf_normal", load("res://textures/trees/island_tree_02_folhas_normal_rugosidade_1k.png"))
 	MF.shader_mats.append(m)
 	_mats[key] = m
 	return m
